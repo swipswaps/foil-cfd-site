@@ -494,6 +494,24 @@ test.describe('3D lab UX (static, no backend)', () => {
     await expect(card).toContainText(/empirical|sail area/i);
   });
 
+  test('surface pressure card separates flat-roof uplift from curved-roof inward pressure', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(HOME, { waitUntil: 'load' });
+    await openLab(page);
+
+    const card = page.locator('.cfd-surface-pressure').first();
+    await expect(card).toBeVisible({ timeout: 15000 });
+    await expect(card).toContainText(/Suction/i);
+    await expect(card).toContainText(/Taniguchi/);
+
+    await card.getByLabel('Surface example').selectOption('curved-roof-45');
+    await expect(card).toContainText(/Inward pressure/i);
+    await expect(card).toContainText(/45° windward/i);
+
+    await card.getByLabel('Surface example').selectOption('flat-roof');
+    await expect(card).toContainText(/Suction/i);
+  });
+
   test('closed sidebar is inert; Escape closes and restores focus', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(HOME, { waitUntil: 'load' });

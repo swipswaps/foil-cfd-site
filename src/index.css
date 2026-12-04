@@ -1859,6 +1859,16 @@ body.sidebar-locked { overflow: hidden; }
   font-size: 0.66rem;
   white-space: nowrap;
 }
+.cfd-screening-badge.is-inward {
+  border-color: #047857;
+  background: rgba(4, 120, 87, 0.16);
+  color: #6EE7B7;
+}
+.cfd-screening-badge.is-outward {
+  border-color: #B45309;
+  background: rgba(180, 83, 9, 0.14);
+  color: #FDBA74;
+}
 .cfd-screening-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

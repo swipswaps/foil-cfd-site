@@ -116,6 +116,43 @@ compliance. The aerofoil geometry and section-data assumptions behind the curren
 Cp chart come from Abbott & von Doenhoff, *Theory of Wing Sections* (Dover,
 1959), ISBN 978-0-486-60586-9.
 
+### Flat roofs, walls, and Japanese curved roofs
+
+The **Surface pressure** card exists because the sign of the pressure is the
+planning decision. A flat roof is usually dominated by suction/uplift near its
+edges and corners; a windward wall carries positive/inward pressure, while a
+leeward wall carries suction/outward pressure. A steep or curved Japanese
+windward roof surface can turn that suction into inward pressure. The primary
+source is Yoshio Taniguchi, “Wind Pressures on Sloped Roofs”, *Transactions of
+the Institute of Japanese Architects* 26 (1942): 73–79,
+[DOI 10.3130/aijsaxxxx.26.0_73](https://doi.org/10.3130/aijsaxxxx.26.0_73).
+Verbatim, old orthography retained:
+
+> 「陸屋根に於ては −0.7 の負壓、10°勾配の風上側屋根面に於ては、−0.4 の
+> 負壓、30°勾配に於ては −0.1 の小さなる負壓となり、45°に於ては +0.2 の
+> 正壓となり、60°となれば +0.4 の正壓となってゐる」
+
+Translation: “For a flat roof [the coefficient] is −0.7 negative pressure; for a
+10° windward roof surface, −0.4; for 30°, a small negative pressure of −0.1; at
+45° it becomes +0.2 positive pressure; at 60° it becomes +0.4 positive
+pressure.”
+
+Do not turn that into “curves are always better.” Ishizaki and Yoshikawa
+(1972), “A Wind Tunnel Model Experiment of Wind Loading on Curved Roofs”,
+*Bulletin of the Disaster Prevention Research Institute, Kyoto University*
+21(4): 247–263, found:
+
+> “The maximum suction coefficients are —1.48 for Model-B type and —1.53 for
+> Model-C type, which are smaller than —1.83 for Model-A type. The mean
+> coefficients over the whole roof are rather larger for the curved roofs than
+> for the flat roofs.”
+
+([Kyoto University repository](https://repository.kulib.kyoto-u.ac.jp/bitstreams/27f6e894-7fef-401c-aa28-2e9204797edd/download)).
+Curvature alone is not a guarantee; slope, sag, wall height, edge zones, and
+wind angle matter. The card therefore shows the sign, the source, and a caveat,
+and it remains a screening estimate: use ASCE/SEI 7-22 (ISBN
+978-0-7844-1578-8) and a wind-tunnel or validated CFD study for design.
+
 ## Exactly how to use
 
 ### A. Just view the site (static, no backend)

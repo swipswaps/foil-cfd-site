@@ -3,6 +3,7 @@ import { CfdVtkBoundary } from '../components/CfdVtkBoundary';
 import { SolverStatus } from '../components/SolverStatus';
 import { LabCoachMark } from '../components/LabCoachMark';
 import { ScreeningCard } from '../components/ScreeningCard';
+import { SurfacePressureCard } from '../components/SurfacePressureCard';
 import type { CpPoint } from '../components/CpDistributionChart';
 import { SAMPLE_LOWER, SAMPLE_UPPER, sectionNormalForce, summarizeCp, type DerivedCp } from '../lib/cp';
 import { fallbackFields, resolveField, type FieldInfo } from '../lib/fields';
@@ -330,6 +331,7 @@ export function CfdLab({
       </div>
 
       <ScreeningCard speed={stream.speed} />
+      <SurfacePressureCard speed={stream.speed} />
 
       <details className="cfd-glossary">
         <summary>What am I looking at?</summary>
@@ -346,6 +348,8 @@ export function CfdLab({
           <dd>Live solve runs simpleFoam on the bundled 2D channel case. NACA and uploaded models are synthetic previews, not solver results.</dd>
           <dt>Screening forces</dt>
           <dd>Quick drag/lift estimate (q = ½ρV²) for foils, buildings, solar arrays, tents, and vegetation. Building and solar results are screening only, not code-compliant; vegetation uses an empirical sail-area model.</dd>
+          <dt>Surface pressure</dt>
+          <dd>Pressure sign examples for a flat roof, windward and leeward walls, and Japanese-style curved roof surfaces. A flat roof is usually suction/uplift; a steep windward curve can become inward pressure. Screening only; use the governing code for design.</dd>
           <dt>Export</dt>
           <dd>VTP (VTK PolyData) is the mesh plus fields; CSV (comma-separated values) is the point table; probe JSON adds the free-stream and probe context.</dd>
         </dl>
