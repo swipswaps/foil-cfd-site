@@ -46,6 +46,10 @@ source’s own words.
   consists of a typical solar PV panel, coupled with a solar thermal collector
   installed on the back of the PV panel to pre-heat domestic hot water (DHW) or
   ventilation air.” — [NREL, PV-T demonstration](https://docs.nlr.gov/docs/fy15osti/63474.pdf)
+- **VTK (Visualization Toolkit) and PyVista.** “The Visualization Toolkit (VTK)
+  is open source software for manipulating and displaying scientific data.” —
+  [vtk.org](https://vtk.org/). PyVista is the Python interface used by the
+  backend: [PyVista docs](https://docs.pyvista.org/).
 - **RPM (revolutions per minute).** Angular speed converted to rotations per
   minute: `RPM = 60 × Ω / (2π)`, where Ω is in radians per second.
 - **API (application programming interface).** The `/api` path is the local
