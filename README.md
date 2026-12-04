@@ -249,10 +249,10 @@ Source: the read-only `:5099` observability API, the same data the `/app`
 dashboard shows. `scripts/guard-evidence.py` generates the chart and the JSON
 snapshot. The 2026-12-04 snapshot:
 
-- **5,902** guard events, **245** blocks, **276** `2>/dev/null` rewrites.
+- **5,940** guard events, **247** blocks, **277** `2>/dev/null` rewrites.
 - Blocks: `sed` **136**, `rm -rf` **24**, `subprocess.run` **11**, `exit 1`
   **2**, `set -e` **1**.
-- Blocks occur in **10 active weeks** from 2026-09-27 to 2026-12-04; **52** in
+- Blocks occur in **10 active weeks** from 2026-09-27 to 2026-12-04; **54** in
   the final week alone.
 
 Why the code blocks these shapes:
