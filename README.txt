@@ -57,6 +57,19 @@ Manual equivalent:
     gh run watch
 
 
+SUPPORT
+-------
+
+foil.cfd is free and open-core. Donations support the free work now:
+
+    Cash App:  https://cash.app/$swipswaps
+    PayPal:    airjos@yahoo.com
+
+Paid private deployments, white-label configurators, and engineering support
+are planned, not yet offered. The donation link is not a purchase and does not
+create a support contract.
+
+
 LICENSE
 -------
 

@@ -498,6 +498,11 @@ export default function App() {
             >
               GitHub
             </a>
+            {' '}·{' '}
+            <span className="footer-support">
+              Support: <a href="https://cash.app/$swipswaps" target="_blank" rel="noreferrer">Cash App $swipswaps</a>
+              {' '}· PayPal airjos@yahoo.com
+            </span>
           </footer>
         </main>
       </div>

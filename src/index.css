@@ -492,6 +492,8 @@ a { color: inherit; }
 .footer-brand { margin-right: 0.5rem; }
 .footer-brand-dot { color: #5BC0EB; }
 .footer-link { color: inherit; text-decoration: underline; }
+.footer-support { color: #7FB6D4; }
+.footer-support a { color: inherit; text-decoration: underline; }
 
 .app-frame.device-phone .footer { padding: 1.5rem 1rem; font-size: 0.72rem; }
 

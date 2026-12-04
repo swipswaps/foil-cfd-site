@@ -296,10 +296,16 @@ tell preview from solve, or screening from code compliance. The wedge is honest
 provenance plus local compute.
 
 **The model.** Free open-core browser screening and a self-hosted Docker
-solver; paid private deployments, white-label configurators for foil, solar, and
-tent/awning brands, and engineering support for custom geometry and meshing.
-The heavy compute stays on the customer’s machine, so the cost base is
-software-like instead of cloud-GPU-like.
+solver. Donations support the free tier now. Paid private deployments,
+white-label configurators for foil, solar, and tent/awning brands, and
+engineering support for custom geometry and meshing are planned, not yet
+offered. The heavy compute stays on the customer’s machine, so the cost base
+is software-like instead of cloud-GPU-like.
+
+**Support now.** foil.cfd is free and open-core. Donations are accepted via
+Cash App at [$swipswaps](https://cash.app/$swipswaps) or PayPal at
+`airjos@yahoo.com`. Paid deployments and support remain planned; the donation
+link is for people who want the free work to continue.
 
 **Current state.** The static site, same-origin HTTPS app, local solver path,
 screening cards, standards boundary, and browser tests are working. The live
