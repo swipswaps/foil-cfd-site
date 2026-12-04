@@ -47,7 +47,7 @@ export function Hero({ content, flow, speed, rotationX, rotationY, rotationZ, ta
 
   return (
     <section id="top" className="hero-section">
-      <h1 className="sr-only">FOIL.CFD — CFD, CAD, and 3D tools for engineering research</h1>
+      <h1 className="sr-only">FOIL.CFD — browser CFD screening with an optional local OpenFOAM solve</h1>
       <div className="hero-tabs" role="tablist" aria-label="Hero view" onKeyDown={onTabKeyDown}>
         <button
           ref={overviewRef}
@@ -88,7 +88,7 @@ export function Hero({ content, flow, speed, rotationX, rotationY, rotationZ, ta
             <FoilScene content={content} flow={flow} speed={speed} rotationX={rotationX} rotationY={rotationY} rotationZ={rotationZ} />
           </CanvasBoundary>
           <div className="hero-caption">
-            <p className="hero-tagline">CFD, CAD, and 3D tools for engineering research.</p>
+            <p className="hero-tagline">Browser CFD screening with an optional local OpenFOAM solve.</p>
             <div className="hero-actions">
               <a href="#cfd" className="hero-cta-primary" onPointerEnter={onPrefetchLab} onFocus={onPrefetchLab}>Open 3D CFD Lab ↓</a>
               <a href="#readme" className="hero-cta-secondary">Read the docs ↓</a>

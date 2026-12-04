@@ -1,12 +1,30 @@
-# FOIL.CFD — browser CFD/3D workbench + local OpenFOAM backend
+# FOIL.CFD — browser CFD screening app + local OpenFOAM backend
 
-Live: https://swipswaps.github.io/foil-cfd-site/ — a React + Vite site (three.js +
-VTK.js + an inline SVG Cp chart) that renders a 3D body, a Cp distribution and a
-hydro workbench in the browser, and can optionally talk to a **local** FastAPI +
-OpenFOAM backend for real solves. It runs as a static site with no backend, and
-upgrades itself to a live solver when one is reachable. The viewer accepts
-uploaded meshes, so the same screening surface is intended for foils, hydrofoils,
+Live: https://swipswaps.github.io/foil-cfd-site/ — foil.cfd is a browser-first
+computational fluid dynamics (CFD) screening app with a 3D surface, pressure and
+force estimates, and an optional local OpenFOAM solve; the app and its `/api`
+share one secure origin, so there are no Cross-Origin Resource Sharing (CORS) or
+mixed-content problems and solver data stays private. The viewer accepts uploaded
+meshes, so the same screening surface is intended for foils, hydrofoils,
 buildings, solar arrays, tents, and vegetation, not only aerofoils.
+
+## How it works
+
+- **Browser.** A static React/Vite app renders the 3D body and charts
+  (`src/App.tsx`, `src/sections/CfdLab.tsx`).
+- **Secure origin.** The app and `/api` are served from one HTTPS origin by the
+  local proxy plus Tailscale Serve (`src/hooks/useBackendProbe.ts` and the
+  host-side `serve-same-origin.py`).
+- **Local backend.** FastAPI receives a job, copies the case, runs OpenFOAM
+  `blockMesh` and `simpleFoam`, and exports the surface and summary
+  (`backend/main.py`, `backend/cfd_analysis.py`,
+  `docker-compose.openfoam.yml`).
+- **Tools on the user’s computer.** Docker, OpenFOAM, Python/FastAPI,
+  PyVista/VTK, the case files, and the job output. The browser only renders and
+  orchestrates.
+- **Why local, not cloud.** CFD jobs are bursty and can be large. Local compute
+  keeps marginal cost near zero, keeps geometry private, and avoids paying for
+  idle cloud machines. A managed cloud option can come later.
 
 ## How we got here
 
@@ -281,10 +299,10 @@ finish complex tasks instead of producing another confident partial answer.
 
 ## Project thesis and business model
 
-**What it is.** A browser-first, local-first CFD screening workbench for foils,
-hydrofoils, roofs, facades, solar arrays, tents, vegetation, and PV/T panel
-channels. The same page shows a preview, a real local OpenFOAM solve, the
-provenance of each number, and an exportable artifact.
+**What it is.** A browser-first computational fluid dynamics (CFD) screening app
+with a 3D surface, pressure and force estimates, and an optional local OpenFOAM
+solve. The app and `/api` share one secure origin, so there is no CORS or mixed
+content and solver data stays private.
 
 **Who it is for.** Small marine and aerospace teams, solar and construction
 planners, tent and facade manufacturers, university fluids groups, and design
