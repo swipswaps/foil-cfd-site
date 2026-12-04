@@ -204,13 +204,24 @@ Its `godot_project/scripts/wind_field.gd` already loads the exported
 (1999). Its `rotor_visualizer.gd` is currently empty, so the rotor visualization
 is planned rather than implemented.
 
-foil.cfd now ports that concept into the browser. `src/lib/windField.ts` keeps
-the same schema and interpolation; `WindFieldCard` loads a `wind_field.json`,
-draws a top-down vector field, marks the three highest-speed rotor positions,
-and estimates RPM from the tip-speed ratio `λ = ΩR/U`. This is a screening view,
-not the Godot terrain or the full 3D animation. The concrete follow-up is to
-feed the same JSON to both: the browser for inspection and the game for live
-rotors.
+foil.cfd implements a browser-side inspection piece, not the full Godot
+visualization. `src/lib/windField.ts` keeps the same schema and interpolation;
+`WindFieldCard` loads a `wind_field.json`, draws a top-down vector field, marks
+the three highest-speed sample points, and estimates RPM from the tip-speed
+ratio `λ = ΩR/U`. This is a screening view. It is not the Godot terrain, not the
+live game, and not a validated rotor model.
+
+| Implemented in foil.cfd | Still planned in parachute-cfd-game |
+|---|---|
+| Read and validate the `wind_field.json` schema | Godot terrain import and scene |
+| Trilinear sampling, with bounds clamping | Live 3D rotating rotor animation |
+| Top-down vector field and three rotor markers | Building-wake, tree-canopy, and thermal-lift visualization |
+| RPM screening from `λ = ΩR/U` | Rotor performance validation and game physics |
+| JSON upload and a Playwright regression test | Runtime coupling between the browser and the game |
+
+The concrete follow-up is to feed the same exported JSON to both: the browser
+for inspection and the game for live rotors. The browser piece does not wait for
+the Godot work, but it does not replace it either.
 
 ## Engineering evidence: why this is not just a demo
 
