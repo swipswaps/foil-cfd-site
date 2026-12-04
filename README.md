@@ -26,6 +26,34 @@ buildings, solar arrays, tents, and vegetation, not only aerofoils.
   keeps marginal cost near zero, keeps geometry private, and avoids paying for
   idle cloud machines. A managed cloud option can come later.
 
+## Definitions and sources
+
+The letter links here as `#definitions-and-sources`. Each entry uses the primary
+source’s own words.
+
+- **CFD (computational fluid dynamics).** “This area of study is called
+  Computational Fluid Dynamics or CFD.” — [NASA Glenn, Euler Equations](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/euler-equations-2/)
+- **OpenFOAM.** “OpenFOAM is the free, open source CFD software developed
+  primarily by OpenCFD Ltd since 2004.” — [openfoam.com](https://www.openfoam.com/)
+- **CORS (Cross-Origin Resource Sharing).** “Cross-Origin Resource Sharing
+  (CORS) is an HTTP-header based mechanism that allows a server to indicate any
+  origins (domain, scheme, or port) other than its own from which a browser
+  should permit loading resources.” — [MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)
+- **Secure context.** “A secure context is an environment such as a Window or
+  Worker which meets a defined standard of authentication and confidentiality.”
+  — [MDN](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts)
+- **PV/T (photovoltaic/thermal).** “Photovoltaic–thermal (PV-T) technology
+  consists of a typical solar PV panel, coupled with a solar thermal collector
+  installed on the back of the PV panel to pre-heat domestic hot water (DHW) or
+  ventilation air.” — [NREL, PV-T demonstration](https://docs.nlr.gov/docs/fy15osti/63474.pdf)
+- **RPM (revolutions per minute).** Angular speed converted to rotations per
+  minute: `RPM = 60 × Ω / (2π)`, where Ω is in radians per second.
+- **API (application programming interface).** The `/api` path is the local
+  FastAPI service’s programmatic interface, separate from the static page.
+- **JEF (Jev Engineering Framework).** The `/workspace` harness that owns the
+  guard, gates, skills, and handoff docs; see the
+  [JEF repository](https://github.com/swipswaps/opencode-deepseek-jev).
+
 ## How we got here
 
 The site was a static GitHub Pages demo (bundled sample dataset, charts only). The
