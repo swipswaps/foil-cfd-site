@@ -1823,3 +1823,106 @@ body.sidebar-locked { overflow: hidden; }
   color: #94C3DF;
 }
 .cfd-job-analysis strong { color: #BAE6FD; }
+
+/* Geometry-agnostic screening card: foils, buildings, solar, tents, trees */
+.cfd-screening {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: #081A2C;
+  border: 1px solid #16324F;
+  border-radius: 10px;
+}
+.cfd-screening-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.cfd-screening h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  color: #E2F4FF;
+}
+.cfd-screening-sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.7rem;
+  color: #94C3DF;
+  max-width: 46rem;
+}
+.cfd-screening-badge {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid #B45309;
+  background: rgba(180, 83, 9, 0.14);
+  color: #FDBA74;
+  font-size: 0.66rem;
+  white-space: nowrap;
+}
+.cfd-screening-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+.cfd-screening-field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  color: #9FC4D8;
+}
+.cfd-screening-field select,
+.cfd-screening-field input {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  background: #06121A;
+  border: 1px solid #1E3A4A;
+  border-radius: 5px;
+  color: #E2F4FF;
+  font-family: inherit;
+  font-size: 0.76rem;
+}
+.cfd-screening-field select:focus-visible,
+.cfd-screening-field input:focus-visible {
+  outline: 2px solid #38BDF8;
+  outline-offset: 1px;
+}
+.cfd-screening-result {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.5rem;
+  margin: 0.85rem 0 0;
+}
+.cfd-screening-result > div {
+  padding: 0.45rem 0.6rem;
+  background: #061320;
+  border: 1px solid #132C46;
+  border-radius: 6px;
+}
+.cfd-screening-result dt {
+  font-size: 0.64rem;
+  color: #7FB6D4;
+}
+.cfd-screening-result dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #E2F4FF;
+}
+.cfd-screening-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  color: #94C3DF;
+}
+.cfd-screening-note.is-review {
+  color: #FDBA74;
+  background: rgba(249, 115, 22, 0.08);
+  border-left: 2px solid #F97316;
+  padding: 0.4rem 0.55rem;
+}
+.cfd-screening-cite {
+  margin: 0.55rem 0 0;
+  font-size: 0.62rem;
+  color: #5E8FA8;
+}

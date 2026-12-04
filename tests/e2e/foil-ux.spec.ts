@@ -473,6 +473,27 @@ test.describe('3D lab UX (static, no backend)', () => {
     await expect(selfHost).toContainText(/docker compose/i);
   });
 
+  test('screening card covers non-airfoil use cases and the standards boundary', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(HOME, { waitUntil: 'load' });
+    await openLab(page);
+
+    const card = page.locator('.cfd-screening').first();
+    await expect(card).toBeVisible({ timeout: 15000 });
+    await expect(card).toContainText(/Screening estimate/i);
+
+    await card.getByLabel('Use case').selectOption('building');
+    await expect(card).toContainText(/ASCE 7-22/);
+    await expect(card).toContainText(/not a code-compliant design/i);
+    await expect(card).toContainText(/Drag/i);
+
+    await card.getByLabel('Reference area in square metres').fill('12');
+    await expect(card.locator('.cfd-screening-result')).toContainText(/12/);
+
+    await card.getByLabel('Use case').selectOption('vegetation');
+    await expect(card).toContainText(/empirical|sail area/i);
+  });
+
   test('closed sidebar is inert; Escape closes and restores focus', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(HOME, { waitUntil: 'load' });

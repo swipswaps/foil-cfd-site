@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { CfdVtkBoundary } from '../components/CfdVtkBoundary';
 import { SolverStatus } from '../components/SolverStatus';
 import { LabCoachMark } from '../components/LabCoachMark';
+import { ScreeningCard } from '../components/ScreeningCard';
 import type { CpPoint } from '../components/CpDistributionChart';
 import { SAMPLE_LOWER, SAMPLE_UPPER, sectionNormalForce, summarizeCp, type DerivedCp } from '../lib/cp';
 import { fallbackFields, resolveField, type FieldInfo } from '../lib/fields';
@@ -328,6 +329,8 @@ export function CfdLab({
         )}
       </div>
 
+      <ScreeningCard speed={stream.speed} />
+
       <details className="cfd-glossary">
         <summary>What am I looking at?</summary>
         <dl>
@@ -341,6 +344,8 @@ export function CfdLab({
           <dd>Pressure coefficient (Cp) against chord position (x/c). A completed live job derives it from the solved surface pressure; previews use synthetic data.</dd>
           <dt>Live solve vs preview</dt>
           <dd>Live solve runs simpleFoam on the bundled 2D channel case. NACA and uploaded models are synthetic previews, not solver results.</dd>
+          <dt>Screening forces</dt>
+          <dd>Quick drag/lift estimate (q = ½ρV²) for foils, buildings, solar arrays, tents, and vegetation. Building and solar results are screening only, not code-compliant; vegetation uses an empirical sail-area model.</dd>
           <dt>Export</dt>
           <dd>VTP (VTK PolyData) is the mesh plus fields; CSV (comma-separated values) is the point table; probe JSON adds the free-stream and probe context.</dd>
         </dl>
