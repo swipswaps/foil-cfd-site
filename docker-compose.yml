@@ -7,7 +7,7 @@ services:
     container_name: foil-cfd-site-backend
     restart: unless-stopped
     ports:
-      - "8002:8000"
+      - "127.0.0.1:8002:8000"
     volumes:
       - ./backend/jobs:/app/jobs
     healthcheck:

@@ -180,7 +180,7 @@ test.describe('device detection', () => {
 });
 
 test.describe('lazy loading', () => {
-  test('CpDistributionChart (Plotly) loads for the static demo', async ({ page }) => {
+  test('CpDistributionChart chunk loads for the static demo', async ({ page }) => {
     const reqs: string[] = [];
     page.on('request', r => reqs.push(r.url()));
     await page.goto(HOME, { waitUntil: 'load' });

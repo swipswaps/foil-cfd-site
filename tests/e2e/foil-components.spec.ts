@@ -91,8 +91,9 @@ test.describe('CFD lab components', () => {
     }
     await expect(page.locator('.cfd-chart svg').first()).toBeVisible({ timeout: 25_000 });
     const head = page.locator('.cfd-vtk-head');
+    const fallback = page.getByText(/3D scene unavailable|WebGL/i).first();
+    await expect(head.or(fallback).first()).toBeVisible({ timeout: 30_000 });
     if (await head.count()) await expect(head).toContainText(/VTK|pts|cells|init|unavailable|WebGL/i, { timeout: 20_000 });
-    else await expect(page.getByText(/WebGL|3D scene unavailable/i).first()).toBeVisible();
     expect(errs.filter(e => !BENIGN.test(e))).toEqual([]);
   });
 

@@ -68,6 +68,7 @@ interface VtkPointDataLike {
 
 interface VtkDataLike {
   getNumberOfPoints(): number;
+  getNumberOfCells(): number;
   getPoints(): { getData(): ArrayLike<number> };
   getPointData(): VtkPointDataLike;
 }
@@ -136,6 +137,8 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
   const initFailedRef = useRef(false);
   const dataRef = useRef<VtkDataLike | null>(null);
   const datasetRef = useRef<string | null>(null);
+  const statsRef = useRef({ points: 0, cells: 0 });
+  const fieldRef = useRef(field);
   const probeWorldRef = useRef<ProbeSample | null>(null);
   const fieldsRef = useRef<FieldInfo[]>([]);
   const onLoadStateRef = useRef(onLoadState);
@@ -155,6 +158,7 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
     ctf: ReturnType<typeof vtkColorTransferFunction.newInstance>;
   } | null>(null);
   const rebuildVectorsRef = useRef<(data: VtkDataLike | null, on: boolean) => void>(() => {});
+  const applyFieldRef = useRef<(data: VtkDataLike | null, requested: string) => void>(() => {});
   const downRef = useRef<{ x: number; y: number } | null>(null);
 
   const clearGlyphs = () => {
@@ -289,10 +293,59 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
     setAnnouncement(`Velocity vectors on · ${sampled.length} glyphs · colour = speed |U|`);
   };
 
+  // Colour the already-loaded dataset. Kept separate from the dataset load so
+  // switching the Field menu never re-downloads or re-parses the whole VTP.
+  const applyField = (data: VtkDataLike | null, requested: string) => {
+    const vtk = vtkRef.current;
+    if (!vtk || !data) return;
+    const pd = data.getPointData();
+    const selected = pd.getArrayByName(requested);
+    let colorName: string | null = selected ? requested : null;
+    if (selected) {
+      const comps = typeof selected.getNumberOfComponents === 'function'
+        ? selected.getNumberOfComponents()
+        : 1;
+      if (comps > 1) {
+        const magName = requested === 'U' ? 'Umag' : `${requested}_mag`;
+        if (!pd.getArrayByName(magName)) {
+          const n = data.getNumberOfPoints();
+          const mag = new Float32Array(n);
+          for (let i = 0; i < n; i += 1) {
+            let sum = 0;
+            for (let c = 0; c < comps; c += 1) {
+              const v = selected.getComponent(i, c) || 0;
+              sum += v * v;
+            }
+            mag[i] = Math.sqrt(sum);
+          }
+          pd.addArray(vtkDataArray.newInstance({ name: magName, values: mag, numberOfComponents: 1 }));
+        }
+        colorName = magName;
+      }
+    }
+    const colorArr = colorName ? pd.getArrayByName(colorName) : null;
+    if (colorName && colorArr) {
+      const range = colorArr.getRange?.() ?? [0, 1];
+      const lo = Number.isFinite(range[0]) ? range[0] : 0;
+      const hi = Number.isFinite(range[1]) && range[1] > lo ? range[1] : lo + 1;
+      vtk.ctf.setMappingRange(lo, hi);
+      vtk.mapper.setScalarRange(lo, hi);
+      vtk.mapper.setScalarVisibility(true);
+      vtk.mapper.setColorByArrayName(colorName);
+      vtk.mapper.setScalarModeToUsePointFieldData();
+      setLegend({ name: colorName, lo, hi });
+    } else {
+      vtk.mapper.setScalarVisibility(false);
+      setLegend(null);
+    }
+  };
+
   // No dependency array on purpose: sync every render so the load effect
-  // never closes over a stale rebuild function (it reads current rotation).
+  // never closes over a stale rebuild/applied-field function.
   useEffect(() => {
     rebuildVectorsRef.current = rebuildVectors;
+    applyFieldRef.current = applyField;
+    fieldRef.current = field;
     onLoadStateRef.current = onLoadState;
     onFieldsChangeRef.current = onFieldsChange;
     onCpSampleRef.current = onCpSample;
@@ -424,7 +477,10 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
       onProbe?.(null);
       const datasetChanged = datasetRef.current !== datasetUrl;
       datasetRef.current = datasetUrl;
-      if (datasetChanged) onLoadStateRef.current?.('loading');
+      if (datasetChanged) {
+        onLoadStateRef.current?.('loading');
+        onCpSampleRef.current?.(null);
+      }
       try {
         const res = await backendFetch(datasetUrl, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -484,54 +540,22 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
           }
         }
 
-        const selected = pd.getArrayByName(field);
-        let colorName: string | null = selected ? field : null;
-        if (selected) {
-          const comps = typeof selected.getNumberOfComponents === 'function'
-            ? selected.getNumberOfComponents()
-            : 1;
-          if (comps > 1) {
-            const magName = field === 'U' ? 'Umag' : `${field}_mag`;
-            if (!pd.getArrayByName(magName)) {
-              const n = data.getNumberOfPoints();
-              const mag = new Float32Array(n);
-              for (let i = 0; i < n; i += 1) {
-                let sum = 0;
-                for (let c = 0; c < comps; c += 1) {
-                  const v = selected.getComponent(i, c) || 0;
-                  sum += v * v;
-                }
-                mag[i] = Math.sqrt(sum);
-              }
-              pd.addArray(vtkDataArray.newInstance({ name: magName, values: mag, numberOfComponents: 1 }));
-            }
-            colorName = magName;
-          }
-        }
-        const colorArr = colorName ? pd.getArrayByName(colorName) : null;
-        if (colorName && colorArr) {
-          const range = colorArr.getRange?.() ?? [0, 1];
-          const lo = Number.isFinite(range[0]) ? range[0] : 0;
-          const hi = Number.isFinite(range[1]) && range[1] > lo ? range[1] : lo + 1;
-          vtk.ctf.setMappingRange(lo, hi);
-          vtk.mapper.setScalarRange(lo, hi);
-          vtk.mapper.setScalarVisibility(true);
-          vtk.mapper.setColorByArrayName(colorName);
-          vtk.mapper.setScalarModeToUsePointFieldData();
-          setLegend({ name: colorName, lo, hi });
-        } else {
-          vtk.mapper.setScalarVisibility(false);
-          setLegend(null);
-        }
         dataRef.current = data as unknown as VtkDataLike;
+        statsRef.current = {
+          points: data.getNumberOfPoints(),
+          cells: data.getNumberOfCells(),
+        };
         if (!vtk.added) {
           vtk.view.getRenderer().addActor(vtk.actor);
           vtk.added = true;
         }
+        applyFieldRef.current(data as unknown as VtkDataLike, fieldRef.current);
         if (showVectorsRef.current) rebuildVectorsRef.current(data as unknown as VtkDataLike, true);
         if (datasetChanged) fitIso(vtk.view.getRenderer() as unknown as RendererLike);
         vtk.view.getRenderWindow().render();
-        setStatus(`${data.getNumberOfPoints()} pts · ${data.getNumberOfCells()} cells · field=${field}`);
+        setStatus(
+          `${statsRef.current.points} pts · ${statsRef.current.cells} cells · field=${fieldRef.current}`,
+        );
         onLoadStateRef.current?.('ready');
       } catch (err) {
         if (!cancelled) {
@@ -542,7 +566,16 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
     };
     load();
     return () => { cancelled = true; };
-  }, [datasetUrl, field, onProbe]);
+  }, [datasetUrl, onProbe]);
+
+  useEffect(() => {
+    const data = dataRef.current;
+    const vtk = vtkRef.current;
+    if (!data || !vtk) return;
+    applyFieldRef.current(data, field);
+    vtk.view.getRenderWindow().render();
+    setStatus(`${statsRef.current.points} pts · ${statsRef.current.cells} cells · field=${field}`);
+  }, [field]);
 
   useEffect(() => {
     const vtk = vtkRef.current;

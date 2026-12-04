@@ -4,7 +4,7 @@
  *
  * The foil lab is lazy-loaded, so the meaningful costs are:
  *   - the largest single chunk (currently the vtk.js viewer bundle),
- *   - the lab's initial JavaScript (VTK viewer + Plotly chart + lab shell),
+ *   - the lab's initial JavaScript (VTK viewer + the SVG Cp chart + lab shell),
  *   - all JavaScript combined.
  *
  * Gzip is the transfer metric; raw also guards the bundler's 800 kB warning.
@@ -83,7 +83,7 @@ function main() {
   const checks = [
     ['largest chunk raw', largestRaw.raw, limits.largestChunkRawBytes, largestRaw.name],
     ['largest chunk gzip', largestGzip.gzip, limits.largestChunkGzipBytes, largestGzip.name],
-    ['lab initial gzip', labInitial, limits.labInitialGzipBytes, 'VTK + Plotly + lab shell'],
+    ['lab initial gzip', labInitial, limits.labInitialGzipBytes, 'VTK + lab shell'],
     ['total JS gzip', totalGzip, limits.totalJsGzipBytes, `${chunks.length} chunks`],
   ];
 

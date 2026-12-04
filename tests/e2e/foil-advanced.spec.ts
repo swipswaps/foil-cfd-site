@@ -75,7 +75,7 @@ test.describe('advanced: home + sidebar', () => {
     await expect(page.getByText(/Showing: foil-advanced-test\.stl/)).toBeVisible({ timeout: 15_000 });
   });
 
-  test('CFD Laboratory renders the Plotly Cp chart when backend is online', async ({ page }) => {
+  test('CFD Laboratory renders the Cp chart when backend is online', async ({ page }) => {
     const errs = await captureErrors(page);
     await page.goto(HOME, { waitUntil: 'load' });
     await page.waitForFunction(() => /Live solver|Backend online|Static demo|Backend offline|Static mode/.test(document.body.innerText), null, { timeout: 15000 });
@@ -165,6 +165,15 @@ test.describe('advanced: backend API', () => {
     const surface = await request.get(`${API}/api/jobs/${job_id}/surface.vtp`);
     expect(surface.status()).toBe(200);
     expect(await surface.text()).toContain('VTKFile');
+  });
+
+  test('rejects an unsafe case_id', async ({ request }) => {
+    const health = await request.get(`${API}/api/health`, { failOnStatusCode: false });
+    if (!health.ok()) test.skip(true, `backend not reachable at ${API}`);
+    for (const case_id of ['../../etc', '/etc', 'naca0012/../..']) {
+      const r = await request.post(`${API}/api/solve`, { data: { case_id }, failOnStatusCode: false });
+      expect(r.status(), `case_id=${case_id}`).toBe(400);
+    }
   });
 
   test('job retention keeps backend/jobs bounded', async ({ request }) => {

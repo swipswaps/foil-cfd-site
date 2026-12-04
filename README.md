@@ -1,10 +1,10 @@
 # FOIL.CFD — browser CFD/3D workbench + local OpenFOAM backend
 
 Live: https://swipswaps.github.io/foil-cfd-site/ — a React + Vite site (three.js +
-VTK.js + Plotly) that renders a 3D foil, a Cp polar chart and a hydro workbench in
-the browser, and can optionally talk to a **local** FastAPI + OpenFOAM backend for
-real solves. It runs as a static site with no backend, and upgrades itself to a
-live solver when one is reachable.
+VTK.js + an inline SVG Cp chart) that renders a 3D foil, a Cp distribution and a
+hydro workbench in the browser, and can optionally talk to a **local** FastAPI +
+OpenFOAM backend for real solves. It runs as a static site with no backend, and
+upgrades itself to a live solver when one is reachable.
 
 ## How we got here
 
@@ -55,14 +55,15 @@ work to make it a real solver-backed tool, in the order it happened:
   "Live solver connected · preview mode" when the CFD solver is absent) and the
   lab header shows "Solver ready". The sidebar exposes the solve control with an
   honest note ("Bundled 2D channel case · simpleFoam · about 30 seconds"), a
-  three-step progress indicator, elapsed seconds, a copyable job ID, best-effort
-  cancel, and retry. A job goes to `/api/solve`, is polled with bounded retries,
-  and its analysis plus `surface.vtp` are shown. The Field menu is discovered
-  from the dataset (so a solved case offers `k`, `epsilon`, and `nut`, and drops
-  `T` when it is absent), and a completed job drives the Cp chart and `Cn` from
-  the solved surface pressure instead of the synthetic preview curve. The lab
-  view (field, NACA code, speed, flow toggle, rotations, and job id) is mirrored
-  into the URL, and **Copy link** reproduces it in another tab.
+  three-step progress indicator, elapsed seconds, a copyable job ID, a
+  "Stop watching" action that leaves the host job alone, and retry. A job goes to
+  `/api/solve`, is polled with bounded retries, and its analysis plus
+  `surface.vtp` are shown. The Field menu is discovered from the dataset (so a
+  solved case offers `k`, `epsilon`, and `nut`, and drops `T` when it is absent),
+  and a completed job drives the Cp chart and `Cn` from the solved surface
+  pressure instead of the synthetic preview curve. The lab view (field, NACA
+  code, speed, flow toggle, rotations, and job id) is mirrored into the URL, and
+  **Copy link** reproduces it in another tab.
 - **Bundled case is a 2D channel placeholder** (`backend/cases/naca0012/`), named
   for API compatibility but not a NACA airfoil mesh. It exists so the image can
   run a real, fast `simpleFoam` solve end to end.

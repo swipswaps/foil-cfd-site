@@ -190,15 +190,15 @@ test.describe('3D lab UX (static, no backend)', () => {
     const afterOrbit = await page.screenshot({ clip: b2 });
     expect(afterOrbit.equals(before)).toBe(false);
 
-    await expect(page.locator('.cfd-chart .js-plotly-plot')).toBeVisible({ timeout: 15000 });
-    const plotData = await page.evaluate(() => {
-      const el = document.querySelector('.cfd-chart .js-plotly-plot') as
-        | (Element & { data?: Array<{ name?: string; x?: unknown[] }> })
-        | null;
-      return (el?.data ?? []).map((t) => ({ name: t.name ?? '', n: Array.isArray(t.x) ? t.x.length : 0 }));
-    });
+    await expect(page.locator('.cfd-chart svg')).toBeVisible({ timeout: 15000 });
+    const plotData = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('.cfd-chart [data-trace]')).map((el) => ({
+        name: el.getAttribute('data-trace') ?? '',
+        n: Number(el.getAttribute('data-points') ?? 0),
+      })),
+    );
     expect(plotData.length).toBeGreaterThanOrEqual(2);
-    expect(plotData.every((t) => t.n > 0)).toBeTruthy();
+    expect(plotData.filter((t) => t.name !== 'Probe station').every((t) => t.n > 0)).toBeTruthy();
     expect(plotData.map((t) => t.name).join(',')).toMatch(/Upper/);
 
     const beforeField = await page.screenshot({ clip: b2 });
@@ -322,16 +322,15 @@ test.describe('3D lab UX (static, no backend)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(HOME, { waitUntil: 'load' });
     await waitForLab(page);
-    await expect(page.locator('.cfd-chart .js-plotly-plot')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.cfd-chart svg')).toBeVisible({ timeout: 15000 });
 
     const table = page.locator('.cfd-probe-table');
     await expect(table.locator('caption')).toContainText(/no sample yet/);
-    const chartNames = await page.evaluate(() => {
-      const el = document.querySelector('.cfd-chart .js-plotly-plot') as
-        | (Element & { data?: Array<{ name?: string }> })
-        | null;
-      return (el?.data ?? []).map((t) => t.name ?? '');
-    });
+    const chartNames = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('.cfd-chart [data-trace]')).map(
+        (el) => el.getAttribute('data-trace') ?? '',
+      ),
+    );
     expect(chartNames).toContain('Probe station');
 
     await page.getByRole('button', { name: 'Probe station' }).click();
@@ -419,7 +418,7 @@ test.describe('3D lab UX (static, no backend)', () => {
     await expect(lab.getByText(/NACA 2412/).first()).toBeVisible({ timeout: 15000 });
     await expect(lab.locator('.cfd-vtk-head')).toContainText(/\d+ pts/, { timeout: 20000 });
     await expect(lab.locator('.cfd-vtk-legend')).toBeVisible();
-    await expect(lab.locator('.cfd-chart .js-plotly-plot')).toBeVisible({ timeout: 15000 });
+    await expect(lab.locator('.cfd-chart svg')).toBeVisible({ timeout: 15000 });
   });
 
   test('uploaded model drives the lab', async ({ page }) => {
@@ -662,6 +661,60 @@ test.describe('3D lab UX (static, no backend)', () => {
     await expect(page.locator('.cfd-job-analysis')).toContainText(/Solver summary/);
     await expect(page.locator('.cfd-job-analysis')).toContainText(/source openfoam/);
     await expect(page.locator('.cfd-job-analysis')).toContainText(/\|U\| mean 0\.90, max 1\.20/);
+  });
+
+  test('a completed solve wins over an active NACA preview', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockOnlineHealth(page);
+    await page.route('**/api/jobs/default/surface.vtp', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/octet-stream', body: makeVtp(VTP_PUT) });
+    });
+    await page.route('**/api/solve', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ job_id: 'testjob', status: 'queued' }),
+      });
+    });
+    await page.route('**/api/jobs/testjob/surface.vtp', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/octet-stream', body: makeVtp(VTP_PUK) });
+    });
+    await page.route('**/api/jobs/testjob/analysis', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          source: 'openfoam',
+          n_points: 6,
+          n_cells: 4,
+          point_fields: ['p', 'U', 'k', 'epsilon', 'nut'],
+          velocity_magnitude_mean: 0.9,
+          velocity_magnitude_max: 1.2,
+        }),
+      });
+    });
+    await page.route('**/api/jobs/testjob', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ job_id: 'testjob', status: 'completed' }),
+      });
+    });
+
+    await page.goto(HOME, { waitUntil: 'load' });
+    await expect(page.locator('.backend-badge')).toContainText(/Live solver ready/i, { timeout: 30000 });
+    await page.getByRole('button', { name: /open sidebar/i }).first().click();
+    await page.getByLabel('NACA 4-digit code').fill('4415');
+    await page.locator('.upload-row').getByRole('button', { name: 'Apply' }).first().click();
+    await page.getByRole('button', { name: 'Run live solve' }).click();
+    await page.keyboard.press('Escape');
+    await openLab(page);
+
+    const select = page.locator('.cfd-lab-field select').first();
+    await expect(select.locator('option[value="k"]')).toHaveCount(1, { timeout: 30000 });
+    await expect(select.locator('option[value="T"]')).toHaveCount(0);
+    await expect(page.locator('.cfd-lab-credit')).toContainText(/Job testjob/i);
+    await expect(page.locator('.cfd-chart-source')).toContainText(/Solved surface pressure/i);
   });
 
   test('URL state restores field, NACA code and speed after reload', async ({ page }) => {
