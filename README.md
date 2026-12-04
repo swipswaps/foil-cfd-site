@@ -1,10 +1,12 @@
 # FOIL.CFD — browser CFD/3D workbench + local OpenFOAM backend
 
 Live: https://swipswaps.github.io/foil-cfd-site/ — a React + Vite site (three.js +
-VTK.js + an inline SVG Cp chart) that renders a 3D foil, a Cp distribution and a
+VTK.js + an inline SVG Cp chart) that renders a 3D body, a Cp distribution and a
 hydro workbench in the browser, and can optionally talk to a **local** FastAPI +
 OpenFOAM backend for real solves. It runs as a static site with no backend, and
-upgrades itself to a live solver when one is reachable.
+upgrades itself to a live solver when one is reachable. The viewer accepts
+uploaded meshes, so the same screening surface is intended for foils, hydrofoils,
+buildings, solar arrays, tents, and vegetation, not only aerofoils.
 
 ## How we got here
 
@@ -73,9 +75,46 @@ work to make it a real solver-backed tool, in the order it happened:
   (`scripts/check-bundle-budget.mjs`, limits in `scripts/bundle-budget.json`)
   fails the build if the largest chunk, the lab's initial JavaScript, or total
   JavaScript grows past the recorded transfer budget.
-- **Known limits.** Branch protection allows admin bypass (push logs "Bypassed
-  rule violations"), so `e2e` is not a hard gate; the backend runs on the host and
-  is not deployed by Pages; the live site is the static build.
+- **Known limits.** Branch protection requires two status checks, so a direct
+  push to `main` is rejected with `GH006`; land changes through a pull request.
+  The backend runs on the host and is not deployed by Pages; the live site is
+  the static build.
+
+## What it can screen, and the standards boundary
+
+The viewer and the solver are not limited to aerofoils. The static viewer accepts
+uploaded meshes (STL/OBJ/GLTF/GLB/PLY/FBX/DAE/3MF/WRL), and the lab now includes
+a **Screening forces** card so a planning team can get a first lift/drag estimate
+for a foil, hydrofoil, building or facade, solar array, tent/awning, or tree
+canopy. The card computes dynamic pressure and force from the NASA form:
+
+- Lift: "The lift equation states that lift L is equal to the lift coefficient Cl
+  times the density rho (ρ) times half of the velocity V squared times the wing
+  area A." [NASA Glenn, Lift Equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/lift-equation/)
+- Drag: "The drag equation states that drag D is equal to the drag coefficient Cd
+  times the density rho (ρ) times half of the velocity V squared times the
+  reference area A." [NASA Glenn, Drag Equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/)
+- Reference area is not universal: "In practice, drag coefficients are reported
+  based on a wide variety of object areas." (same NASA drag page)
+
+The card is a **screening estimate**, not a design deliverable. For buildings and
+rooftop solar, ASCE/SEI 7-22 (ISBN 978-0-7844-1578-8) is the US design-load
+standard: "ASCE 7 is the nationally adopted loading standard for general
+structural design. This standard prescribes design loads for all hazards
+including dead, live, soil, flood, tsunami, snow, rain, atmospheric ice, seismic,
+wind, and fire, as well as how to evaluate load combinations."
+([ASCE 7-22](https://www.asce.org/publications-and-news/codes-and-standards/asce-sei-7-22)).
+Building and solar results therefore carry a "code review required" badge and
+must be reviewed by a licensed engineer.
+
+Vegetation is empirical and species-specific, not a building-code case. Cullen
+(2002), "Trees and Wind: Wind Scales and Speeds", *Arboriculture & Urban
+Forestry* 28(5), states: "Wind load is a function of wind speed."
+([DOI 10.48044/jauf.2002.036](https://doi.org/10.48044/jauf.2002.036)). Use a
+measured crown sail area and porosity; do not read the tree result as code
+compliance. The aerofoil geometry and section-data assumptions behind the current
+Cp chart come from Abbott & von Doenhoff, *Theory of Wing Sections* (Dover,
+1959), ISBN 978-0-486-60586-9.
 
 ## Exactly how to use
 

@@ -14,6 +14,7 @@
 #   bash scripts/host-ux-closeout.sh --commit   # lint, typecheck, offline e2e gate, commit
 #   bash scripts/host-ux-closeout.sh --push     # push both repos via push-all.sh
 #   bash scripts/host-ux-closeout.sh --all      # apply, commit (with gate), push
+#   COMMIT_MSG="feat: ..." bash scripts/host-ux-closeout.sh --all  # custom commit subject
 #   bash scripts/host-ux-closeout.sh --reset-serve   # allow `tailscale serve reset`
 #
 # It never touches the JEF Caddy listener on 443 and never enables Funnel.
@@ -269,7 +270,7 @@ do_commit() {
     say "nothing staged; already committed"
     return 0
   fi
-  git -C "$REPO" commit -m "fix(p0): validate cases, prefer solved data, cache surfaces, honest stop-watching, SVG Cp chart"
+  git -C "$REPO" commit -m "${COMMIT_MSG:-fix(p0): validate cases, prefer solved data, cache surfaces, honest stop-watching, SVG Cp chart}"
   say "revert with: git -C \"$REPO\" revert $(git -C "$REPO" rev-parse HEAD)"
 }
 
