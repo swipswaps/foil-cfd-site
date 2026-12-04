@@ -52,6 +52,16 @@ test.describe('shell components', () => {
     await expect(badge).toContainText(/online|offline|static|unavail|connect/i, { timeout: 20_000 });
   });
 
+  test('footer offers the donation links', async ({ page }) => {
+    await page.goto(HOME, { waitUntil: 'load' });
+    const footer = page.locator('.footer').first();
+    await expect(footer).toContainText(/airjos@yahoo\.com/);
+    await expect(footer.getByRole('link', { name: /Cash App/i })).toHaveAttribute(
+      'href',
+      'https://cash.app/$swipswaps',
+    );
+  });
+
   test('hero, projects showcase and README section render', async ({ page }) => {
     const errs = collect(page);
     await page.goto(HOME, { waitUntil: 'load' });

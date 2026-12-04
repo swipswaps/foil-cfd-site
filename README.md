@@ -1,12 +1,62 @@
-# FOIL.CFD — browser CFD/3D workbench + local OpenFOAM backend
+# FOIL.CFD — browser CFD screening app + local OpenFOAM backend
 
-Live: https://swipswaps.github.io/foil-cfd-site/ — a React + Vite site (three.js +
-VTK.js + an inline SVG Cp chart) that renders a 3D body, a Cp distribution and a
-hydro workbench in the browser, and can optionally talk to a **local** FastAPI +
-OpenFOAM backend for real solves. It runs as a static site with no backend, and
-upgrades itself to a live solver when one is reachable. The viewer accepts
-uploaded meshes, so the same screening surface is intended for foils, hydrofoils,
+Live: https://swipswaps.github.io/foil-cfd-site/ — foil.cfd is a browser-first
+computational fluid dynamics (CFD) screening app with a 3D surface, pressure and
+force estimates, and an optional local OpenFOAM solve; the app and its `/api`
+share one secure origin, so there are no Cross-Origin Resource Sharing (CORS) or
+mixed-content problems and solver data stays private. The viewer accepts uploaded
+meshes, so the same screening surface is intended for foils, hydrofoils,
 buildings, solar arrays, tents, and vegetation, not only aerofoils.
+
+## How it works
+
+- **Browser.** A static React/Vite app renders the 3D body and charts
+  (`src/App.tsx`, `src/sections/CfdLab.tsx`).
+- **Secure origin.** The app and `/api` are served from one HTTPS origin by the
+  local proxy plus Tailscale Serve (`src/hooks/useBackendProbe.ts` and the
+  host-side `serve-same-origin.py`).
+- **Local backend.** FastAPI receives a job, copies the case, runs OpenFOAM
+  `blockMesh` and `simpleFoam`, and exports the surface and summary
+  (`backend/main.py`, `backend/cfd_analysis.py`,
+  `docker-compose.openfoam.yml`).
+- **Tools on the user’s computer.** Docker, OpenFOAM, Python/FastAPI,
+  PyVista/VTK, the case files, and the job output. The browser only renders and
+  orchestrates.
+- **Why local, not cloud.** CFD jobs are bursty and can be large. Local compute
+  keeps marginal cost near zero, keeps geometry private, and avoids paying for
+  idle cloud machines. A managed cloud option can come later.
+
+## Definitions and sources
+
+The letter links here as `#definitions-and-sources`. Each entry uses the primary
+source’s own words.
+
+- **CFD (computational fluid dynamics).** “This area of study is called
+  Computational Fluid Dynamics or CFD.” — [NASA Glenn, Euler Equations](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/euler-equations-2/)
+- **OpenFOAM.** “OpenFOAM is the free, open source CFD software developed
+  primarily by OpenCFD Ltd since 2004.” — [openfoam.com](https://www.openfoam.com/)
+- **CORS (Cross-Origin Resource Sharing).** “Cross-Origin Resource Sharing
+  (CORS) is an HTTP-header based mechanism that allows a server to indicate any
+  origins (domain, scheme, or port) other than its own from which a browser
+  should permit loading resources.” — [MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)
+- **Secure context.** “A secure context is an environment such as a Window or
+  Worker which meets a defined standard of authentication and confidentiality.”
+  — [MDN](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts)
+- **PV/T (photovoltaic/thermal).** “Photovoltaic–thermal (PV-T) technology
+  consists of a typical solar PV panel, coupled with a solar thermal collector
+  installed on the back of the PV panel to pre-heat domestic hot water (DHW) or
+  ventilation air.” — [NREL, PV-T demonstration](https://docs.nlr.gov/docs/fy15osti/63474.pdf)
+- **VTK (Visualization Toolkit) and PyVista.** “The Visualization Toolkit (VTK)
+  is open source software for manipulating and displaying scientific data.” —
+  [vtk.org](https://vtk.org/). PyVista is the Python interface used by the
+  backend: [PyVista docs](https://docs.pyvista.org/).
+- **RPM (revolutions per minute).** Angular speed converted to rotations per
+  minute: `RPM = 60 × Ω / (2π)`, where Ω is in radians per second.
+- **API (application programming interface).** The `/api` path is the local
+  FastAPI service’s programmatic interface, separate from the static page.
+- **JEF (Jev Engineering Framework).** The `/workspace` harness that owns the
+  guard, gates, skills, and handoff docs; see the
+  [JEF repository](https://github.com/swipswaps/opencode-deepseek-jev).
 
 ## How we got here
 
@@ -115,6 +165,213 @@ measured crown sail area and porosity; do not read the tree result as code
 compliance. The aerofoil geometry and section-data assumptions behind the current
 Cp chart come from Abbott & von Doenhoff, *Theory of Wing Sections* (Dover,
 1959), ISBN 978-0-486-60586-9.
+
+### Flat roofs, walls, and Japanese curved roofs
+
+The **Surface pressure** card exists because the sign of the pressure is the
+planning decision. A flat roof is usually dominated by suction/uplift near its
+edges and corners; a windward wall carries positive/inward pressure, while a
+leeward wall carries suction/outward pressure. A steep or curved Japanese
+windward roof surface can turn that suction into inward pressure. The primary
+source is Yoshio Taniguchi, “Wind Pressures on Sloped Roofs”, *Transactions of
+the Institute of Japanese Architects* 26 (1942): 73–79,
+[DOI 10.3130/aijsaxxxx.26.0_73](https://doi.org/10.3130/aijsaxxxx.26.0_73).
+Verbatim, old orthography retained:
+
+> 「陸屋根に於ては −0.7 の負壓、10°勾配の風上側屋根面に於ては、−0.4 の
+> 負壓、30°勾配に於ては −0.1 の小さなる負壓となり、45°に於ては +0.2 の
+> 正壓となり、60°となれば +0.4 の正壓となってゐる」
+
+Translation: “For a flat roof [the coefficient] is −0.7 negative pressure; for a
+10° windward roof surface, −0.4; for 30°, a small negative pressure of −0.1; at
+45° it becomes +0.2 positive pressure; at 60° it becomes +0.4 positive
+pressure.”
+
+Do not turn that into “curves are always better.” Ishizaki and Yoshikawa
+(1972), “A Wind Tunnel Model Experiment of Wind Loading on Curved Roofs”,
+*Bulletin of the Disaster Prevention Research Institute, Kyoto University*
+21(4): 247–263, found:
+
+> “The maximum suction coefficients are —1.48 for Model-B type and —1.53 for
+> Model-C type, which are smaller than —1.83 for Model-A type. The mean
+> coefficients over the whole roof are rather larger for the curved roofs than
+> for the flat roofs.”
+
+([Kyoto University repository](https://repository.kulib.kyoto-u.ac.jp/bitstreams/27f6e894-7fef-401c-aa28-2e9204797edd/download)).
+Curvature alone is not a guarantee; slope, sag, wall height, edge zones, and
+wind angle matter. The card therefore shows the sign, the source, and a caveat,
+and it remains a screening estimate: use ASCE/SEI 7-22 (ISBN
+978-0-7844-1578-8) and a wind-tunnel or validated CFD study for design.
+
+### Reused from the other swipswaps repositories
+
+The PV/T channel tool is ported from `swipswaps/solar-nostoc-cad-bridge`
+([repository](https://github.com/swipswaps/solar-nostoc-cad-bridge)). Its
+`backend/main.py` computes hydraulic diameter `Dh = 4A/P`, Reynolds number
+`Re = U Dh / ν`, flow rate in litres per minute, the laminar/turbulent regime,
+and the plane Poiseuille maximum velocity `Umax = 1.5 Umean`. That file cites
+Frank M. White, *Fluid Mechanics*, 8th ed., McGraw-Hill, 2016, ISBN
+978-0-07-339827-3.
+
+The thermal/electric side comes from `swipswaps/LECDS-Configurator`
+([repository](https://github.com/swipswaps/LECDS-Configurator)). Its README
+states, verbatim:
+
+> “Standard photovoltaic (PV) panels lose efficiency as they heat up. By
+> integrating a multi-layered evaporative cooling system directly onto the back
+> of the panel, we can maintain lower operating temperatures.”
+
+The foil.cfd card deliberately stops at the hydraulic screen. It does not claim
+to predict PV electrical efficiency, thermal yield, or distillate output; those
+remain in the LECDS model and need their own validation. The OpenFOAM case
+export remains in the Solar Nostoc bridge.
+
+Other applicable repositories:
+
+| Repository | Reusable capability | Use in foil.cfd |
+|---|---|---|
+| `swipswaps/wick-cfd` | two-phase/thermal-fluid model, OpenFOAM benchmark harness | future panel cooling and electronics thermal screens |
+| `swipswaps/parachute-cfd-game` | wind-field JSON schema, trilinear interpolation, planned rotor visualization | browser rotor field implemented; terrain and thermal lift remain planned |
+| `swipswaps/rheoTool` | non-Newtonian and viscoelastic OpenFOAM solvers | coating, slurry, and polymer-flow cases |
+| `swipswaps/precice` | partitioned conjugate heat transfer and fluid–structure coupling | thermal-structural panel studies |
+
+### From parachute-cfd-game: wind field to rotors
+
+The `swipswaps/parachute-cfd-game` repository
+([GitHub](https://github.com/swipswaps/parachute-cfd-game)) describes the
+planned visualization verbatim:
+
+> “Land a parachute accurately by reading real-time wind conditions visualized
+> as 3D rotating wind rotors (turbines) placed over the actual terrain. Wind
+> patterns will include: Building wake turbulence — rotors show wind deflection
+> around structures; Tree canopy effects — reduced wind speed, turbulence
+> visualization; Solar thermal lift — rising air columns over heated surfaces
+> (parking lots, roofs); Terrain channeling — valley/street wind acceleration
+> zones.”
+
+Its `godot_project/scripts/wind_field.gd` already loads the exported
+`wind_field.json` grid and provides trilinear interpolation, citing Bourke
+(1999). Its `rotor_visualizer.gd` is currently empty, so the rotor visualization
+is planned rather than implemented.
+
+foil.cfd implements a browser-side inspection piece, not the full Godot
+visualization. `src/lib/windField.ts` keeps the same schema and interpolation;
+`WindFieldCard` loads a `wind_field.json`, draws a top-down vector field, marks
+the three highest-speed sample points, and estimates RPM from the tip-speed
+ratio `λ = ΩR/U`. This is a screening view. It is not the Godot terrain, not the
+live game, and not a validated rotor model.
+
+| Implemented in foil.cfd | Still planned in parachute-cfd-game |
+|---|---|
+| Read and validate the `wind_field.json` schema | Godot terrain import and scene |
+| Trilinear sampling, with bounds clamping | Live 3D rotating rotor animation |
+| Top-down vector field and three rotor markers | Building-wake, tree-canopy, and thermal-lift visualization |
+| RPM screening from `λ = ΩR/U` | Rotor performance validation and game physics |
+| JSON upload and a Playwright regression test | Runtime coupling between the browser and the game |
+
+The concrete follow-up is to feed the same exported JSON to both: the browser
+for inspection and the game for live rotors. The browser piece does not wait for
+the Godot work, but it does not replace it either.
+
+## Engineering evidence: why this is not just a demo
+
+![Blacklist-guard blocks](docs/evidence/guard-evidence.svg)
+
+Source: the read-only `:5099` observability API, the same data the `/app`
+dashboard shows. `scripts/guard-evidence.py` generates the chart and the JSON
+snapshot. The 2026-12-04 snapshot:
+
+- **5,940** guard events, **247** blocks, **277** `2>/dev/null` rewrites.
+- Blocks: `sed` **136**, `rm -rf` **24**, `subprocess.run` **11**, `exit 1`
+  **2**, `set -e` **1**.
+- Blocks occur in **10 active weeks** from 2026-09-27 to 2026-12-04; **54** in
+  the final week alone.
+
+Why the code blocks these shapes:
+
+- **`sed`**: the observed use was not careful editing; it was in-place or
+  range-based mutation that hid the surrounding lines and bypassed the
+  read-then-edit contract. RULES #7 prefers `python3`, `awk`, then
+  `grep`/`find`, which keep the evidence inspectable.
+- **`2>/dev/null`**: 276 rewrites because hiding stderr turns a failure into a
+  false success. RULES #8 removes the redirect and restores stderr as proof.
+- **`set -e`**: can exit on the first failure without naming the failing step;
+  the harness uses explicit checks and a `main` wrapper so the failure is
+  attributable. See the Bash manual’s `set` entry and BashFAQ/105.
+- **`exit 1`** at top level: terminates the shell before cleanup and evidence
+  return. The scripts return from `main` instead.
+- **`subprocess.run`**: captures or withholds child output and was the recurring
+  process-bypass shape. The source guard and guard require
+  `subprocess.Popen(..., PIPE)` plus `communicate()`; see the Python
+  `subprocess` documentation.
+- **`rm -rf`**: irreversible removal. The harness requires named paths,
+  backups, and a dry-run; see RULES #7 and the `agent-host-ops` skill.
+
+The logs show a repeatable loop, not a single bad prompt: the model
+acknowledges a rule, then under context pressure emits the same forbidden shape;
+the guard catches it, the tool result surfaces the replacement, and the next
+turn can repeat. Apologies do not change the probability. A deterministic guard,
+a tested replacement path, and a visible audit trail do. That is why the rules
+are code, not advice.
+
+This is the transferable experience behind the project: more than a year of
+saved chat logs across providers, turned into failure classes, rules, guard
+code, tests, scripts, and handoffs. The local guard log covers
+2026-09-27 → 2026-12-04; the wider corpus is the longer record. The point is not
+that a model was “bad.” The point is that the failure was measurable, repeatable,
+and therefore fixable in code.
+
+### Maintainer note
+
+I built the harness because I was the one pasting the commands. The chart is my
+own audit trail: repeatable model failures, not a story about one prompt. The
+skill is turning that record into rules, guard code, tests, and a replacement
+path. That is what I bring to foil.cfd and to any team that needs agents to
+finish complex tasks instead of producing another confident partial answer.
+
+## Project thesis and business model
+
+**What it is.** A browser-first computational fluid dynamics (CFD) screening app
+with a 3D surface, pressure and force estimates, and an optional local OpenFOAM
+solve. The app and `/api` share one secure origin, so there is no CORS or mixed
+content and solver data stays private.
+
+**Who it is for.** Small marine and aerospace teams, solar and construction
+planners, tent and facade manufacturers, university fluids groups, and design
+shops that need a first answer before buying a seat in a full CAD/CAE stack.
+
+**The problem.** CFD is either expensive desktop software or a static demo that
+looks real but is not. The gap is trust and time-to-first-answer: users cannot
+tell preview from solve, or screening from code compliance. The wedge is honest
+provenance plus local compute.
+
+**The model.** Free open-core browser screening and a self-hosted Docker
+solver. Donations support the free tier now. Paid private deployments,
+white-label configurators for foil, solar, and tent/awning brands, and
+engineering support for custom geometry and meshing are planned, not yet
+offered. The heavy compute stays on the customer’s machine, so the cost base
+is software-like instead of cloud-GPU-like.
+
+**Support now.** foil.cfd is free and open-core. Donations are accepted via
+Cash App at [$swipswaps](https://cash.app/$swipswaps) or PayPal at
+`airjos@yahoo.com`. Paid deployments and support remain planned; the donation
+link is for people who want the free work to continue.
+
+**Current state.** The static site, same-origin HTTPS app, local solver path,
+screening cards, standards boundary, and browser tests are working. The live
+solver still uses a bundled 2D channel case; the next gate is real external
+geometry and one paid pilot. The unresolved gaps are technical (real geometry),
+commercial (no paying customer yet), and capital (one round to first revenue).
+
+**Sources.** NASA Glenn lift and drag equations; ASCE/SEI 7-22 (ISBN
+978-0-7844-1578-8); Taniguchi (1942), DOI 10.3130/aijsaxxxx.26.0_73; Ishizaki
+& Yoshikawa (1972), Kyoto University; White, *Fluid Mechanics*, 8th ed., ISBN
+978-0-07-339827-3; [OpenFOAM solver and `forces` documentation](https://doc.openfoam.com/2606/tools/post-processing/function-objects/forces/forces/);
+[Python `subprocess` documentation](https://docs.python.org/3/library/subprocess.html);
+[GNU Bash `set` manual](https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html);
+[BashFAQ/105 on `set -e`](https://mywiki.wooledge.org/BashFAQ/105);
+[GitHub protected branch documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches);
+and the `swipswaps` repositories listed above.
 
 ## Exactly how to use
 

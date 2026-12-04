@@ -492,6 +492,8 @@ a { color: inherit; }
 .footer-brand { margin-right: 0.5rem; }
 .footer-brand-dot { color: #5BC0EB; }
 .footer-link { color: inherit; text-decoration: underline; }
+.footer-support { color: #7FB6D4; }
+.footer-support a { color: inherit; text-decoration: underline; }
 
 .app-frame.device-phone .footer { padding: 1.5rem 1rem; font-size: 0.72rem; }
 
@@ -1859,6 +1861,16 @@ body.sidebar-locked { overflow: hidden; }
   font-size: 0.66rem;
   white-space: nowrap;
 }
+.cfd-screening-badge.is-inward {
+  border-color: #047857;
+  background: rgba(4, 120, 87, 0.16);
+  color: #6EE7B7;
+}
+.cfd-screening-badge.is-outward {
+  border-color: #B45309;
+  background: rgba(180, 83, 9, 0.14);
+  color: #FDBA74;
+}
 .cfd-screening-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -1925,4 +1937,12 @@ body.sidebar-locked { overflow: hidden; }
   margin: 0.55rem 0 0;
   font-size: 0.62rem;
   color: #5E8FA8;
+}
+.cfd-wind-field-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 0.85rem;
+  border: 1px solid #132C46;
+  border-radius: 8px;
 }
