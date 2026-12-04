@@ -5,6 +5,7 @@ import { LabCoachMark } from '../components/LabCoachMark';
 import { ScreeningCard } from '../components/ScreeningCard';
 import { SurfacePressureCard } from '../components/SurfacePressureCard';
 import { PanelFlowCard } from '../components/PanelFlowCard';
+import { WindFieldCard } from '../components/WindFieldCard';
 import type { CpPoint } from '../components/CpDistributionChart';
 import { SAMPLE_LOWER, SAMPLE_UPPER, sectionNormalForce, summarizeCp, type DerivedCp } from '../lib/cp';
 import { fallbackFields, resolveField, type FieldInfo } from '../lib/fields';
@@ -334,6 +335,7 @@ export function CfdLab({
       <ScreeningCard speed={stream.speed} />
       <SurfacePressureCard speed={stream.speed} />
       <PanelFlowCard />
+      <WindFieldCard />
 
       <details className="cfd-glossary">
         <summary>What am I looking at?</summary>
@@ -354,6 +356,8 @@ export function CfdLab({
           <dd>Pressure sign examples for a flat roof, windward and leeward walls, and Japanese-style curved roof surfaces. A flat roof is usually suction/uplift; a steep windward curve can become inward pressure. Screening only; use the governing code for design.</dd>
           <dt>PV/T panel channel</dt>
           <dd>Hydraulic screen for a hybrid solar thermal/electric panel channel: hydraulic diameter, Reynolds number, flow rate, and laminar/turbulent regime. It does not predict electrical or thermal efficiency.</dd>
+          <dt>Wind field</dt>
+          <dd>Loads the parachute-cfd-game wind_field.json schema, interpolates the grid, and shows a plan-view rotor field with RPM. Screening only; the Godot terrain and full 3D animation remain separate.</dd>
           <dt>Export</dt>
           <dd>VTP (VTK PolyData) is the mesh plus fields; CSV (comma-separated values) is the point table; probe JSON adds the free-stream and probe context.</dd>
         </dl>

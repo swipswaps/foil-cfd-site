@@ -1,6 +1,6 @@
 {
   "recorded": "2026-12-04",
-  "reason": "The lab is lazy-loaded; its initial JavaScript is the VTK viewer plus the lab shell. These limits are about 10% over the measured baseline (largest gzip 429480 B, lab initial gzip 439553 B, total JS gzip 876080 B). They exist to catch regressions, not to force a risky split of the vtk.js vendor bundle. Gzip is the transfer metric; raw is the bundler-warning metric.",
+  "reason": "The lab is lazy-loaded; its initial JavaScript is the VTK viewer plus the lab shell. These limits are about 10% over the measured baseline (largest gzip 429481 B, lab initial gzip 442092 B, total JS gzip 878622 B). They exist to catch regressions, not to force a risky split of the vtk.js vendor bundle. Gzip is the transfer metric; raw is the bundler-warning metric.",
   "limits": {
     "largestChunkGzipBytes": 470000,
     "largestChunkRawBytes": 1750000,

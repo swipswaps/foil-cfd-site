@@ -1936,3 +1936,11 @@ body.sidebar-locked { overflow: hidden; }
   font-size: 0.62rem;
   color: #5E8FA8;
 }
+.cfd-wind-field-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 0.85rem;
+  border: 1px solid #132C46;
+  border-radius: 8px;
+}

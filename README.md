@@ -181,9 +181,36 @@ Other applicable repositories:
 | Repository | Reusable capability | Use in foil.cfd |
 |---|---|---|
 | `swipswaps/wick-cfd` | two-phase/thermal-fluid model, OpenFOAM benchmark harness | future panel cooling and electronics thermal screens |
-| `swipswaps/parachute-cfd-game` | urban wind fields, tree-canopy effects, solar thermal lift | construction-planning wind and vegetation cases |
+| `swipswaps/parachute-cfd-game` | wind-field JSON schema, trilinear interpolation, planned rotor visualization | browser rotor field implemented; terrain and thermal lift remain planned |
 | `swipswaps/rheoTool` | non-Newtonian and viscoelastic OpenFOAM solvers | coating, slurry, and polymer-flow cases |
 | `swipswaps/precice` | partitioned conjugate heat transfer and fluid–structure coupling | thermal-structural panel studies |
+
+### From parachute-cfd-game: wind field to rotors
+
+The `swipswaps/parachute-cfd-game` repository
+([GitHub](https://github.com/swipswaps/parachute-cfd-game)) describes the
+planned visualization verbatim:
+
+> “Land a parachute accurately by reading real-time wind conditions visualized
+> as 3D rotating wind rotors (turbines) placed over the actual terrain. Wind
+> patterns will include: Building wake turbulence — rotors show wind deflection
+> around structures; Tree canopy effects — reduced wind speed, turbulence
+> visualization; Solar thermal lift — rising air columns over heated surfaces
+> (parking lots, roofs); Terrain channeling — valley/street wind acceleration
+> zones.”
+
+Its `godot_project/scripts/wind_field.gd` already loads the exported
+`wind_field.json` grid and provides trilinear interpolation, citing Bourke
+(1999). Its `rotor_visualizer.gd` is currently empty, so the rotor visualization
+is planned rather than implemented.
+
+foil.cfd now ports that concept into the browser. `src/lib/windField.ts` keeps
+the same schema and interpolation; `WindFieldCard` loads a `wind_field.json`,
+draws a top-down vector field, marks the three highest-speed rotor positions,
+and estimates RPM from the tip-speed ratio `λ = ΩR/U`. This is a screening view,
+not the Godot terrain or the full 3D animation. The concrete follow-up is to
+feed the same JSON to both: the browser for inspection and the game for live
+rotors.
 
 ## Engineering evidence: why this is not just a demo
 

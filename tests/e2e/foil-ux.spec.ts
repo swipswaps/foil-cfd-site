@@ -527,6 +527,35 @@ test.describe('3D lab UX (static, no backend)', () => {
     await expect(card).toContainText(/Turbulent/i);
   });
 
+  test('wind field card loads the parachute-cfd-game schema and shows rotor RPM', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(HOME, { waitUntil: 'load' });
+    await openLab(page);
+
+    const card = page.locator('.cfd-wind-field').first();
+    await expect(card).toBeVisible({ timeout: 15000 });
+    await expect(card).toContainText(/parachute-cfd-game/);
+    await expect(card).toContainText(/rpm/i);
+    await expect(card.locator('svg')).toBeVisible();
+
+    const testPath = '/tmp/foil-wind-field-test.json';
+    writeFileSync(testPath, JSON.stringify({
+      metadata: {
+        grid_spacing: 10,
+        dimensions: [2, 2, 1],
+        bounds: { x: [0, 10], y: [0, 10], z: [0, 0] },
+      },
+      velocities: [
+        { pos: [0, 0, 0], vel: [5, 0, 0] },
+        { pos: [10, 0, 0], vel: [5, 0, 0] },
+        { pos: [0, 10, 0], vel: [4, 0, 0] },
+        { pos: [10, 10, 0], vel: [4, 0, 0] },
+      ],
+    }));
+    await card.getByLabel('Load wind field JSON').setInputFiles(testPath);
+    await expect(card).toContainText(/2 × 2 × 1/);
+  });
+
   test('closed sidebar is inert; Escape closes and restores focus', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(HOME, { waitUntil: 'load' });
