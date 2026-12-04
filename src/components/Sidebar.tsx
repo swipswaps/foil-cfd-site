@@ -64,7 +64,7 @@ export function Sidebar({
   // backendUrl is only set when the probe actually got a 200 from /api/health.
   // Use it as the single source of truth instead of backendMode, which can drift.
   const backendOnline = !!backendUrl;
-  const terminal = cfdJobStatus === 'completed' || cfdJobStatus === 'failed' || cfdJobStatus === 'cancelled';
+  const terminal = cfdJobStatus === 'completed' || cfdJobStatus === 'failed' || cfdJobStatus === 'cancelled' || cfdJobStatus === 'stopped';
   const activeStep =
     cfdJobStatus === 'submitting' || cfdJobStatus === 'queued'
       ? 0
@@ -197,8 +197,17 @@ export function Sidebar({
 
             {solving && (
               <button type="button" className="upload-reset" onClick={onCfdCancel}>
-                Cancel (best effort)
+                Stop watching
               </button>
+            )}
+
+            {cfdJobStatus === 'stopped' && (
+              <div className="upload-error">
+                Stopped watching. The solver job may still be running on the host.
+                <button type="button" className="upload-reset" onClick={onCfdRetry}>
+                  Run a new solve
+                </button>
+              </div>
             )}
 
             {cfdConnectionLost && !terminal && (

@@ -54,6 +54,8 @@ function jobStepLabel(status: string): string {
       return 'Failed';
     case 'cancelled':
       return 'Cancelled';
+    case 'stopped':
+      return 'Stopped watching';
     default:
       return '';
   }
@@ -348,7 +350,7 @@ export default function App() {
   };
 
   const cancelCfdSolve = () => {
-    setCfdJobStatus('cancelled');
+    setCfdJobStatus('stopped');
     setCfdConnectionLost(false);
     setCfdError(null);
   };
@@ -367,13 +369,23 @@ export default function App() {
   const resetRotation = () => { setRotationX(0); setRotationY(0); setRotationZ(0); };
 
   const backendOnline = backend.status === 'online' && !!backend.backendOrigin;
-  const labDatasetUrl = sceneLab?.url ?? (backendOnline && datasetUrl ? datasetUrl : STATIC_DEMO_DATASET);
-  const labLabel = sceneLab?.label ?? (backendOnline ? 'Backend dataset' : 'Sample wing');
-  const provenance = sceneLab
-    ? `${sceneLab.kind === 'model' ? 'Uploaded model' : 'NACA'} · generated ${new Date(sceneLab.generatedAt).toLocaleString()}`
-    : backendOnline
-      ? `Backend · ${cfdJobId ? `job ${cfdJobId.slice(0, 8)}` : 'default dataset'}`
-      : 'Static demo · bundled sample';
+  const jobDatasetActive = Boolean(cfdJobDatasetUrl);
+  const labDatasetUrl =
+    cfdJobDatasetUrl ??
+    sceneLab?.url ??
+    (backendOnline && datasetUrl ? datasetUrl : STATIC_DEMO_DATASET);
+  const labLabel = jobDatasetActive
+    ? cfdJobId
+      ? `Job ${cfdJobId.slice(0, 8)}`
+      : 'Solved surface'
+    : sceneLab?.label ?? (backendOnline ? 'Backend dataset' : 'Sample wing');
+  const provenance = jobDatasetActive
+    ? `Backend · job ${cfdJobId ? cfdJobId.slice(0, 8) : 'surface'}`
+    : sceneLab
+      ? `${sceneLab.kind === 'model' ? 'Uploaded model' : 'NACA'} · generated ${new Date(sceneLab.generatedAt).toLocaleString()}`
+      : backendOnline
+        ? `Backend · ${cfdJobId ? `job ${cfdJobId.slice(0, 8)}` : 'default dataset'}`
+        : 'Static demo · bundled sample';
 
   return (
     <div className="app-shell">
@@ -452,9 +464,9 @@ export default function App() {
                   field={cfdField}
                   onFieldChange={setCfdField}
                   sceneLabel={labLabel}
-                  cp={sceneLab?.cp}
-                  cpFromJob={Boolean(cfdJobDatasetUrl)}
-                  chartNote={sceneLab?.kind === 'model' ? '3D model · field-colored surface (the Cp chart applies to airfoils)' : undefined}
+                  cp={jobDatasetActive ? undefined : sceneLab?.cp}
+                  cpFromJob={jobDatasetActive}
+                  chartNote={!jobDatasetActive && sceneLab?.kind === 'model' ? '3D model · field-colored surface (the Cp chart applies to airfoils)' : undefined}
                   datasetUrl={labDatasetUrl}
                   jobId={backendOnline ? cfdJobId : null}
                   jobStatus={backendOnline ? cfdJobStatus : 'static'}

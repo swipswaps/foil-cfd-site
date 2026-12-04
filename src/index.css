@@ -1021,6 +1021,7 @@ html[data-sidebar='closed'] .app-sidebar:not(.open) {
 .cfd-status-running { background: #5BC0EB; animation: pulse 1.4s infinite; }
 .cfd-status-completed { background: #10B981; }
 .cfd-status-failed { background: #F87171; }
+.cfd-status-stopped { background: #94A3B8; }
 .cfd-sidebar-jump {
   display: inline-block;
   font-size: 0.68rem;
@@ -1601,6 +1602,14 @@ body.sidebar-locked { overflow: hidden; }
 
 /* Chart text equivalent */
 .cfd-chart-cell { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+.cfd-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #0B1A24;
+  border: 1px solid #16324F;
+  border-radius: 10px;
+}
 .cfd-chart-summary {
   margin: 0;
   font-size: 0.68rem;

@@ -1,6 +1,7 @@
 """FOIL.CFD OpenFOAM/PyVista backend."""
 from __future__ import annotations
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -50,6 +51,8 @@ CASES = BASE / "cases"
 JOBS.mkdir(exist_ok=True)
 
 REGISTRY: dict[str, dict] = {}
+CASE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+SURFACE_LOCK = threading.Lock()
 
 
 def _env_number(name: str, default: float) -> float:
@@ -144,9 +147,13 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
 @app.post("/api/solve")
 def solve(req: SolveRequest):
     _prune_jobs()
+    if not CASE_ID_RE.fullmatch(req.case_id):
+        raise HTTPException(400, "Invalid case_id")
     job_id = str(uuid.uuid4())
     job_dir = JOBS / job_id
-    src = CASES / req.case_id
+    src = (CASES / req.case_id).resolve()
+    if src.parent != CASES.resolve():
+        raise HTTPException(400, "Invalid case_id")
     if src.exists():
         shutil.copytree(src, job_dir)
     else:
@@ -189,6 +196,9 @@ def job_surface(job_id: str):
     if job_id not in REGISTRY:
         raise HTTPException(404, "Job not found")
     vtp = REGISTRY[job_id]["directory"] / "surface.vtp"
-    from cfd_analysis import export_surface
-    export_surface(REGISTRY[job_id]["directory"], vtp)
+    if not vtp.exists() or vtp.stat().st_size == 0:
+        from cfd_analysis import export_surface
+        with SURFACE_LOCK:
+            if not vtp.exists() or vtp.stat().st_size == 0:
+                export_surface(REGISTRY[job_id]["directory"], vtp)
     return FileResponse(vtp, media_type="application/octet-stream", filename="surface.vtp")

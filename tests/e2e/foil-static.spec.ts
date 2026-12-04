@@ -13,7 +13,7 @@ const BENIGN = new RegExp([
 ].map(r => r.source).join('|'));
 
 test.describe('static demo (no backend)', () => {
-  test('CFD lab, static VTP and Plotly chart render offline', async ({ page }) => {
+  test('CFD lab, static VTP and Cp chart render offline', async ({ page }) => {
     const errs: string[] = [];
     const reqs: string[] = [];
     page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });

@@ -164,24 +164,26 @@ accept_origin() {
 
 run_e2e() {
   say "== live tailnet e2e (--retries=0) =="
-  local out rc
+  local log rc
   local pwout="/tmp/foil-pw-tailnet"
+  log="/tmp/foil-tailnet-e2e.log"
   rm -rf "$pwout"
+  rm -f "$log"
   set +e
-  out="$(cd "$REPO" && PLAYWRIGHT_GATE=1 TAILNET_APP_URL="https://$TSN:$HTTPS_PORT/" \
+  ( cd "$REPO" && PLAYWRIGHT_GATE=1 TAILNET_APP_URL="https://$TSN:$HTTPS_PORT/" \
     npx playwright test tests/e2e/tailnet.spec.ts --project=desktop-chrome \
-      --retries=0 --reporter=line --output "$pwout" 2>&1)"
-  rc=$?
+      --retries=0 --reporter=list --output "$pwout" 2>&1 | tee "$log" )
+  rc=${PIPESTATUS[0]}
   set -e
   rm -rf "$pwout"
-  printf '%s\n' "$out" | tail -n 25
+  say "tailnet e2e log: $log"
   if [ "$rc" -ne 0 ]; then
     fail "tailnet e2e exited $rc"
   fi
-  if ! printf '%s\n' "$out" | grep -Eq '2 passed'; then
+  if ! grep -Eq '2 passed' "$log"; then
     fail "tailnet e2e did not report 2 passed"
   fi
-  if printf '%s\n' "$out" | grep -Eq '[1-9][0-9]* (skipped|flaky)'; then
+  if grep -Eq '[1-9][0-9]* (skipped|flaky)' "$log"; then
     fail "tailnet e2e reported a skip or a flake; treat as failure"
   fi
   say "PASS: tailnet e2e 2 passed, 0 skipped, 0 flaky"
@@ -192,31 +194,44 @@ run_offline_e2e() {
   local port="4185" pid rc i
   local out="/tmp/foil-offline-dist-$port"
   local log="/tmp/foil-offline-e2e.log" err="/tmp/foil-offline-e2e.err"
+  local buildlog="/tmp/foil-offline-build.log"
+  local pwlog="/tmp/foil-offline-playwright.log"
   pushd "$REPO" >/dev/null
   # Build into a throwaway directory so the live same-origin dist is never
   # replaced while the gate runs. Pin the offline build's backend URL to the
   # preview origin so the probe never reaches a real backend that happens to be
   # listening on this host (ws24 has services on 127.0.0.1:8000/8002).
-  VITE_BACKEND_URL="http://127.0.0.1:$port" \
-    npx vite build --outDir "$out" --emptyOutDir >/dev/null
+  say "building offline bundle into $out (log: $buildlog)"
+  if ! VITE_BACKEND_URL="http://127.0.0.1:$port" \
+    npx vite build --outDir "$out" --emptyOutDir 2>&1 | tee "$buildlog"; then
+    popd >/dev/null
+    fail "offline build failed; log: $buildlog"
+  fi
   ( cd "$REPO" && node scripts/check-bundle-budget.mjs --dir "$out" )
+  rm -f "$log" "$err" "$pwlog"
+  say "starting preview on http://127.0.0.1:$port (stdout: $log, stderr: $err)"
   nohup npx vite preview --outDir "$out" --port "$port" --strictPort --host 127.0.0.1 >"$log" 2>"$err" &
   pid=$!
   for i in $(seq 1 30); do
     if curl -fsS -o /dev/null "http://127.0.0.1:$port/foil-cfd-site/"; then
+      say "preview ready after ${i}s"
       break
+    fi
+    if [ $((i % 5)) -eq 0 ]; then
+      say "waiting for preview (${i}/30) ..."
     fi
     sleep 1
   done
   if ! curl -fsS -o /dev/null "http://127.0.0.1:$port/foil-cfd-site/"; then
-    tail -n 20 "$err" || true
+    say "--- preview stderr ---"
+    tail -n 40 "$err" || true
     kill -TERM "$pid" 2>/dev/null || true
     rm -rf "$out"
     popd >/dev/null
     fail "offline preview did not start on port $port"
   fi
+  say "running 5 offline specs; per-test progress follows (log: $pwlog)"
   set +e
-  rm -rf "/tmp/foil-pw-offline-$port"
   PLAYWRIGHT_GATE=1 PLAYWRIGHT_BASE_URL="http://127.0.0.1:$port/foil-cfd-site" \
     npx playwright test \
       tests/e2e/foil-static.spec.ts \
@@ -225,13 +240,18 @@ run_offline_e2e() {
       tests/e2e/foil-ux.spec.ts \
       tests/e2e/foil-a11y.spec.ts \
       --project=desktop-chrome --retries=0 --workers=1 \
-      --reporter=line --output "/tmp/foil-pw-offline-$port"
-  rc=$?
+      --reporter=list --output "/tmp/foil-pw-offline-$port" 2>&1 | tee "$pwlog"
+  rc=${PIPESTATUS[0]}
   set -e
   kill -TERM "$pid" 2>/dev/null || true
   rm -rf "$out" "/tmp/foil-pw-offline-$port"
   popd >/dev/null
+  say "playwright log: $pwlog"
   if [ "$rc" -ne 0 ]; then
+    say "--- last 60 lines of $pwlog ---"
+    tail -n 60 "$pwlog" || true
+    say "--- preview stderr ---"
+    tail -n 20 "$err" || true
     fail "offline e2e exited $rc"
   fi
   say "PASS: offline/static e2e"
@@ -241,50 +261,15 @@ do_commit() {
   say "== gates before commit =="
   ( cd "$REPO" && npm run lint )
   ( cd "$REPO" && npm run typecheck )
+  ( cd "$REPO" && npm audit --audit-level=high )
   run_offline_e2e
-  say "== stage UX changes =="
-  git -C "$REPO" add -A -- \
-    .github/workflows/deploy.yml \
-    README.md \
-    package.json \
-    package-lock.json \
-    playwright.config.ts \
-    src/App.tsx \
-    src/components/BackendBadge.tsx \
-    src/components/CfdVtkViewer.tsx \
-    src/components/CpDistributionChart.tsx \
-    src/components/LabCoachMark.tsx \
-    src/components/ModelUploader.tsx \
-    src/components/NavBar.tsx \
-    src/components/Sidebar.tsx \
-    src/components/SolverStatus.tsx \
-    src/hooks/useBackendProbe.ts \
-    src/index.css \
-    src/lib/analysis.ts \
-    src/lib/cp.ts \
-    src/lib/fields.ts \
-    src/lib/labUrl.ts \
-    src/lib/probe.ts \
-    src/lib/solverStatus.ts \
-    src/sections/CfdLab.tsx \
-    src/sections/Hero.tsx \
-    src/sections/HydroLab.tsx \
-    tests/e2e/advanced.spec.ts \
-    tests/e2e/foil-a11y.spec.ts \
-    tests/e2e/foil-advanced.spec.ts \
-    tests/e2e/foil-components.spec.ts \
-    tests/e2e/foil-offline.spec.ts \
-    tests/e2e/foil-static.spec.ts \
-    tests/e2e/foil-ux.spec.ts \
-    tests/e2e/tailnet.spec.ts \
-    scripts/bundle-budget.json \
-    scripts/check-bundle-budget.mjs \
-    scripts/host-ux-closeout.sh
+  say "== stage changes =="
+  git -C "$REPO" add -A
   if git -C "$REPO" diff --cached --quiet; then
     say "nothing staged; already committed"
     return 0
   fi
-  git -C "$REPO" commit -m "ux: surface solver summary from /analysis (source, fields, |U| stats)"
+  git -C "$REPO" commit -m "fix(p0): validate cases, prefer solved data, cache surfaces, honest stop-watching, SVG Cp chart"
   say "revert with: git -C \"$REPO\" revert $(git -C "$REPO" rev-parse HEAD)"
 }
 
