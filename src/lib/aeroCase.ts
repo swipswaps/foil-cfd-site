@@ -300,3 +300,69 @@ export function surfacePressurePa(
 ): number {
   return coefficient * dynamicPressurePa(densityKgM3, velocityMs);
 }
+
+/**
+ * Rectangular-channel hydraulic screen for a photovoltaic/thermal (PV/T)
+ * panel channel.
+ *
+ * This is the same calculation that already exists in
+ * swipswaps/solar-nostoc-cad-bridge, backend/main.py:
+ *   https://github.com/swipswaps/solar-nostoc-cad-bridge
+ * - hydraulic diameter: Dh = 4A/P
+ * - Reynolds number: Re = U Dh / nu
+ * - flow rate: Q = U * width * depth, converted to L/min
+ * - regime: laminar below 2300, turbulent above
+ * - plane Poiseuille maximum velocity: Umax = 1.5 * Umean for a wide channel
+ *
+ * That file cites: White, F. M. Fluid Mechanics, 8th ed., McGraw-Hill, 2016.
+ * ISBN 978-0-07-339827-3.
+ *
+ * The thermal/electrical side of a hybrid panel is modelled separately in
+ * swipswaps/LECDS-Configurator:
+ *   https://github.com/swipswaps/LECDS-Configurator
+ * Its README says: "Standard photovoltaic (PV) panels lose efficiency as they
+ * heat up. By integrating a multi-layered evaporative cooling system directly
+ * onto the back of the panel, we can maintain lower operating temperatures."
+ *
+ * This card is a hydraulic screen only. It does not predict PV efficiency,
+ * thermal yield, or distillate output.
+ */
+export const WATER_NU_20C = 1.004e-6;
+export const AIR_NU_20C = 1.5e-5;
+export const LAMINAR_LIMIT = 2300;
+
+export interface ChannelFlowInput {
+  widthM: number;
+  depthM: number;
+  meanVelocityMs: number;
+  kinematicViscosityM2S: number;
+}
+
+export interface ChannelFlowResult {
+  hydraulicDiameterM: number;
+  areaM2: number;
+  wettedPerimeterM: number;
+  reynoldsNumber: number;
+  flowRateLpm: number;
+  regime: 'laminar' | 'turbulent';
+  maxVelocityMs: number;
+}
+
+export function channelFlow(input: ChannelFlowInput): ChannelFlowResult {
+  const area = Math.max(0, input.widthM) * Math.max(0, input.depthM);
+  const perimeter = 2 * (Math.max(0, input.widthM) + Math.max(0, input.depthM));
+  const hydraulicDiameter = perimeter > 0 ? (4 * area) / perimeter : 0;
+  const nu = input.kinematicViscosityM2S > 0 ? input.kinematicViscosityM2S : WATER_NU_20C;
+  const reynolds = hydraulicDiameter > 0
+    ? (input.meanVelocityMs * hydraulicDiameter) / nu
+    : 0;
+  return {
+    hydraulicDiameterM: hydraulicDiameter,
+    areaM2: area,
+    wettedPerimeterM: perimeter,
+    reynoldsNumber: reynolds,
+    flowRateLpm: input.meanVelocityMs * area * 60000,
+    regime: reynolds < LAMINAR_LIMIT ? 'laminar' : 'turbulent',
+    maxVelocityMs: 1.5 * input.meanVelocityMs,
+  };
+}

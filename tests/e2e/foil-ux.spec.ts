@@ -512,6 +512,21 @@ test.describe('3D lab UX (static, no backend)', () => {
     await expect(card).toContainText(/Suction/i);
   });
 
+  test('PV/T panel channel card reports hydraulic diameter, Reynolds and regime', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(HOME, { waitUntil: 'load' });
+    await openLab(page);
+
+    const card = page.locator('.cfd-panel-flow').first();
+    await expect(card).toBeVisible({ timeout: 15000 });
+    await expect(card).toContainText(/Reynolds number/i);
+    await expect(card).toContainText(/L\/min/i);
+    await expect(card).toContainText(/Laminar/i);
+
+    await card.getByLabel('Panel channel depth in metres').fill('0.02');
+    await expect(card).toContainText(/Turbulent/i);
+  });
+
   test('closed sidebar is inert; Escape closes and restores focus', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(HOME, { waitUntil: 'load' });

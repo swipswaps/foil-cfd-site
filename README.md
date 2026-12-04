@@ -153,6 +153,132 @@ wind angle matter. The card therefore shows the sign, the source, and a caveat,
 and it remains a screening estimate: use ASCE/SEI 7-22 (ISBN
 978-0-7844-1578-8) and a wind-tunnel or validated CFD study for design.
 
+### Reused from the other swipswaps repositories
+
+The PV/T channel tool is ported from `swipswaps/solar-nostoc-cad-bridge`
+([repository](https://github.com/swipswaps/solar-nostoc-cad-bridge)). Its
+`backend/main.py` computes hydraulic diameter `Dh = 4A/P`, Reynolds number
+`Re = U Dh / ν`, flow rate in litres per minute, the laminar/turbulent regime,
+and the plane Poiseuille maximum velocity `Umax = 1.5 Umean`. That file cites
+Frank M. White, *Fluid Mechanics*, 8th ed., McGraw-Hill, 2016, ISBN
+978-0-07-339827-3.
+
+The thermal/electric side comes from `swipswaps/LECDS-Configurator`
+([repository](https://github.com/swipswaps/LECDS-Configurator)). Its README
+states, verbatim:
+
+> “Standard photovoltaic (PV) panels lose efficiency as they heat up. By
+> integrating a multi-layered evaporative cooling system directly onto the back
+> of the panel, we can maintain lower operating temperatures.”
+
+The foil.cfd card deliberately stops at the hydraulic screen. It does not claim
+to predict PV electrical efficiency, thermal yield, or distillate output; those
+remain in the LECDS model and need their own validation. The OpenFOAM case
+export remains in the Solar Nostoc bridge.
+
+Other applicable repositories:
+
+| Repository | Reusable capability | Use in foil.cfd |
+|---|---|---|
+| `swipswaps/wick-cfd` | two-phase/thermal-fluid model, OpenFOAM benchmark harness | future panel cooling and electronics thermal screens |
+| `swipswaps/parachute-cfd-game` | urban wind fields, tree-canopy effects, solar thermal lift | construction-planning wind and vegetation cases |
+| `swipswaps/rheoTool` | non-Newtonian and viscoelastic OpenFOAM solvers | coating, slurry, and polymer-flow cases |
+| `swipswaps/precice` | partitioned conjugate heat transfer and fluid–structure coupling | thermal-structural panel studies |
+
+## Engineering evidence: why this is not just a demo
+
+![Blacklist-guard blocks](docs/evidence/guard-evidence.svg)
+
+Source: the read-only `:5099` observability API, the same data the `/app`
+dashboard shows. `scripts/guard-evidence.py` generates the chart and the JSON
+snapshot. The 2026-12-04 snapshot:
+
+- **5,902** guard events, **245** blocks, **276** `2>/dev/null` rewrites.
+- Blocks: `sed` **136**, `rm -rf` **24**, `subprocess.run` **11**, `exit 1`
+  **2**, `set -e` **1**.
+- Blocks occur in **10 active weeks** from 2026-09-27 to 2026-12-04; **52** in
+  the final week alone.
+
+Why the code blocks these shapes:
+
+- **`sed`**: the observed use was not careful editing; it was in-place or
+  range-based mutation that hid the surrounding lines and bypassed the
+  read-then-edit contract. RULES #7 prefers `python3`, `awk`, then
+  `grep`/`find`, which keep the evidence inspectable.
+- **`2>/dev/null`**: 276 rewrites because hiding stderr turns a failure into a
+  false success. RULES #8 removes the redirect and restores stderr as proof.
+- **`set -e`**: can exit on the first failure without naming the failing step;
+  the harness uses explicit checks and a `main` wrapper so the failure is
+  attributable. See the Bash manual’s `set` entry and BashFAQ/105.
+- **`exit 1`** at top level: terminates the shell before cleanup and evidence
+  return. The scripts return from `main` instead.
+- **`subprocess.run`**: captures or withholds child output and was the recurring
+  process-bypass shape. The source guard and guard require
+  `subprocess.Popen(..., PIPE)` plus `communicate()`; see the Python
+  `subprocess` documentation.
+- **`rm -rf`**: irreversible removal. The harness requires named paths,
+  backups, and a dry-run; see RULES #7 and the `agent-host-ops` skill.
+
+The logs show a repeatable loop, not a single bad prompt: the model
+acknowledges a rule, then under context pressure emits the same forbidden shape;
+the guard catches it, the tool result surfaces the replacement, and the next
+turn can repeat. Apologies do not change the probability. A deterministic guard,
+a tested replacement path, and a visible audit trail do. That is why the rules
+are code, not advice.
+
+This is the transferable experience behind the project: more than a year of
+saved chat logs across providers, turned into failure classes, rules, guard
+code, tests, scripts, and handoffs. The local guard log covers
+2026-09-27 → 2026-12-04; the wider corpus is the longer record. The point is not
+that a model was “bad.” The point is that the failure was measurable, repeatable,
+and therefore fixable in code.
+
+### Maintainer note
+
+I built the harness because I was the one pasting the commands. The chart is my
+own audit trail: repeatable model failures, not a story about one prompt. The
+skill is turning that record into rules, guard code, tests, and a replacement
+path. That is what I bring to foil.cfd and to any team that needs agents to
+finish complex tasks instead of producing another confident partial answer.
+
+## Project thesis and business model
+
+**What it is.** A browser-first, local-first CFD screening workbench for foils,
+hydrofoils, roofs, facades, solar arrays, tents, vegetation, and PV/T panel
+channels. The same page shows a preview, a real local OpenFOAM solve, the
+provenance of each number, and an exportable artifact.
+
+**Who it is for.** Small marine and aerospace teams, solar and construction
+planners, tent and facade manufacturers, university fluids groups, and design
+shops that need a first answer before buying a seat in a full CAD/CAE stack.
+
+**The problem.** CFD is either expensive desktop software or a static demo that
+looks real but is not. The gap is trust and time-to-first-answer: users cannot
+tell preview from solve, or screening from code compliance. The wedge is honest
+provenance plus local compute.
+
+**The model.** Free open-core browser screening and a self-hosted Docker
+solver; paid private deployments, white-label configurators for foil, solar, and
+tent/awning brands, and engineering support for custom geometry and meshing.
+The heavy compute stays on the customer’s machine, so the cost base is
+software-like instead of cloud-GPU-like.
+
+**Current state.** The static site, same-origin HTTPS app, local solver path,
+screening cards, standards boundary, and browser tests are working. The live
+solver still uses a bundled 2D channel case; the next gate is real external
+geometry and one paid pilot. The unresolved gaps are technical (real geometry),
+commercial (no paying customer yet), and capital (one round to first revenue).
+
+**Sources.** NASA Glenn lift and drag equations; ASCE/SEI 7-22 (ISBN
+978-0-7844-1578-8); Taniguchi (1942), DOI 10.3130/aijsaxxxx.26.0_73; Ishizaki
+& Yoshikawa (1972), Kyoto University; White, *Fluid Mechanics*, 8th ed., ISBN
+978-0-07-339827-3; [OpenFOAM solver and `forces` documentation](https://doc.openfoam.com/2606/tools/post-processing/function-objects/forces/forces/);
+[Python `subprocess` documentation](https://docs.python.org/3/library/subprocess.html);
+[GNU Bash `set` manual](https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html);
+[BashFAQ/105 on `set -e`](https://mywiki.wooledge.org/BashFAQ/105);
+[GitHub protected branch documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches);
+and the `swipswaps` repositories listed above.
+
 ## Exactly how to use
 
 ### A. Just view the site (static, no backend)
