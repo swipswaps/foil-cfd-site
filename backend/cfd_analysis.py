@@ -5,6 +5,8 @@ import math
 import numpy as np
 import pyvista as pv
 
+from forces_reader import summarize_force_coefficients, summarize_forces
+
 
 def _airfoil_polyline(points: np.ndarray) -> pv.PolyData:
     """Build a PolyData with a single closed PolyLine cell (VTK convention)."""
@@ -96,7 +98,8 @@ def _finite(value, default=0.0) -> float:
     return v if math.isfinite(v) else default
 
 
-def summarize_openfoam_case(case_dir: Path) -> dict:
+def summarize_openfoam_case(case_dir: Path, case_info: dict | None = None) -> dict:
+    case_info = case_info or {}
     note = ""
     block = None
     try:
@@ -126,6 +129,20 @@ def summarize_openfoam_case(case_dir: Path) -> dict:
         mags = np.nan_to_num(mags, nan=0.0, posinf=0.0, neginf=0.0)
         stats["velocity_magnitude_mean"] = _finite(mags.mean()) if mags.size else 0.0
         stats["velocity_magnitude_max"] = _finite(mags.max()) if mags.size else 0.0
+
+    forces = summarize_forces(
+        case_dir,
+        reference_area_m2=case_info.get("reference_area_m2"),
+        speed_ms=case_info.get("free_stream_speed_ms"),
+        density_kg_m3=case_info.get("fluid_density_kg_m3"),
+        drag_axis=case_info.get("drag_axis", "x"),
+        lift_axis=case_info.get("lift_axis", "z"),
+    )
+    if forces:
+        stats["forces"] = forces
+    coefficients = summarize_force_coefficients(case_dir)
+    if coefficients:
+        stats["force_coefficients"] = coefficients
     return stats
 
 

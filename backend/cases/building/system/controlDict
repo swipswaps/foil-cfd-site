@@ -1,0 +1,67 @@
+FoamFile { version 2.0; format ascii; class dictionary; object controlDict; }
+
+application     simpleFoam;
+
+startFrom       startTime;
+startTime       0;
+
+stopAt          endTime;
+endTime         300;
+
+deltaT          1;
+
+writeControl    timeStep;
+writeInterval   50;
+
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  6;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable true;
+
+// The bridge from a solved pressure field to forces. `forces` writes newton
+// components to postProcessing/forces; `forceCoeffs` writes Cd/Cl/Cm to
+// postProcessing/forceCoeffs. The backend reads whichever exists.
+//
+// OpenFOAM forces docs:
+//   "Default behaviour assumes that the case is compressible. For
+//    incompressible cases ... the rho entry can be used to set the free stream
+//    density."
+//   https://doc.openfoam.com/2606/tools/post-processing/function-objects/forces/forces/
+functions
+{
+    forces
+    {
+        type            forces;
+        // Required: forces/forceCoeffs are not built into simpleFoam. Without
+        // this line OpenFOAM warns "Unknown function type forces", the solve
+        // still completes, and postProcessing/ is never written.
+        libs            ("libforces.so");
+        patches         (body);
+        rho             rhoInf;
+        rhoInf          1.225;
+        CofR            (0.5 0.5 1);
+        writeControl    timeStep;
+        writeInterval   1;
+    }
+
+    forceCoeffs
+    {
+        type            forceCoeffs;
+        libs            ("libforces.so");
+        patches         (body);
+        rho             rhoInf;
+        rhoInf          1.225;
+        liftDir         (0 0 1);
+        dragDir         (1 0 0);
+        CofR            (0.5 0.5 1);
+        pitchAxis       (0 1 0);
+        magUInf         10;
+        lRef            2;
+        Aref            2;
+        writeControl    timeStep;
+        writeInterval   1;
+    }
+}
