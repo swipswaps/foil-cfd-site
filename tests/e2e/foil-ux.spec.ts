@@ -494,6 +494,68 @@ test.describe('3D lab UX (static, no backend)', () => {
     await expect(card).toContainText(/empirical|sail area/i);
   });
 
+  test('surface pressure card separates flat-roof uplift from curved-roof inward pressure', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(HOME, { waitUntil: 'load' });
+    await openLab(page);
+
+    const card = page.locator('.cfd-surface-pressure').first();
+    await expect(card).toBeVisible({ timeout: 15000 });
+    await expect(card).toContainText(/Suction/i);
+    await expect(card).toContainText(/Taniguchi/);
+
+    await card.getByLabel('Surface example').selectOption('curved-roof-45');
+    await expect(card).toContainText(/Inward pressure/i);
+    await expect(card).toContainText(/45° windward/i);
+
+    await card.getByLabel('Surface example').selectOption('flat-roof');
+    await expect(card).toContainText(/Suction/i);
+  });
+
+  test('PV/T panel channel card reports hydraulic diameter, Reynolds and regime', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(HOME, { waitUntil: 'load' });
+    await openLab(page);
+
+    const card = page.locator('.cfd-panel-flow').first();
+    await expect(card).toBeVisible({ timeout: 15000 });
+    await expect(card).toContainText(/Reynolds number/i);
+    await expect(card).toContainText(/L\/min/i);
+    await expect(card).toContainText(/Laminar/i);
+
+    await card.getByLabel('Panel channel depth in metres').fill('0.02');
+    await expect(card).toContainText(/Turbulent/i);
+  });
+
+  test('wind field card loads the parachute-cfd-game schema and shows rotor RPM', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(HOME, { waitUntil: 'load' });
+    await openLab(page);
+
+    const card = page.locator('.cfd-wind-field').first();
+    await expect(card).toBeVisible({ timeout: 15000 });
+    await expect(card).toContainText(/parachute-cfd-game/);
+    await expect(card).toContainText(/rpm/i);
+    await expect(card.locator('svg')).toBeVisible();
+
+    const testPath = '/tmp/foil-wind-field-test.json';
+    writeFileSync(testPath, JSON.stringify({
+      metadata: {
+        grid_spacing: 10,
+        dimensions: [2, 2, 1],
+        bounds: { x: [0, 10], y: [0, 10], z: [0, 0] },
+      },
+      velocities: [
+        { pos: [0, 0, 0], vel: [5, 0, 0] },
+        { pos: [10, 0, 0], vel: [5, 0, 0] },
+        { pos: [0, 10, 0], vel: [4, 0, 0] },
+        { pos: [10, 10, 0], vel: [4, 0, 0] },
+      ],
+    }));
+    await card.getByLabel('Load wind field JSON').setInputFiles(testPath);
+    await expect(card).toContainText(/2 × 2 × 1/);
+  });
+
   test('closed sidebar is inert; Escape closes and restores focus', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(HOME, { waitUntil: 'load' });

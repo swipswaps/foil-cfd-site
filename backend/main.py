@@ -7,11 +7,12 @@ import subprocess
 import threading
 import uuid
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from geometry_adapter import GeometryError, MAX_BYTES as MAX_GEOMETRY_BYTES, inspect_mesh_bytes
 from job_retention import DEFAULT_MAX_JOBS, DEFAULT_TTL_DAYS, prune_jobs
 
 app = FastAPI(title="FOIL.CFD OpenFOAM Backend", version="1.1.0")
@@ -86,6 +87,24 @@ _prune_jobs()
 
 class SolveRequest(BaseModel):
     case_id: str = "naca0012"
+
+
+@app.post("/api/geometry/inspect")
+async def geometry_inspect(request: Request, filename: str = "mesh.stl", units: str = "unknown"):
+    """Validate a CAD export before it becomes a CFD case."""
+    declared = request.headers.get("content-length")
+    if declared:
+        try:
+            too_large = int(declared) > MAX_GEOMETRY_BYTES
+        except ValueError:
+            too_large = False
+        if too_large:
+            raise HTTPException(413, f"Geometry exceeds {MAX_GEOMETRY_BYTES} bytes")
+    data = await request.body()
+    try:
+        return inspect_mesh_bytes(data, filename=filename, units=units)
+    except GeometryError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.get("/api/health")

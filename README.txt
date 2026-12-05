@@ -1,7 +1,29 @@
 FOIL.CFD
 ========
 
-CFD, CAD, and 3D tools for engineering research.
+foil.cfd is a browser-first computational fluid dynamics (CFD) screening app
+with a 3D surface, pressure and force estimates, and an optional local OpenFOAM
+solve; the app and /api share one secure origin, so there are no CORS or
+mixed-content problems and solver data stays private.
+
+
+HOW IT WORKS
+------------
+
+Browser: a static React/Vite app renders the body and charts.
+
+Secure origin: the app and /api are served from one HTTPS origin by a local
+proxy plus Tailscale Serve.
+
+Local backend: FastAPI receives a job, copies the case, runs OpenFOAM
+blockMesh and simpleFoam, and exports the surface and summary.
+
+On the user's computer: Docker, OpenFOAM, Python/FastAPI, PyVista/VTK, the case
+files, and the job output. The browser only renders and orchestrates.
+
+Why local, not cloud: CFD jobs are bursty and can be large. Local compute keeps
+marginal cost near zero, keeps geometry private, and avoids paying for idle
+cloud machines.
 
 
 OVERVIEW
@@ -55,6 +77,19 @@ Manual equivalent:
 
     git push origin main
     gh run watch
+
+
+SUPPORT
+-------
+
+foil.cfd is free and open-core. Donations support the free work now:
+
+    Cash App:  https://cash.app/$swipswaps
+    PayPal:    airjos@yahoo.com
+
+Paid private deployments, white-label configurators, and engineering support
+are planned, not yet offered. The donation link is not a purchase and does not
+create a support contract.
 
 
 LICENSE

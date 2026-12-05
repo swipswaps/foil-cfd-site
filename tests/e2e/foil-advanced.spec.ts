@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const BASE = (process.env.PLAYWRIGHT_BASE_URL || 'https://swipswaps.github.io/foil-cfd-site').replace(/\/$/, '');
@@ -73,6 +73,27 @@ test.describe('advanced: home + sidebar', () => {
     await openSidebar(page);
     await page.locator('input[type="file"]').first().setInputFiles(stl);
     await expect(page.getByText(/Showing: foil-advanced-test\.stl/)).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('CAD export check reports a watertight cube', async ({ page }) => {
+    const stl = resolve('backend/fixtures/cube.stl');
+    const errs = await captureErrors(page);
+    await page.goto(HOME, { waitUntil: 'load' });
+    await page.waitForFunction(
+      () => /Live solver|Backend online|Static demo|Backend offline|Static mode/.test(document.body.innerText),
+      null,
+      { timeout: 15_000 },
+    );
+    if (!(await page.getByText(/Live solver|Backend online/).count())) {
+      test.skip(true, 'backend not online; geometry check needs the local API');
+    }
+    await openSidebar(page);
+    await page.locator('input[type="file"]').first().setInputFiles(stl);
+    await expect(page.getByText(/Showing: cube\.stl/)).toBeVisible({ timeout: 15_000 });
+    const status = page.locator('.geometry-status.ok').first();
+    await expect(status).toContainText(/Watertight/i, { timeout: 15_000 });
+    await expect(status).toContainText(/12 triangles/);
+    expect(errs.filter(e => !BENIGN.test(e))).toEqual([]);
   });
 
   test('CFD Laboratory renders the Cp chart when backend is online', async ({ page }) => {
@@ -165,6 +186,22 @@ test.describe('advanced: backend API', () => {
     const surface = await request.get(`${API}/api/jobs/${job_id}/surface.vtp`);
     expect(surface.status()).toBe(200);
     expect(await surface.text()).toContain('VTKFile');
+  });
+
+  test('geometry inspection returns a watertight manifest', async ({ request }) => {
+    const health = await request.get(`${API}/api/health`, { failOnStatusCode: false });
+    if (!health.ok()) test.skip(true, `backend not reachable at ${API}`);
+    const body = readFileSync(resolve('backend/fixtures/cube.stl'));
+    const res = await request.post(`${API}/api/geometry/inspect?filename=cube.stl&units=mm`, {
+      data: body,
+      headers: { 'Content-Type': 'application/octet-stream' },
+    });
+    expect(res.status()).toBe(200);
+    const manifest = await res.json();
+    expect(manifest.watertight).toBe(true);
+    expect(manifest.triangles).toBe(12);
+    expect(manifest.vertices).toBe(8);
+    expect(manifest.volume_m3).toBeCloseTo(1e-9, 15);
   });
 
   test('rejects an unsafe case_id', async ({ request }) => {
