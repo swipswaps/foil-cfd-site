@@ -48,7 +48,7 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
-      - run: python3 -m py_compile backend/main.py backend/cfd_analysis.py backend/job_retention.py backend/geometry_adapter.py
+      - run: python3 -m py_compile backend/main.py backend/cfd_analysis.py backend/job_retention.py backend/geometry_adapter.py backend/case_catalog.py backend/forces_reader.py scripts/make_building_stl.py
       - run: python3 -m unittest discover -s backend -p 'test_*.py' -v
       - name: Start backend
         run: |
@@ -74,6 +74,11 @@ jobs:
             -H 'Content-Type: application/octet-stream' \
             --data-binary @backend/fixtures/cube.stl \
             | python3 -c 'import json,sys; m=json.load(sys.stdin); assert m["watertight"] is True; assert m["triangles"] == 12; assert abs(m["volume_m3"] - 1e-9) < 1e-15; print("geometry API OK", m["volume_m3"])'
+      - name: Assert case catalog marks verified only with evidence
+        run: |
+          test -s docs/evidence/external-case-building.json
+          curl -fsS http://127.0.0.1:8002/api/cases \
+            | python3 -c 'import json,sys; cases={c["case_id"]:c for c in json.load(sys.stdin)["cases"]}; b=cases["building"]; assert b["external_aero"] is True; assert b["verified"] is True; assert "screening" in b["note"].lower(); print("case catalog OK: building external, verified, screening")'
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
       - name: Build site with backend origin

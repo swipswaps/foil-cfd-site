@@ -119,6 +119,15 @@ work to make it a real solver-backed tool, in the order it happened:
 - **Bundled case is a 2D channel placeholder** (`backend/cases/naca0012/`), named
   for API compatibility but not a NACA airfoil mesh. It exists so the image can
   run a real, fast `simpleFoam` solve end to end.
+- **External-aero case (verified 2026-12-05, screening).**
+  `backend/cases/building/` adds a `blockMesh` + `snappyHexMesh` template over a
+  closed body, with the OpenFOAM `forces` and `forceCoeffs` function objects.
+  A host run measured **Cd 1.148, Cl -0.0187** at 10 m/s with a 2 m² reference
+  area (job `e607a317`); `force.dat` and `coefficient.dat` agree to 6 decimals,
+  and the measurement is recorded in `docs/evidence/external-case-building.json`.
+  The backend parses the output into newtons and Cd/Cl; the catalog marks the
+  case verified, and the UI still calls it screening (not ASCE/SEI 7-22).
+  See `docs/EXTERNAL-AERO-PLAN-2026-12-05.md`.
 - **CI.** `build` (npm ci, audit, lint, typecheck, build, JS budget check) -> `e2e`
   (starts the docker backend, runs advanced online + static offline + component
   specs) -> `deploy` (GitHub Pages, main only). The JS budget
@@ -411,6 +420,38 @@ the same watertight/edge status after an STL or OBJ upload when the backend is
 online. STEP/Parasolid need a CAD kernel (OpenCASCADE) and are not accepted by
 this layer yet.
 
+### B3. Verify the external-aero case (host, OpenFOAM)
+
+The building case was verified on a host on 2026-12-05 (Cd 1.148, Cl -0.0187).
+Re-run this proof after changing the body geometry, mesh, or numerics; a
+verified external case must keep `docs/evidence/external-case-building.json`
+consistent with the run:
+
+```bash
+bash scripts/verify-external-case.sh
+```
+
+For a fast check that the function objects load without waiting for the full
+300-step solve (about a minute):
+
+```bash
+bash scripts/verify-external-case.sh --smoke
+```
+
+The smoke copies the case, sets `endTime 2`, runs `blockMesh`,
+`snappyHexMesh`, and two `simpleFoam` steps, and asserts that
+`postProcessing/forces/<time>/force.dat` (newtons) or
+`postProcessing/forceCoeffs/<time>/coefficient.dat` (Cd/Cl) appears. It prints `SMOKE PASS` with the file path
+and last data row, or `SMOKE FAIL` with the exact OpenFOAM warning and the
+`postProcessing` tree.
+
+The full run builds the backend, checks `/api/health` and `/api/cases`, runs
+`case_id=building`, polls to completion, and accepts either force output. It
+prints `PASS: job … produced force output (Cd=…, Cl=…)` only when Cd/Cl were
+computed with the catalog reference area. It also stops early if the log
+contains `Unknown function type`, which is what happens when a function object
+is missing `libs ("libforces.so")`.
+
 ### C. Frontend dev
 ```bash
 npm ci
@@ -426,8 +467,13 @@ Python geometry and backend tests (no browser, no Docker, no user):
 ```bash
 python3 -m unittest discover -s backend -p 'test_*.py' -v
 ```
-The adapter tests cover ASCII/binary STL, OBJ quads, unit conversion,
-watertight vs open meshes, deterministic manifests, and invalid inputs.
+The suite now covers 39 tests: the geometry adapter (ASCII/binary STL, OBJ
+quads, unit conversion, watertight vs open meshes, deterministic manifests,
+invalid inputs), job retention, the OpenFOAM force parser (six-group and
+four-group rows, latest-time selection, reference-area gating), the case
+catalog's unverified-screening flag, and structural gates on the external
+template (required dictionaries, `body` patches, closed body STL, and an
+evidence-file requirement before an external case may be marked verified).
 
 Playwright browser tests:
 
@@ -468,6 +514,6 @@ Push to `main`; CI builds, runs e2e, and deploys Pages.
 - `src/components/` — NavBar, Sidebar, BackendBadge, CpDistributionChart, CfdVtkViewer, ...
 - `src/hooks/useBackendProbe.ts` — online/offline detection (reads `VITE_BACKEND_URL`)
 - `src/lib/backendFetch.ts` — LNA `targetAddressSpace` helper
-- `backend/` — FastAPI app, `cfd_analysis.py`, `job_retention.py`, `geometry_adapter.py`, `fixtures/`, `cases/naca0012/`
+- `backend/` — FastAPI app, `cfd_analysis.py`, `job_retention.py`, `geometry_adapter.py`, `case_catalog.py`, `forces_reader.py`, `fixtures/`, `cases/naca0012/`, `cases/building/`
 - `docker-compose.openfoam.yml` — solver image (OpenFOAM 2312 + uvicorn)
 - `tests/e2e/` — static, offline, advanced (online), components

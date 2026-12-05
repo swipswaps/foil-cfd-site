@@ -16,6 +16,21 @@ make_demo_vtp.py
     Generates public/demo/surface.vtp (static 3D wing, 246 pts / 320 polys)
     for the backend-less CFD lab. Stdlib only; reproducible.
 
+make_building_stl.py
+    Writes the closed 1 m x 1 m x 2 m building body STL for the external-aero
+    case. Usage: python3 scripts/make_building_stl.py <output.stl>
+    Stdlib only; deterministic; the output passes the geometry adapter as
+    watertight. Re-run after changing the body dimensions.
+
+verify-external-case.sh
+    Host verifier for the external-aero template. Builds the OpenFOAM backend,
+    runs case_id=building, polls to completion, and asserts that
+    postProcessing/forces parsed into newtons plus Cd/Cl. Prints measured
+    health, cases, job status, and force summary. Exits 2 when Docker/curl/
+    python3 is absent (run it on the host, not in the sandbox). Usage:
+    bash scripts/verify-external-case.sh
+    Overrides: FOIL_API, FOIL_CASE, FOIL_MAX_WAIT.
+
 One-shot repairs (not maintained here)
 --------------------------------------
 Repair and migration scripts that depend on machine-local inputs (for example

@@ -3,6 +3,7 @@ import { CfdVtkBoundary } from '../components/CfdVtkBoundary';
 import { SolverStatus } from '../components/SolverStatus';
 import { LabCoachMark } from '../components/LabCoachMark';
 import { ScreeningCard } from '../components/ScreeningCard';
+import { SolverForcesCard } from '../components/SolverForcesCard';
 import { SurfacePressureCard } from '../components/SurfacePressureCard';
 import { PanelFlowCard } from '../components/PanelFlowCard';
 import { WindFieldCard } from '../components/WindFieldCard';
@@ -332,6 +333,7 @@ export function CfdLab({
         )}
       </div>
 
+      <SolverForcesCard analysis={analysis} />
       <ScreeningCard speed={stream.speed} />
       <SurfacePressureCard speed={stream.speed} />
       <PanelFlowCard />

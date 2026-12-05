@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from case_catalog import get_case, list_cases
 from geometry_adapter import GeometryError, MAX_BYTES as MAX_GEOMETRY_BYTES, inspect_mesh_bytes
 from job_retention import DEFAULT_MAX_JOBS, DEFAULT_TTL_DAYS, prune_jobs
 
@@ -114,8 +115,16 @@ def health():
         "backend": "OpenFOAM/PyVista",
         "solver_available": shutil.which("simpleFoam") is not None,
         "blockMesh_available": shutil.which("blockMesh") is not None,
+        "snappyHexMesh_available": shutil.which("snappyHexMesh") is not None,
+        "checkMesh_available": shutil.which("checkMesh") is not None,
         "vtk_data_available": True,
     }
+
+
+@app.get("/api/cases")
+def cases():
+    """List bundled cases with honest kind, provenance, and verification flags."""
+    return {"cases": list_cases()}
 
 
 def _run_tool(args: list[str], timeout: int) -> tuple[int, str, str]:
@@ -135,6 +144,7 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
     REGISTRY[job_id]["status"] = "running"
     log = []
     failure = ""
+    external = (case_dir / "system" / "snappyHexMeshDict").is_file()
     try:
         if shutil.which("blockMesh"):
             rc, out, err = _run_tool(["blockMesh", "-case", str(case_dir)], 180)
@@ -142,6 +152,25 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
             (case_dir / "log.blockMesh").write_text(log[-1])
             if rc != 0:
                 failure = f"blockMesh exited with code {rc}"
+
+        if not failure and external:
+            if shutil.which("snappyHexMesh"):
+                rc, out, err = _run_tool(
+                    ["snappyHexMesh", "-case", str(case_dir), "-overwrite"], 900
+                )
+                log.append(f"--- snappyHexMesh (rc={rc}) ---\n{out}\n{err}")
+                (case_dir / "log.snappyHexMesh").write_text(log[-1])
+                if rc != 0:
+                    failure = f"snappyHexMesh exited with code {rc}"
+            else:
+                failure = (
+                    "external-aero case needs snappyHexMesh, which is not on PATH"
+                )
+
+        if not failure and external and shutil.which("checkMesh"):
+            rc, out, err = _run_tool(["checkMesh", "-case", str(case_dir)], 180)
+            log.append(f"--- checkMesh (rc={rc}) ---\n{out}\n{err}")
+            (case_dir / "log.checkMesh").write_text(log[-1])
 
         if not failure and shutil.which("simpleFoam"):
             rc, out, err = _run_tool(["simpleFoam", "-case", str(case_dir)], 900)
@@ -179,9 +208,18 @@ def solve(req: SolveRequest):
         job_dir.mkdir(parents=True, exist_ok=True)
         (job_dir / "case.foam").write_text("FOAM 4.1")
 
-    REGISTRY[job_id] = {"id": job_id, "status": "queued", "directory": job_dir}
+    REGISTRY[job_id] = {
+        "id": job_id,
+        "status": "queued",
+        "directory": job_dir,
+        "case_id": req.case_id,
+    }
     threading.Thread(target=_run_solver, args=(job_id, job_dir), daemon=True).start()
-    return {"job_id": job_id, "status": "queued"}
+    return {
+        "job_id": job_id,
+        "status": "queued",
+        "case": get_case(req.case_id),
+    }
 
 
 @app.get("/api/jobs/{job_id}")
@@ -189,7 +227,12 @@ def job_status(job_id: str):
     if job_id not in REGISTRY:
         raise HTTPException(404, "Job not found")
     j = REGISTRY[job_id]
-    return {"job_id": j["id"], "status": j["status"], "error": j.get("error")}
+    return {
+        "job_id": j["id"],
+        "status": j["status"],
+        "error": j.get("error"),
+        "case_id": j.get("case_id"),
+    }
 
 
 @app.get("/api/jobs/{job_id}/analysis")
@@ -200,7 +243,7 @@ def job_analysis(job_id: str):
     if j["status"] != "completed":
         raise HTTPException(409, "Job not completed")
     from cfd_analysis import summarize_openfoam_case
-    return summarize_openfoam_case(j["directory"])
+    return summarize_openfoam_case(j["directory"], case_info=get_case(j.get("case_id", "")))
 
 
 @app.get("/api/jobs/default/surface.vtp")
