@@ -27,7 +27,7 @@ Jesse,
 
 Thanks for the nudge. One-sentence answer first, then the longer reply.
 
-foil.cfd is a browser-first, local-first computational fluid dynamics (CFD) screening workbench for foils, hydrofoils, buildings, solar arrays, tents, and vegetation: a three-dimensional (3D) geometry viewer and mesh-inspection path, a fast 2D channel solve that runs end to end today, and the external-aero case and force path as the next milestone — and I am the person to build it because I shipped the whole stack solo and fixed the real OpenFOAM failures, not just the demo.
+foil.cfd is a browser-first, local-first computational fluid dynamics (CFD) screening workbench for foils, hydrofoils, buildings, solar arrays, tents, and vegetation: a three-dimensional (3D) geometry viewer and mesh-inspection path, a fast 2D channel solve today, a first verified external-aero building case, and broader external geometry next — and I am the person to build it because I shipped the whole stack solo and fixed the real OpenFOAM failures, not just the demo.
 
 ### 1) What it does, who it is for, why me
 
@@ -55,7 +55,7 @@ To build solo without lowering the bar, I use an opencode, DeepSeek, and Jev Eng
 
 ### The outstanding gaps — and how a partner closes them
 
-There are two kinds of gaps, and I mean “outstanding” in both senses. The work still outstanding is technical and commercial: the live solver needs real external geometry, and there is no paying customer yet. The commitment still outstanding is capital and customer proof: one round to reach first revenue and then profitability.
+There are two kinds of gaps, and I mean “outstanding” in both senses. The work still outstanding is technical and commercial: the live solver has one verified external case but needs broader external geometry, and there is no paying customer yet. The commitment still outstanding is capital and customer proof: one round to reach first revenue and then profitability.
 
 The next 30 days are five design-shop interviews, one paid pilot, and one real geometry solve (the verified building case is the first). Gateway X’s customer introductions, pricing and go-to-market (GTM) feedback, and the Fellowship structure would bridge exactly those gaps faster than I can alone.
 
