@@ -390,6 +390,27 @@ Then reload the site and click **Connect local backend** (grant the local-networ
 prompt). Light backend without the solver: `docker compose up -d --build backend`
 (health online, `solver_available:false`).
 
+### B2. Validate a CAD export before solving
+
+Any CAD tool can export STL or OBJ; the backend normalizes that export before
+it becomes a case. This is the shared adapter for Onshape, FreeCAD, CadQuery,
+gmsh, OpenVSCAD, and OpenVSP:
+
+```bash
+curl -sS -X POST \
+  "http://127.0.0.1:8002/api/geometry/inspect?filename=cube.stl&units=mm" \
+  -H 'Content-Type: application/octet-stream' \
+  --data-binary @backend/fixtures/cube.stl
+```
+
+The JSON manifest reports source SHA-256, units, bounds, dimensions in metres,
+triangle/vertex counts, surface area, volume, watertightness, edge defects, and
+orientation. An export that is open or inconsistently oriented is rejected as a
+CFD candidate instead of silently producing a leaking mesh. The sidebar shows
+the same watertight/edge status after an STL or OBJ upload when the backend is
+online. STEP/Parasolid need a CAD kernel (OpenCASCADE) and are not accepted by
+this layer yet.
+
 ### C. Frontend dev
 ```bash
 npm ci
@@ -399,7 +420,16 @@ VITE_BACKEND_URL=http://127.0.0.1:8002 npm run build
 npx vite preview --port 4173 --strictPort --host 127.0.0.1
 ```
 
-### D. Tests (Playwright)
+### D. Tests
+
+Python geometry and backend tests (no browser, no Docker, no user):
+```bash
+python3 -m unittest discover -s backend -p 'test_*.py' -v
+```
+The adapter tests cover ASCII/binary STL, OBJ quads, unit conversion,
+watertight vs open meshes, deterministic manifests, and invalid inputs.
+
+Playwright browser tests:
 
 Offline / static + components (no backend needed):
 ```bash
@@ -438,6 +468,6 @@ Push to `main`; CI builds, runs e2e, and deploys Pages.
 - `src/components/` — NavBar, Sidebar, BackendBadge, CpDistributionChart, CfdVtkViewer, ...
 - `src/hooks/useBackendProbe.ts` — online/offline detection (reads `VITE_BACKEND_URL`)
 - `src/lib/backendFetch.ts` — LNA `targetAddressSpace` helper
-- `backend/` — FastAPI app, `cfd_analysis.py`, `job_retention.py`, `cases/naca0012/`
+- `backend/` — FastAPI app, `cfd_analysis.py`, `job_retention.py`, `geometry_adapter.py`, `fixtures/`, `cases/naca0012/`
 - `docker-compose.openfoam.yml` — solver image (OpenFOAM 2312 + uvicorn)
 - `tests/e2e/` — static, offline, advanced (online), components

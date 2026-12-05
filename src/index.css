@@ -679,6 +679,36 @@ a { color: inherit; }
   line-height: 1.4;
 }
 
+.geometry-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.68rem;
+  color: #A6D9F0;
+  background: rgba(91, 192, 235, 0.06);
+  border: 1px solid #1E3A4A;
+  border-radius: 5px;
+  padding: 0.4rem 0.55rem;
+  line-height: 1.35;
+}
+.geometry-status.ok {
+  border-color: rgba(74, 222, 128, 0.35);
+  background: rgba(74, 222, 128, 0.07);
+}
+.geometry-status.warn {
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.07);
+}
+.geometry-status.muted {
+  color: #5E8FA8;
+  background: transparent;
+  border-style: dashed;
+}
+.geometry-status-head { color: #E2F4FF; font-weight: 600; }
+.geometry-status.ok .geometry-status-head { color: #86EFAC; }
+.geometry-status.warn .geometry-status-head { color: #FCD34D; }
+.geometry-status-warning { color: #FCD34D; }
+
 /* =========================================================================
    UPLOAD PANEL (v9)
    ========================================================================= */

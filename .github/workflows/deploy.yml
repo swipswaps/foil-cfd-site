@@ -48,8 +48,8 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
-      - run: python3 -m py_compile backend/main.py backend/cfd_analysis.py backend/job_retention.py
-      - run: python3 backend/test_job_retention.py
+      - run: python3 -m py_compile backend/main.py backend/cfd_analysis.py backend/job_retention.py backend/geometry_adapter.py
+      - run: python3 -m unittest discover -s backend -p 'test_*.py' -v
       - name: Start backend
         run: |
           docker compose up -d --build backend
@@ -67,6 +67,13 @@ jobs:
             -H 'Access-Control-Request-Private-Network: true' \
             -D - -o /dev/null http://127.0.0.1:8002/api/health \
             | grep -i 'access-control-allow-private-network: true'
+      - name: Assert geometry inspection API
+        run: |
+          curl -fsS -X POST \
+            "http://127.0.0.1:8002/api/geometry/inspect?filename=cube.stl&units=mm" \
+            -H 'Content-Type: application/octet-stream' \
+            --data-binary @backend/fixtures/cube.stl \
+            | python3 -c 'import json,sys; m=json.load(sys.stdin); assert m["watertight"] is True; assert m["triangles"] == 12; assert abs(m["volume_m3"] - 1e-9) < 1e-15; print("geometry API OK", m["volume_m3"])'
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
       - name: Build site with backend origin

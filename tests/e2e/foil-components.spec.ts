@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { resolve } from 'node:path';
 
 const BASE = (process.env.PLAYWRIGHT_BASE_URL || 'https://swipswaps.github.io/foil-cfd-site').replace(/\/$/, '');
 const HOME = BASE + '/';
@@ -60,6 +61,34 @@ test.describe('shell components', () => {
       'href',
       'https://cash.app/$swipswaps',
     );
+  });
+
+  test('sidebar: STL validation shows a watertight manifest', async ({ page }) => {
+    await page.route('**/api/health', r => r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ status: 'online', backend: 'test', solver_available: false }),
+    }));
+    await page.route('**/api/geometry/inspect*', r => r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        format: 'stl', units: 'unknown', scale_to_m: null, vertices: 8, triangles: 12,
+        dimensions: [1, 1, 1], dimensions_m: null, volume: 1, volume_m3: null,
+        watertight: true, boundary_edges: 0, nonmanifold_edges: 0,
+        inconsistent_edges: 0, degenerate_triangles: 0, warnings: [],
+        source: { filename: 'cube.stl', bytes: 1249, sha256: 'test' },
+      }),
+    }));
+    await page.goto(HOME, { waitUntil: 'load' });
+    const burger = page.locator('.nav-burger').first();
+    if (await burger.count()) await burger.click();
+    await expect(page.locator('.app-sidebar').first()).toHaveClass(/open/, { timeout: 5_000 });
+    await page.locator('input[type="file"]').first().setInputFiles(resolve('backend/fixtures/cube.stl'));
+    await expect(page.getByText(/Showing: cube\.stl/)).toBeVisible({ timeout: 15_000 });
+    const status = page.locator('.geometry-status.ok').first();
+    await expect(status).toContainText(/Watertight/i, { timeout: 15_000 });
+    await expect(status).toContainText(/12 triangles/);
   });
 
   test('hero, projects showcase and README section render', async ({ page }) => {

@@ -263,6 +263,7 @@ do_commit() {
   ( cd "$REPO" && npm run lint )
   ( cd "$REPO" && npm run typecheck )
   ( cd "$REPO" && npm audit --audit-level=high )
+  ( cd "$REPO" && python3 -m unittest discover -s backend -p 'test_*.py' -v )
   run_offline_e2e
   say "== stage changes =="
   git -C "$REPO" add -A

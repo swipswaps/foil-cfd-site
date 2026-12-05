@@ -103,6 +103,7 @@ export function Sidebar({
         onChange={onSceneChange}
         flow={flow}
         onFlowChange={onFlowChange}
+        backendOrigin={backendUrl}
       />
 
       <div className="sidebar-section">

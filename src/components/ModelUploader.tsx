@@ -2,12 +2,14 @@ import { useState, useRef } from 'react';
 import * as THREE from 'three';
 import { NACA_PRESETS } from '../data/naca';
 import type { FlowSphere, SceneContent } from '../data/scene';
+import { inspectGeometry, type GeometryManifest } from '../lib/geometryInspect';
 
 interface Props {
   content: SceneContent;
   onChange: (c: SceneContent) => void;
   flow: boolean;
   onFlowChange: (v: boolean) => void;
+  backendOrigin: string;
 }
 
 type LoaderFactory = () => Promise<new () => {
@@ -36,6 +38,7 @@ const ACCEPT_STRING =
   'model/stl,model/gltf-binary,model/gltf+json,application/octet-stream';
 
 const MAX_BYTES = 50 * 1024 * 1024;
+const VALIDATABLE = new Set(['stl', 'obj']);
 
 function disposeObject(obj: THREE.Object3D) {
   obj.traverse((child) => {
@@ -140,7 +143,22 @@ async function loadModelFile(file: File): Promise<{
   };
 }
 
-export function ModelUploader({ content, onChange, flow, onFlowChange }: Props) {
+function formatVolume(manifest: GeometryManifest): string {
+  const value = manifest.volume_m3 ?? manifest.volume;
+  const unit = manifest.volume_m3 != null ? 'm³' : 'source units³';
+  if (value === 0) return `0 ${unit}`;
+  if (manifest.volume_m3 != null && value < 1e-6) return `${(value * 1e9).toFixed(2)} mm³`;
+  if (value >= 1e6) return `${value.toExponential(2)} ${unit}`;
+  return `${Number(value.toPrecision(4))} ${unit}`;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+}
+
+export function ModelUploader({ content, onChange, flow, onFlowChange, backendOrigin }: Props) {
   const restoredNaca = content.kind === 'naca' ? content.code : null;
   const [selectedNaca, setSelectedNaca] = useState<string>(() =>
     restoredNaca && NACA_PRESETS.some((p) => p.code === restoredNaca) ? restoredNaca : 'custom',
@@ -149,8 +167,12 @@ export function ModelUploader({ content, onChange, flow, onFlowChange }: Props) 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [manifest, setManifest] = useState<GeometryManifest | null>(null);
+  const [validation, setValidation] = useState<'idle' | 'checking' | 'offline' | 'unsupported' | 'error'>('idle');
+  const [validationError, setValidationError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const tokenRef = useRef(1);
+  const validationRef = useRef(0);
 
   const nextToken = () => ++tokenRef.current;
 
@@ -161,13 +183,21 @@ export function ModelUploader({ content, onChange, flow, onFlowChange }: Props) 
       return;
     }
     setError(null);
+    validationRef.current += 1;
+    setManifest(null);
+    setValidation('idle');
+    setValidationError(null);
     if (content.kind === 'model') disposeObject(content.object);
     onChange({ kind: 'naca', code: c, token: nextToken() });
   };
 
   const handleFile = async (file: File) => {
     setError(null);
+    setManifest(null);
+    setValidation('idle');
+    setValidationError(null);
     setLoading(true);
+    const validationToken = ++validationRef.current;
     try {
       const { object, sphere } = await loadModelFile(file);
       if (content.kind === 'model') disposeObject(content.object);
@@ -179,6 +209,28 @@ export function ModelUploader({ content, onChange, flow, onFlowChange }: Props) 
         sphere,
         token: nextToken(),
       });
+      setLoading(false);
+
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      if (!VALIDATABLE.has(ext)) {
+        setValidation('unsupported');
+      } else if (!backendOrigin) {
+        setValidation('offline');
+      } else {
+        setValidation('checking');
+        try {
+          const result = await inspectGeometry(file, backendOrigin);
+          if (validationToken === validationRef.current) {
+            setManifest(result);
+            setValidation('idle');
+          }
+        } catch (e) {
+          if (validationToken === validationRef.current) {
+            setValidationError(e instanceof Error ? e.message : 'Geometry check failed');
+            setValidation('error');
+          }
+        }
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Failed to load file';
       setError(msg);
@@ -188,7 +240,11 @@ export function ModelUploader({ content, onChange, flow, onFlowChange }: Props) 
   };
 
   const reset = () => {
+    validationRef.current += 1;
     setError(null);
+    setManifest(null);
+    setValidation('idle');
+    setValidationError(null);
     if (content.kind === 'model') disposeObject(content.object);
     onChange({ kind: 'default', token: nextToken() });
   };
@@ -200,12 +256,16 @@ export function ModelUploader({ content, onChange, flow, onFlowChange }: Props) 
     if (file) handleFile(file);
   };
 
+  const geometryWarning = manifest?.warnings.find(
+    (warning) => !warning.startsWith('units unknown'),
+  );
+
   const statusLabel =
     content.kind === 'default'
       ? 'Default NACA 16-series'
       : content.kind === 'naca'
       ? `NACA ${content.code}`
-      : `${content.filename} · ${(content.filesize / 1024 / 1024).toFixed(2)} MB`;
+      : `${content.filename} · ${formatFileSize(content.filesize)}`;
 
   return (
     <>
@@ -315,6 +375,34 @@ export function ModelUploader({ content, onChange, flow, onFlowChange }: Props) 
           </button>
         )}
       </div>
+
+      {manifest && (
+        <div className={`geometry-status ${manifest.watertight ? 'ok' : 'warn'}`} role="status">
+          <span className="geometry-status-head">
+            {manifest.watertight ? 'Watertight' : 'Not watertight'} · {manifest.triangles} triangles
+          </span>
+          <span className="geometry-status-detail">
+            {manifest.watertight
+              ? `Volume ${formatVolume(manifest)} · ${manifest.vertices} vertices`
+              : `${manifest.boundary_edges} open edges · ${manifest.nonmanifold_edges} non-manifold`}
+          </span>
+          {geometryWarning && (
+            <span className="geometry-status-warning">{geometryWarning}</span>
+          )}
+        </div>
+      )}
+      {validation === 'checking' && (
+        <div className="geometry-status" role="status">Checking CAD export…</div>
+      )}
+      {validation === 'offline' && (
+        <div className="geometry-status muted">Connect the local backend to check STL/OBJ watertightness.</div>
+      )}
+      {validation === 'unsupported' && content.kind === 'model' && (
+        <div className="geometry-status muted">Watertightness check supports STL and OBJ exports.</div>
+      )}
+      {validation === 'error' && (
+        <div className="upload-error">Geometry check: {validationError}</div>
+      )}
 
       {error && <div className="upload-error">{error}</div>}
     </>
