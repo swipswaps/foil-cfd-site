@@ -4,6 +4,7 @@ import { ModelUploader } from './ModelUploader';
 import type { SceneContent } from '../data/scene';
 import { fmtProbe, type ProbeSample } from '../lib/probe';
 import type { BackendStatus } from '../hooks/useBackendProbe';
+import { caseBadge, type CaseInfo } from '../lib/cases';
 
 interface Props {
   open: boolean;
@@ -30,6 +31,10 @@ interface Props {
   backendUrl: string;
   solverAvailable: boolean;
   onBackendRetry: () => void;
+  cfdCases: CaseInfo[];
+  cfdCaseId: string;
+  cfdCase: CaseInfo | null;
+  onCfdCaseChange: (id: string) => void;
   cfdJobId: string | null;
   cfdJobStatus: string;
   cfdJobStep: string;
@@ -55,6 +60,7 @@ export function Sidebar({
   rotationX, rotationY, rotationZ, onRotationChange, onRotationReset,
   cadStatus, cadUrl, onCadRetry,
   backendUrl, solverAvailable, onBackendRetry,
+  cfdCases, cfdCaseId, cfdCase, onCfdCaseChange,
   cfdJobId, cfdJobStatus, cfdJobStep, cfdElapsed, cfdConnectionLost, cfdError,
   onCfdSolve, onCfdCancel, onCfdRetry, onCfdRetryPoll,
   lastProbe, onFocusProbe,
@@ -73,6 +79,8 @@ export function Sidebar({
       : cfdJobStatus === 'completed'
       ? 2
       : -1;
+  const externalCase = cfdCase?.external_aero === true;
+  const caseLabel = cfdCase?.label ?? 'Bundled 2D channel case';
 
   const copyJobId = async () => {
     if (!cfdJobId) return;
@@ -150,12 +158,32 @@ export function Sidebar({
 
         {backendOnline ? (
           <>
+            {cfdCases.length > 1 && (
+              <label className="cfd-case-picker">
+                <span>Solve case</span>
+                <select
+                  value={cfdCaseId}
+                  onChange={(e) => onCfdCaseChange(e.target.value)}
+                  aria-label="CFD solve case"
+                >
+                  {cfdCases.map((option) => (
+                    <option key={option.case_id} value={option.case_id}>
+                      {option.label}{option.verified ? '' : ' (screening)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <button
               type="button"
               onClick={onCfdSolve}
               disabled={solving}
               className="upload-btn upload-btn-full solve-btn"
-              title={solverAvailable ? 'Run a live simpleFoam solve on the bundled 2D channel case' : 'Render a synthetic field preview; no CFD solver is run'}
+              title={solverAvailable
+                ? (externalCase
+                    ? 'Run a live external-aero snappyHexMesh + simpleFoam solve'
+                    : 'Run a live simpleFoam solve on the bundled 2D channel case')
+                : 'Render a synthetic field preview; no CFD solver is run'}
             >
               {solving
                 ? (cfdJobStatus === 'submitting' ? 'Submitting…' : `Solving… ${cfdElapsed}s`)
@@ -165,9 +193,14 @@ export function Sidebar({
             </button>
             <p className="solve-note">
               {solverAvailable
-                ? 'Bundled 2D channel case · simpleFoam · about 30 seconds'
-                : 'Synthetic field preview · no CFD solver runs'}
+                ? (externalCase
+                    ? `${caseLabel} · snappyHexMesh + simpleFoam · long solve; the screening estimate is instant`
+                    : 'Bundled 2D channel case · simpleFoam · about 30 seconds')
+                : (externalCase
+                    ? `${caseLabel} needs the OpenFOAM solver; connect the full backend`
+                    : 'Synthetic field preview · no CFD solver runs')}
             </p>
+            {cfdCase && <p className="solve-note solve-note-badge">{caseBadge(cfdCase)}</p>}
 
             {cfdJobId && cfdJobStatus !== 'idle' && (
               <div className="cfd-solve-status" aria-live="polite">

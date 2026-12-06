@@ -14,6 +14,7 @@ import { buildSceneLab, type SceneLab } from './lib/sceneVtp';
 import { buildLabSearch, parseLabUrl } from './lib/labUrl';
 import type { ProbeSample } from './lib/probe';
 import type { JobAnalysis } from './lib/analysis';
+import { fetchCases, type CaseInfo } from './lib/cases';
 
 export type CfdField = string;
 
@@ -124,6 +125,9 @@ export default function App() {
   const [cfdConnectionLost, setCfdConnectionLost] = useState(false);
   const [cfdAnalysis, setCfdAnalysis] = useState<JobAnalysis | null>(null);
   const [cfdPollNonce, setCfdPollNonce] = useState(0);
+  const [cfdCases, setCfdCases] = useState<CaseInfo[]>([]);
+  const [cfdCaseId, setCfdCaseId] = useState<string>('');
+  const [cfdJobCaseId, setCfdJobCaseId] = useState<string | null>(null);
 
   const sceneLab = useMemo<SceneLab | null>(() => {
     try {
@@ -321,6 +325,33 @@ export default function App() {
     };
   }, [cfdJobStatus, cfdJobId, backend.backendOrigin]);
 
+  // Load the bundled case catalog. On the full OpenFOAM backend the verified
+  // external case is the default; on the light/preview backend the 2D channel
+  // is the only case that can run without snappyHexMesh.
+  useEffect(() => {
+    const origin = backend.backendOrigin;
+    if (!origin || backend.status !== 'online') return;
+    let cancelled = false;
+    fetchCases(origin)
+      .then((cases) => {
+        if (cancelled) return;
+        setCfdCases(cases);
+        setCfdCaseId((prev) => {
+          if (prev && cases.some((c) => c.case_id === prev)) return prev;
+          const preferred = backend.solverAvailable
+            ? cases.find((c) => c.external_aero && c.verified)?.case_id
+            : cases.find((c) => !c.external_aero)?.case_id;
+          return preferred ?? cases[0]?.case_id ?? prev;
+        });
+      })
+      .catch(() => {
+        /* the selector stays empty; the explicit default still works */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [backend.backendOrigin, backend.status, backend.solverAvailable]);
+
   const startCfdSolve = async () => {
     if (!backend.backendOrigin) return;
     const started = Date.now();
@@ -332,11 +363,13 @@ export default function App() {
     setCfdStartedAt(started);
     setCfdElapsed(0);
     setCfdJobId(null);
+    const caseId = cfdCaseId || 'naca0012';
+    setCfdJobCaseId(caseId);
     try {
       const res = await backendFetch(`${backend.backendOrigin}/api/solve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ case_id: 'naca0012' }),
+        body: JSON.stringify({ case_id: caseId }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -379,8 +412,11 @@ export default function App() {
       ? `Job ${cfdJobId.slice(0, 8)}`
       : 'Solved surface'
     : sceneLab?.label ?? (backendOnline ? 'Backend dataset' : 'Sample wing');
+  const cfdCase = cfdCases.find((c) => c.case_id === cfdCaseId) ?? null;
+  const cfdJobCase = cfdCases.find((c) => c.case_id === cfdJobCaseId) ?? null;
+  const externalJob = Boolean(cfdJobCase?.external_aero);
   const provenance = jobDatasetActive
-    ? `Backend · job ${cfdJobId ? cfdJobId.slice(0, 8) : 'surface'}`
+    ? `Backend · job ${cfdJobId ? cfdJobId.slice(0, 8) : 'surface'}${cfdJobCase ? ` · ${cfdJobCase.label}` : ''}`
     : sceneLab
       ? `${sceneLab.kind === 'model' ? 'Uploaded model' : 'NACA'} · generated ${new Date(sceneLab.generatedAt).toLocaleString()}`
       : backendOnline
@@ -419,6 +455,10 @@ export default function App() {
           backendUrl={backend.backendOrigin}
           solverAvailable={backend.solverAvailable}
           onBackendRetry={backend.probe}
+          cfdCases={cfdCases}
+          cfdCaseId={cfdCaseId}
+          cfdCase={cfdCase}
+          onCfdCaseChange={setCfdCaseId}
           cfdJobId={cfdJobId}
           cfdJobStatus={cfdJobStatus}
           cfdJobStep={jobStepLabel(cfdJobStatus)}
@@ -466,7 +506,13 @@ export default function App() {
                   sceneLabel={labLabel}
                   cp={jobDatasetActive ? undefined : sceneLab?.cp}
                   cpFromJob={jobDatasetActive}
-                  chartNote={!jobDatasetActive && sceneLab?.kind === 'model' ? '3D model · field-colored surface (the Cp chart applies to airfoils)' : undefined}
+                  chartNote={
+                    jobDatasetActive && externalJob
+                      ? 'External bluff body · force coefficients shown; the chordwise Cp chart does not apply.'
+                      : !jobDatasetActive && sceneLab?.kind === 'model'
+                      ? '3D model · field-colored surface (the Cp chart applies to airfoils)'
+                      : undefined
+                  }
                   datasetUrl={labDatasetUrl}
                   jobId={backendOnline ? cfdJobId : null}
                   jobStatus={backendOnline ? cfdJobStatus : 'static'}
