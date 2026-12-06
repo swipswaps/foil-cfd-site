@@ -128,10 +128,13 @@ test.describe('telemetry: app surfaces all five message classes', () => {
     await expect(page.getByText(/bounding epsilon/).first()).toBeVisible();
 
     // application via Solver output, opened and visible
-    await page.getByText('Solver output').click();
+    await page.getByText('Solver output', { exact: true }).click();
     await expect(page.getByText(/Time = 214/).first()).toBeVisible();
     await expect(page.getByText(/ExecutionTime = 628\.59/).first()).toBeVisible();
 
-    await page.locator('.app-sidebar').first().screenshot({ path: 'docs/evidence/telemetry-app.png' });
+    // Bring the telemetry into the viewport and capture it, not the sidebar top.
+    await page.getByText(/Stalled 75s in simpleFoam/).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: 'docs/evidence/telemetry-app.png' });
+    await page.locator('.app-sidebar').first().screenshot({ path: 'docs/evidence/telemetry-sidebar.png' });
   });
 });
