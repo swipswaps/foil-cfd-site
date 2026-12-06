@@ -73,7 +73,7 @@ def _env_number(name: str, default: float) -> float:
 
 
 TELEMETRY_INTERVAL = max(1.0, _env_number("FOIL_TELEMETRY_INTERVAL", 5))
-STALL_SECONDS = max(10.0, _env_number("FOIL_STALL_SECONDS", 60))
+STALL_SECONDS = max(1.0, _env_number("FOIL_STALL_SECONDS", 5))
 SYSTEM_INTERVAL = max(5.0, _env_number("FOIL_SYSTEM_INTERVAL", 30))
 
 
@@ -290,6 +290,7 @@ def _monitor_job(job_id: str, case_dir: Path, stop: threading.Event) -> None:
                     "application": job_telemetry.application_messages(case_dir, tool),
                     "system": system,
                     "log_tail": snap.get("log_tail", ""),
+                    "stall_threshold_s": STALL_SECONDS,
                 }
                 event = job_telemetry.stall_event(stalled_state, idle)
                 state["stalled"] = True

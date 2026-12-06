@@ -5,7 +5,7 @@ import type { SceneContent } from '../data/scene';
 import { fmtProbe, type ProbeSample } from '../lib/probe';
 import type { BackendStatus } from '../hooks/useBackendProbe';
 import { caseBadge, type CaseInfo } from '../lib/cases';
-import type { JobTelemetry } from '../lib/analysis';
+import type { JobEvent, JobTelemetry } from '../lib/analysis';
 
 function sci(value?: number | null): string {
   return typeof value === 'number' ? value.toExponential(1) : '—';
@@ -19,9 +19,12 @@ function gb(kb?: number | null): string {
   return typeof kb === 'number' ? `${(kb / 1e6).toFixed(1)} GB` : '—';
 }
 
+function latestStall(telemetry: JobTelemetry): JobEvent | undefined {
+  return [...(telemetry.events ?? [])].reverse().find((event) => event.kind === 'stall');
+}
+
 function stallApplication(telemetry: JobTelemetry): string {
-  const stall = [...(telemetry.events ?? [])].reverse().find((event) => event.kind === 'stall');
-  const lines = stall?.application ?? [];
+  const lines = latestStall(telemetry)?.application ?? [];
   return lines.length > 0 ? lines.join('\n') : telemetry.log_tail || 'no log output yet';
 }
 
@@ -268,6 +271,12 @@ export function Sidebar({
                 <strong>
                   Stalled {telemetry.stall_seconds ?? 0}s in {telemetry.tool || 'solver'}
                 </strong>
+                {latestStall(telemetry)?.event && (
+                  <p className="cfd-telemetry-line">{latestStall(telemetry)?.event}</p>
+                )}
+                {latestStall(telemetry)?.error && (
+                  <p className="cfd-telemetry-line">{latestStall(telemetry)?.error}</p>
+                )}
                 {telemetry.system && (
                   <p className="cfd-telemetry-line">
                     elapsed {telemetry.system.elapsed_s ?? '—'}s · log age{' '}
@@ -296,7 +305,7 @@ export function Sidebar({
                         <span className="cfd-msg-at">{event.at?.slice(11, 19) ?? ''}</span>{' '}
                         <span className="cfd-msg-kind">{event.kind}</span>{' '}
                         <span className="cfd-msg-text">
-                          {event.message || event.error || (event.idle_s ? `idle ${event.idle_s}s` : '')}
+                          {event.message || event.error || event.event || (event.idle_s ? `idle ${event.idle_s}s` : '')}
                         </span>
                         {event.application && event.application.length > 0 && (
                           <pre className="cfd-msg-app">{event.application.slice(-4).join('\n')}</pre>

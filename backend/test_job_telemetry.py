@@ -126,16 +126,20 @@ class JobTelemetryTest(unittest.TestCase):
         self.assertIn("disk_free_gb", system)
         self.assertIsNone(system["pid"])
 
-    def test_stall_event_carries_application_and_system(self):
+    def test_stall_event_over_five_seconds_is_verbatim(self):
         with tempfile.TemporaryDirectory() as tmp:
             case = self._case(tmp)
             state = snapshot(case, "simpleFoam")
             state["application"] = application_messages(case, "simpleFoam")
             state["system"] = system_info(case, time.time() - 5, 900, tool="simpleFoam")
-            event = stall_event(state, 75.4)
+            state["stall_threshold_s"] = 5
+            event = stall_event(state, 6.4)
         self.assertEqual(event["kind"], "stall")
         self.assertEqual(event["level"], "error")
-        self.assertEqual(event["idle_s"], 75)
+        self.assertEqual(event["idle_s"], 6)
+        self.assertIn("6s", event["error"])
+        self.assertIn("threshold 5s", event["error"])
+        self.assertIn("not growing", event["event"])
         self.assertIn("solver line 39", event["log_tail"])
         self.assertTrue(event["application"])
         self.assertIn("elapsed_s", event["system"])

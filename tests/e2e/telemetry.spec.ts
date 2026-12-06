@@ -57,7 +57,7 @@ const job = {
     proc_cpu_s: 700,
   },
   stalled: true,
-  stall_seconds: 75,
+  stall_seconds: 6,
   events: [
     { at: '2026-12-06T15:31:02Z', kind: 'status', level: 'info', message: 'solve started for building' },
     { at: '2026-12-06T15:31:16Z', kind: 'event', level: 'info', phase: 'snappyHexMesh', message: 'snappyHexMesh started' },
@@ -66,8 +66,10 @@ const job = {
       at: '2026-12-06T15:41:00Z',
       kind: 'stall',
       level: 'error',
-      message: 'simpleFoam idle 75s',
-      idle_s: 75,
+      event: 'simpleFoam phase running but the live log is not growing',
+      error: 'simpleFoam idle 6s with no new log bytes (threshold 5s)',
+      message: 'simpleFoam idle 6s',
+      idle_s: 6,
       application: [
         'time step continuity errors : sum local = 2.3e-07, global = 1.7e-08, cumulative = 1.7e-07',
         'bounding epsilon, min: -1.3 max: 156.2 average: 3.04',
@@ -120,11 +122,13 @@ test.describe('telemetry: app surfaces all five message classes', () => {
 
     // event/system/stall messages (open by default while stalled)
     await expect(page.getByText('Job messages')).toBeVisible();
-    await expect(page.getByText(/simpleFoam idle 75s/)).toBeVisible();
+    await expect(page.getByText(/simpleFoam phase running/).first()).toBeVisible();
+    await expect(page.getByText(/no new log bytes/).first()).toBeVisible();
+    await expect(page.getByText(/simpleFoam idle 6s/).first()).toBeVisible();
     await expect(page.getByText(/solve completed/)).toBeVisible();
 
     // application in the stall block (open by default)
-    await expect(page.getByText(/Stalled 75s in simpleFoam/)).toBeVisible();
+    await expect(page.getByText(/Stalled 6s in simpleFoam/)).toBeVisible();
     await expect(page.getByText(/bounding epsilon/).first()).toBeVisible();
 
     // application via Solver output, opened and visible
