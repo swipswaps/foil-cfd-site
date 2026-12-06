@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# bench-external-aero.sh — host benchmark: cube + cylinder at three mesh levels.
+#
+# Compares the medium Cd against a published target, checks mesh independence
+# (medium vs fine), and writes docs/evidence/external-bench-<utc>.json.
+#
+# Usage (on the OpenFOAM host):
+#   bash scripts/bench-external-aero.sh
+#   FOIL_API=http://127.0.0.1:8002 FOIL_MAX_WAIT=2400 bash scripts/bench-external-aero.sh
+#
+# Exit: 0 accepted, 1 a benchmark failed / outside tolerance, 2 setup.
+set -o pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+API="${FOIL_API:-http://127.0.0.1:8002}"
+MAX_WAIT="${FOIL_MAX_WAIT:-2400}"
+OUT="${BENCH_OUT:-$REPO_ROOT/docs/evidence/external-bench-$(date -u +%Y%m%dT%H%M%SZ).json}"
+
+log() { printf '[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+
+main() {
+    cd "$REPO_ROOT" || return 3
+    command -v docker >/dev/null || { log "FAIL: docker not on PATH"; return 2; }
+    command -v curl >/dev/null || { log "FAIL: curl not on PATH"; return 2; }
+    command -v python3 >/dev/null || { log "FAIL: python3 not on PATH"; return 2; }
+
+    log "generating bench cases"
+    if ! python3 scripts/make_bench_cases.py; then
+        log "FAIL: case generation"
+        return 2
+    fi
+
+    log "building the OpenFOAM backend (cases baked into the image)"
+    if ! docker compose -f docker-compose.openfoam.yml up -d --build backend; then
+        log "FAIL: backend build"
+        return 2
+    fi
+    local i=0
+    until curl -fsS -m 5 "$API/api/health" > /dev/null; do
+        i=$((i + 1))
+        if [ "$i" -gt 60 ]; then
+            log "FAIL: backend health did not answer"
+            return 2
+        fi
+        sleep 2
+    done
+
+    mkdir -p "$(dirname "$OUT")"
+    log "running six solves (cube/cylinder x coarse/medium/fine)"
+    python3 - "$API" "$MAX_WAIT" "$OUT" <<'PY'
+import json
+import sys
+import time
+import urllib.request
+
+api, max_wait, out_path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+targets = {"cube": 1.05, "cylinder": 1.20}
+levels = ["coarse", "medium", "fine"]
+results = {}
+
+
+def get(path):
+    with urllib.request.urlopen(api + path, timeout=30) as res:
+        return json.load(res)
+
+
+def post(path, body):
+    data = json.dumps(body).encode()
+    req = urllib.request.Request(
+        api + path, data=data,
+        headers={"Content-Type": "application/json"}, method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as res:
+        return json.load(res)
+
+
+def run(case_id):
+    job = post("/api/solve", {"case_id": case_id})
+    job_id = job.get("job_id")
+    print(f"  {case_id}: job {job_id}")
+    start = time.monotonic()
+    while time.monotonic() - start < max_wait:
+        status = get(f"/api/jobs/{job_id}")
+        if status.get("status") in ("completed", "failed"):
+            if status.get("status") != "completed":
+                return {"error": status.get("error") or "job failed"}
+            return get(f"/api/jobs/{job_id}/analysis")
+        time.sleep(5)
+    return {"error": f"timeout after {max_wait}s"}
+
+
+for shape in ("cube", "cylinder"):
+    for level in levels:
+        case_id = f"bench-{shape}-{level}"
+        analysis = run(case_id)
+        if "error" in analysis:
+            print(f"  FAIL {case_id}: {analysis['error']}")
+            results[case_id] = {"error": analysis["error"]}
+            continue
+        coefs = analysis.get("force_coefficients") or {}
+        forces = analysis.get("forces") or {}
+        cd = coefs.get("Cd", forces.get("drag_coefficient"))
+        cl = coefs.get("Cl", forces.get("lift_coefficient"))
+        results[case_id] = {
+            "Cd": cd, "Cl": cl,
+            "source": analysis.get("source"),
+            "note": analysis.get("note"),
+        }
+        print(f"  {case_id}: Cd={cd} Cl={cl}")
+
+failed = []
+for shape, target in targets.items():
+    cds = {}
+    for level in levels:
+        value = results.get(f"bench-{shape}-{level}", {}).get("Cd")
+        if value is None:
+            failed.append(f"{shape}/{level}: no Cd")
+            continue
+        cds[level] = float(value)
+        if level == "medium" and abs(cds[level] - target) / target > 0.15:
+            failed.append(f"{shape}/medium: Cd {cds[level]:.3f} vs target {target} (>15%)")
+    if "coarse" in cds and "medium" in cds and "fine" in cds:
+        for a, b in (("coarse", "medium"), ("medium", "fine")):
+            change = abs(cds[b] - cds[a]) / max(cds[a], 1e-9)
+            if change > 0.10:
+                failed.append(f"{shape}: {a}->{b} Cd change {change:.1%} (>10%)")
+
+payload = {
+    "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    "api": api,
+    "targets": targets,
+    "results": results,
+    "failed": failed,
+    "verdict": "PASS" if not failed else "FAIL",
+}
+with open(out_path, "w", encoding="utf-8") as fh:
+    json.dump(payload, fh, indent=2)
+    fh.write("\n")
+print(f"bench verdict: {payload['verdict']} -> {out_path}")
+for item in failed:
+    print(f"  FAIL {item}")
+raise SystemExit(0 if not failed else 1)
+PY
+    local rc=$?
+    log "bench rc=$rc evidence=$OUT"
+    return "$rc"
+}
+
+main "$@"

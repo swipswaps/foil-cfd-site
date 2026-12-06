@@ -48,7 +48,7 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
-      - run: python3 -m py_compile backend/main.py backend/cfd_analysis.py backend/job_retention.py backend/geometry_adapter.py backend/case_catalog.py backend/forces_reader.py scripts/make_building_stl.py
+      - run: python3 -m py_compile backend/main.py backend/cfd_analysis.py backend/job_retention.py backend/geometry_adapter.py backend/case_catalog.py backend/forces_reader.py backend/solver_diagnostics.py scripts/make_building_stl.py scripts/make_bench_stl.py scripts/make_bench_cases.py
       - run: python3 -m unittest discover -s backend -p 'test_*.py' -v
       - name: Start backend
         run: |

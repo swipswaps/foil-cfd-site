@@ -333,8 +333,9 @@ export default function App() {
     if (!origin || backend.status !== 'online') return;
     let cancelled = false;
     fetchCases(origin)
-      .then((cases) => {
+      .then((all) => {
         if (cancelled) return;
+        const cases = all.filter((c) => !c.benchmark);
         setCfdCases(cases);
         setCfdCaseId((prev) => {
           if (prev && cases.some((c) => c.case_id === prev)) return prev;

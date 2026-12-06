@@ -56,6 +56,34 @@ CASE_CATALOG: dict[str, dict] = {
     },
 }
 
+# Benchmarks are validation cases, not customer cases. They are hidden from the
+# app selector (the frontend filters `benchmark`) and stay unverified until the
+# host bench writes its evidence.
+for _shape, _area, _target_cd in (("cube", 1.0, 1.05), ("cylinder", 2.0, 1.20)):
+    for _level in ("coarse", "medium", "fine"):
+        _case_id = f"bench-{_shape}-{_level}"
+        CASE_CATALOG[_case_id] = {
+            "case_id": _case_id,
+            "label": f"{_shape.title()} benchmark · {_level} mesh",
+            "kind": "building",
+            "mesh": "blockMesh+snappyHexMesh",
+            "solver": "simpleFoam",
+            "external_aero": True,
+            "verified": False,
+            "benchmark": True,
+            "reference_area_basis": "projected frontal area",
+            "reference_area_m2": _area,
+            "free_stream_speed_ms": 10.0,
+            "fluid_density_kg_m3": 1.225,
+            "drag_axis": "x",
+            "lift_axis": "z",
+            "target_cd": _target_cd,
+            "note": (
+                f"Validation benchmark (published Cd ~{_target_cd}). Not a customer "
+                "case; verification follows docs/EXTERNAL-AERO-VALIDATION.md."
+            ),
+        }
+
 
 def list_cases() -> list[dict]:
     return [dict(info) for info in CASE_CATALOG.values()]

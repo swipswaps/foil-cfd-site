@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from case_catalog import get_case, list_cases
 from geometry_adapter import GeometryError, MAX_BYTES as MAX_GEOMETRY_BYTES, inspect_mesh_bytes
 from job_retention import DEFAULT_MAX_JOBS, DEFAULT_TTL_DAYS, prune_jobs
+from solver_diagnostics import tool_failure
 
 app = FastAPI(title="FOIL.CFD OpenFOAM Backend", version="1.1.0")
 
@@ -154,7 +155,7 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
             log.append(f"--- blockMesh (rc={rc}) ---\n{out}\n{err}")
             (case_dir / "log.blockMesh").write_text(log[-1])
             if rc != 0:
-                failure = f"blockMesh exited with code {rc}"
+                failure = tool_failure("blockMesh", rc, out, err)
 
         if not failure and external:
             if shutil.which("snappyHexMesh"):
@@ -164,7 +165,7 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
                 log.append(f"--- snappyHexMesh (rc={rc}) ---\n{out}\n{err}")
                 (case_dir / "log.snappyHexMesh").write_text(log[-1])
                 if rc != 0:
-                    failure = f"snappyHexMesh exited with code {rc}"
+                    failure = tool_failure("snappyHexMesh", rc, out, err)
             else:
                 failure = (
                     "external-aero case needs snappyHexMesh, which is not on PATH"
@@ -174,13 +175,16 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
             rc, out, err = _run_tool(["checkMesh", "-case", str(case_dir)], 180)
             log.append(f"--- checkMesh (rc={rc}) ---\n{out}\n{err}")
             (case_dir / "log.checkMesh").write_text(log[-1])
+            if rc != 0:
+                # A bad mesh must fail the job, not silently continue.
+                failure = tool_failure("checkMesh", rc, out, err)
 
         if not failure and shutil.which("simpleFoam"):
             rc, out, err = _run_tool(["simpleFoam", "-case", str(case_dir)], 900)
             log.append(f"--- simpleFoam (rc={rc}) ---\n{out}\n{err}")
             (case_dir / "log.simpleFoam").write_text(log[-1])
             if rc != 0:
-                failure = f"simpleFoam exited with code {rc}"
+                failure = tool_failure("simpleFoam", rc, out, err)
 
         (case_dir / "case.foam").write_text("FOAM 4.1")
 
