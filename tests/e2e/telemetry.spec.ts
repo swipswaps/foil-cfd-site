@@ -137,7 +137,7 @@ test.describe('telemetry: app surfaces all five message classes', () => {
     await expect(page.getByText(/ExecutionTime = 628\.59/).first()).toBeVisible();
 
     // Bring the telemetry into the viewport and capture it, not the sidebar top.
-    await page.getByText(/Stalled 75s in simpleFoam/).scrollIntoViewIfNeeded();
+    await page.getByText(/Stalled 6s in simpleFoam/).scrollIntoViewIfNeeded();
     await page.screenshot({ path: 'docs/evidence/telemetry-app.png' });
     await page.locator('.app-sidebar').first().screenshot({ path: 'docs/evidence/telemetry-sidebar.png' });
   });
