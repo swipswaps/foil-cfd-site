@@ -102,6 +102,12 @@ jobs:
           kill "$PREVIEW_PID" 2>/dev/null || true
           cat /tmp/preview.log
           exit $rc
+      # The static/offline suite must not see the light backend started for the
+      # advanced suite; otherwise the app probes 8002, goes online, and the
+      # offline expectations fail. Stop it before the offline run.
+      - name: Stop backend before the offline suite
+        run: docker compose down
+
       - name: Static demo e2e (no backend)
         env:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:4175/foil-cfd-site
