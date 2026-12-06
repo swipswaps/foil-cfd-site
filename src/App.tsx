@@ -278,6 +278,12 @@ export default function App() {
         setCfdConnectionLost(false);
         setCfdJobStatus(data.status);
         setCfdJobTelemetry(data as JobTelemetry);
+        if (typeof data.started_at === 'number') {
+          setCfdStartedAt((prev) => prev ?? data.started_at * 1000);
+        }
+        if (typeof data.case_id === 'string' && data.case_id) {
+          setCfdJobCaseId(data.case_id);
+        }
         if (data.status === 'completed') {
           setCfdJobDatasetUrl(`${origin}/api/jobs/${cfdJobId}/surface.vtp`);
         } else if (data.status === 'failed') {
@@ -416,7 +422,7 @@ export default function App() {
       ? `Job ${cfdJobId.slice(0, 8)}`
       : 'Solved surface'
     : sceneLab?.label ?? (backendOnline ? 'Backend dataset' : 'Sample wing');
-  const cfdCase = cfdCases.find((c) => c.case_id === cfdCaseId) ?? null;
+  const cfdCase = cfdCases.find((c) => c.case_id === (cfdCaseId || cfdJobCaseId)) ?? null;
   const cfdJobCase = cfdCases.find((c) => c.case_id === cfdJobCaseId) ?? null;
   const externalJob = Boolean(cfdJobCase?.external_aero);
   const provenance = jobDatasetActive
