@@ -16,6 +16,15 @@ make_demo_vtp.py
     Generates public/demo/surface.vtp (static 3D wing, 246 pts / 320 polys)
     for the backend-less CFD lab. Stdlib only; reproducible.
 
+watch-job.sh
+    Live evidence for one OpenFOAM job read directly from the job artifacts, so
+    it works even on a backend that predates the message API: status, progress
+    (Time/Cd/residuals/continuity), system (elapsed/timeout/log age/load/mem/
+    disk/pid), events, the application log lines, and an idle stall block.
+    The app and bench surface the same stream. Usage:
+    bash scripts/watch-job.sh [job-id]   (default: newest under backend/jobs)
+    Env: FOIL_WATCH_INTERVAL=5 FOIL_STALL_SECONDS=60 FOIL_SOLVER_TIMEOUT=1500
+
 e2e-local.sh
     Build (optional), start vite preview directly with node on a free port,
     wait for HTTP 200, run Playwright against that base URL, and always stop

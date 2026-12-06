@@ -32,3 +32,4 @@ node_modules
 /playwright-report
 __pycache__/
 *.pyc
+backend/cases/bench-*

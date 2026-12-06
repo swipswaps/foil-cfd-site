@@ -4,6 +4,34 @@ import { ModelUploader } from './ModelUploader';
 import type { SceneContent } from '../data/scene';
 import { fmtProbe, type ProbeSample } from '../lib/probe';
 import type { BackendStatus } from '../hooks/useBackendProbe';
+import { caseBadge, type CaseInfo } from '../lib/cases';
+import type { JobTelemetry } from '../lib/analysis';
+
+function sci(value?: number | null): string {
+  return typeof value === 'number' ? value.toExponential(1) : '—';
+}
+
+function fmt(value?: number | null, digits = 3): string {
+  return typeof value === 'number' ? value.toFixed(digits) : '—';
+}
+
+function gb(kb?: number | null): string {
+  return typeof kb === 'number' ? `${(kb / 1e6).toFixed(1)} GB` : '—';
+}
+
+function stallApplication(telemetry: JobTelemetry): string {
+  const stall = [...(telemetry.events ?? [])].reverse().find((event) => event.kind === 'stall');
+  const lines = stall?.application ?? [];
+  return lines.length > 0 ? lines.join('\n') : telemetry.log_tail || 'no log output yet';
+}
+
+function solverOutput(telemetry: JobTelemetry): string {
+  const current = telemetry.progress?.application ?? [];
+  if (current.length > 0) return current.join('\n');
+  const events = [...(telemetry.events ?? [])].reverse();
+  const latest = events.find((event) => event.application && event.application.length > 0);
+  return (latest?.application ?? []).join('\n') || telemetry.log_tail || '';
+}
 
 interface Props {
   open: boolean;
@@ -30,10 +58,15 @@ interface Props {
   backendUrl: string;
   solverAvailable: boolean;
   onBackendRetry: () => void;
+  cfdCases: CaseInfo[];
+  cfdCaseId: string;
+  cfdCase: CaseInfo | null;
+  onCfdCaseChange: (id: string) => void;
   cfdJobId: string | null;
   cfdJobStatus: string;
   cfdJobStep: string;
   cfdElapsed: number;
+  telemetry: JobTelemetry | null;
   cfdConnectionLost: boolean;
   cfdError: string | null;
   onCfdSolve: () => void;
@@ -55,7 +88,8 @@ export function Sidebar({
   rotationX, rotationY, rotationZ, onRotationChange, onRotationReset,
   cadStatus, cadUrl, onCadRetry,
   backendUrl, solverAvailable, onBackendRetry,
-  cfdJobId, cfdJobStatus, cfdJobStep, cfdElapsed, cfdConnectionLost, cfdError,
+  cfdCases, cfdCaseId, cfdCase, onCfdCaseChange,
+  cfdJobId, cfdJobStatus, cfdJobStep, cfdElapsed, telemetry, cfdConnectionLost, cfdError,
   onCfdSolve, onCfdCancel, onCfdRetry, onCfdRetryPoll,
   lastProbe, onFocusProbe,
 }: Props) {
@@ -73,6 +107,8 @@ export function Sidebar({
       : cfdJobStatus === 'completed'
       ? 2
       : -1;
+  const externalCase = cfdCase?.external_aero === true;
+  const caseLabel = cfdCase?.label ?? 'Bundled 2D channel case';
 
   const copyJobId = async () => {
     if (!cfdJobId) return;
@@ -150,12 +186,32 @@ export function Sidebar({
 
         {backendOnline ? (
           <>
+            {cfdCases.length > 1 && (
+              <label className="cfd-case-picker">
+                <span>Solve case</span>
+                <select
+                  value={cfdCaseId}
+                  onChange={(e) => onCfdCaseChange(e.target.value)}
+                  aria-label="CFD solve case"
+                >
+                  {cfdCases.map((option) => (
+                    <option key={option.case_id} value={option.case_id}>
+                      {option.label}{option.verified ? '' : ' (screening)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <button
               type="button"
               onClick={onCfdSolve}
               disabled={solving}
               className="upload-btn upload-btn-full solve-btn"
-              title={solverAvailable ? 'Run a live simpleFoam solve on the bundled 2D channel case' : 'Render a synthetic field preview; no CFD solver is run'}
+              title={solverAvailable
+                ? (externalCase
+                    ? 'Run a live external-aero snappyHexMesh + simpleFoam solve'
+                    : 'Run a live simpleFoam solve on the bundled 2D channel case')
+                : 'Render a synthetic field preview; no CFD solver is run'}
             >
               {solving
                 ? (cfdJobStatus === 'submitting' ? 'Submitting…' : `Solving… ${cfdElapsed}s`)
@@ -165,10 +221,97 @@ export function Sidebar({
             </button>
             <p className="solve-note">
               {solverAvailable
-                ? 'Bundled 2D channel case · simpleFoam · about 30 seconds'
-                : 'Synthetic field preview · no CFD solver runs'}
+                ? (externalCase
+                    ? `${caseLabel} · snappyHexMesh + simpleFoam · long solve; the screening estimate is instant`
+                    : 'Bundled 2D channel case · simpleFoam · about 30 seconds')
+                : (externalCase
+                    ? `${caseLabel} needs the OpenFOAM solver; connect the full backend`
+                    : 'Synthetic field preview · no CFD solver runs')}
             </p>
+            {cfdCase && <p className="solve-note solve-note-badge">{caseBadge(cfdCase)}</p>}
 
+            {telemetry?.progress && (
+              <div className="cfd-telemetry-card">
+                <p className="cfd-telemetry-line">
+                  {telemetry.tool ? `${telemetry.tool} · ` : ''}
+                  Time {telemetry.progress.time ?? '—'} · Cd {fmt(telemetry.progress.cd)} · Cl{' '}
+                  {fmt(telemetry.progress.cl)}
+                </p>
+                <p className="cfd-telemetry-line">
+                  {Object.entries(telemetry.progress.residuals ?? {})
+                    .slice(0, 4)
+                    .map(([field, res]) => `${field} ${sci(res.initial)}`)
+                    .join(' · ') || 'no residuals yet'}
+                  {typeof telemetry.progress.continuity?.cumulative === 'number'
+                    ? ` · continuity ${sci(telemetry.progress.continuity.cumulative)}`
+                    : ''}
+                  {typeof telemetry.progress.execution_time === 'number'
+                    ? ` · exec ${Math.round(telemetry.progress.execution_time)}s`
+                    : ''}
+                </p>
+              </div>
+            )}
+            {telemetry?.system && (
+              <p className="cfd-telemetry-line cfd-system">
+                elapsed {telemetry.system.elapsed_s ?? '—'}s · timeout{' '}
+                {telemetry.system.timeout_remaining_s ?? '—'}s left · log age{' '}
+                {telemetry.system.log_age_s ?? '—'}s · load {telemetry.system.load1 ?? '—'} · mem{' '}
+                {gb(telemetry.system.mem_available_kb)}/{gb(telemetry.system.mem_total_kb)} · disk{' '}
+                {telemetry.system.disk_free_gb ?? '—'} GB
+                {telemetry.system.pid
+                  ? ` · pid ${telemetry.system.pid} (${telemetry.system.proc_state ?? '?'})`
+                  : ''}
+              </p>
+            )}
+            {telemetry?.stalled && (
+              <div className="cfd-stall" role="status">
+                <strong>
+                  Stalled {telemetry.stall_seconds ?? 0}s in {telemetry.tool || 'solver'}
+                </strong>
+                {telemetry.system && (
+                  <p className="cfd-telemetry-line">
+                    elapsed {telemetry.system.elapsed_s ?? '—'}s · log age{' '}
+                    {telemetry.system.log_age_s ?? '—'}s · timeout{' '}
+                    {telemetry.system.timeout_remaining_s ?? '—'}s left
+                  </p>
+                )}
+                <details open>
+                  <summary>Application messages</summary>
+                  <pre>{stallApplication(telemetry)}</pre>
+                </details>
+              </div>
+            )}
+            {telemetry?.events?.some((event) => event.kind !== 'progress') && (
+              <details className="cfd-telemetry-events" open={Boolean(telemetry.stalled)}>
+                <summary>Job messages</summary>
+                <ul>
+                  {(telemetry.events ?? [])
+                    .filter((event) => event.kind !== 'progress')
+                    .slice(-12)
+                    .map((event, i) => (
+                      <li
+                        key={`${event.at}-${i}`}
+                        className={`cfd-msg cfd-msg-${event.level ?? 'info'}`}
+                      >
+                        <span className="cfd-msg-at">{event.at?.slice(11, 19) ?? ''}</span>{' '}
+                        <span className="cfd-msg-kind">{event.kind}</span>{' '}
+                        <span className="cfd-msg-text">
+                          {event.message || event.error || (event.idle_s ? `idle ${event.idle_s}s` : '')}
+                        </span>
+                        {event.application && event.application.length > 0 && (
+                          <pre className="cfd-msg-app">{event.application.slice(-4).join('\n')}</pre>
+                        )}
+                      </li>
+                    ))}
+                </ul>
+              </details>
+            )}
+            {telemetry && (telemetry.log_tail || telemetry.events?.length) && (
+              <details className="cfd-telemetry-events">
+                <summary>Solver output</summary>
+                <pre className="cfd-msg-app">{solverOutput(telemetry)}</pre>
+              </details>
+            )}
             {cfdJobId && cfdJobStatus !== 'idle' && (
               <div className="cfd-solve-status" aria-live="polite">
                 <ol className="cfd-steps">

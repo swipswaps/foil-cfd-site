@@ -152,6 +152,10 @@ test.describe('CFD lab components', () => {
     await expect(page.locator('.app-sidebar').first()).toHaveClass(/open/, { timeout: 5_000 });
     const solve = page.getByRole('button', { name: /Run live solve|Preview field|Generate synthetic preview|Run simpleFoam/i }).first();
     await expect(solve).toBeVisible({ timeout: 15_000 });
+    // The full backend now defaults to the verified external building case.
+    // This test is the fast channel/synthetic path, so select naca0012.
+    const caseSelect = page.locator('.cfd-case-picker select');
+    if (await caseSelect.count()) await caseSelect.selectOption('naca0012');
     await solve.click();
     await expect(page.locator('.cfd-job-status')).toContainText(/completed|failed/i, { timeout: 90_000 });
     await expect(page.locator('.cfd-chart svg').first()).toBeVisible({ timeout: 25_000 });

@@ -17,6 +17,9 @@ export interface CaseInfo {
   drag_axis?: string;
   lift_axis?: string;
   note: string;
+  /** Validation-only benchmark; hidden from the app selector. */
+  benchmark?: boolean;
+  target_cd?: number;
 }
 
 export function fetchCases(backendOrigin: string): Promise<CaseInfo[]> {

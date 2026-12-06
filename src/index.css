@@ -1610,6 +1610,49 @@ body.sidebar-locked { overflow: hidden; }
   color: #5E8FA8;
   line-height: 1.4;
 }
+.cfd-case-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.68rem;
+  color: #93C5FD;
+}
+.cfd-case-picker select {
+  width: 100%;
+  background: #0F2942;
+  color: #E0F2FE;
+  border: 1px solid #1E4976;
+  border-radius: 6px;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.72rem;
+}
+.solve-note-badge { color: #7FB6D4; }
+.cfd-telemetry-line { margin: 0; font-size: 0.62rem; color: #7FB6D4; line-height: 1.4; }
+.cfd-stall {
+  margin: 6px 0; padding: 8px; border: 1px solid #f0883e; border-radius: 6px;
+  background: #2a1a0a; color: #f0b37e; font-size: 0.68rem;
+}
+.cfd-stall pre {
+  margin: 6px 0 0; max-height: 180px; overflow: auto; white-space: pre-wrap;
+  font-size: 0.6rem; color: #f6d3b3;
+}
+.cfd-telemetry-events { font-size: 0.62rem; color: #7FB6D4; }
+.cfd-telemetry-events ul { margin: 4px 0 0; padding-left: 16px; }
+.cfd-telemetry-card { display: flex; flex-direction: column; gap: 2px; }
+.cfd-system { font-size: 0.58rem; color: #6a9cb8; }
+.cfd-msg { list-style: none; margin: 3px 0; }
+.cfd-msg-at { color: #5f8aa3; }
+.cfd-msg-kind { font-weight: 600; text-transform: uppercase; font-size: 0.55rem; }
+.cfd-msg-info .cfd-msg-kind { color: #7FB6D4; }
+.cfd-msg-ok .cfd-msg-kind { color: #5fcf80; }
+.cfd-msg-warn .cfd-msg-kind { color: #f0b37e; }
+.cfd-msg-error .cfd-msg-kind { color: #f0616d; }
+.cfd-msg-error .cfd-msg-text { color: #f0b37e; }
+.cfd-msg-app {
+  margin: 2px 0 0; max-height: 120px; overflow: auto; white-space: pre-wrap;
+  font-size: 0.55rem; color: #9fc7dd;
+}
 .cfd-solve-status { display: flex; flex-direction: column; gap: 0.3rem; }
 .cfd-steps {
   display: flex;

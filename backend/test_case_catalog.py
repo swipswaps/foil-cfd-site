@@ -7,9 +7,14 @@ from case_catalog import get_case, list_cases
 
 
 class CaseCatalogTest(unittest.TestCase):
-    def test_lists_both_cases(self):
-        ids = {info["case_id"] for info in list_cases()}
-        self.assertEqual(ids, {"naca0012", "building"})
+    def test_lists_base_and_benchmark_cases(self):
+        cases = list_cases()
+        ids = {info["case_id"] for info in cases}
+        self.assertTrue({"naca0012", "building"} <= ids)
+        benchmarks = [info for info in cases if info.get("benchmark")]
+        self.assertEqual(len(benchmarks), 6)
+        self.assertTrue(all(info["external_aero"] for info in benchmarks))
+        self.assertTrue(all(not info["verified"] for info in benchmarks))
 
     def test_building_is_external_verified_and_screening(self):
         info = get_case("building")

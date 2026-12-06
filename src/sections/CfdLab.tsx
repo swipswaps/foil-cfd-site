@@ -245,7 +245,9 @@ export function CfdLab({
           </Suspense>
         </CfdVtkBoundary>
         <div className="cfd-chart-cell">
-          {effectiveCp ? (
+          {chartNote ? (
+            <div className="cfd-chart-note">{chartNote}</div>
+          ) : effectiveCp ? (
             <Suspense fallback={<FieldSkeleton label="Cp chart" />}>
               <CpDistributionChart
                 upper={effectiveCp.upper}
@@ -254,8 +256,6 @@ export function CfdLab({
                 station={station}
               />
             </Suspense>
-          ) : chartNote ? (
-            <div className="cfd-chart-note">{chartNote}</div>
           ) : (
             <Suspense fallback={<FieldSkeleton label="Cp chart" />}>
               <CpDistributionChart
