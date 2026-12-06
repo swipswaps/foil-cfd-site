@@ -67,7 +67,7 @@ PID=$!
 ready=0
 i=0
 while [ "$i" -lt 60 ]; do
-    if curl -m 2 -fsS -o /dev/null "$BASE/"; then
+    if curl -m 2 -fsS -o /dev/null "$BASE/" 2>>"$LOG"; then
         ready=1
         break
     fi
