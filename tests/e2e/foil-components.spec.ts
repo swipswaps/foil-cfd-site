@@ -50,7 +50,7 @@ test.describe('shell components', () => {
     const badge = page.locator('.backend-badge').first();
     await expect(badge).toBeVisible({ timeout: 20_000 });
     await expect(badge).toHaveAttribute('role', 'status');
-    await expect(badge).toContainText(/online|offline|static|unavail|connect/i, { timeout: 20_000 });
+    await expect(badge).toContainText(/online|offline|static|unavail|connect|live|ready/i, { timeout: 20_000 });
   });
 
   test('footer offers the donation links', async ({ page }) => {

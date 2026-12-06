@@ -16,6 +16,13 @@ make_demo_vtp.py
     Generates public/demo/surface.vtp (static 3D wing, 246 pts / 320 polys)
     for the backend-less CFD lab. Stdlib only; reproducible.
 
+e2e-local.sh
+    Build (optional), start vite preview directly with node on a free port,
+    wait for HTTP 200, run Playwright against that base URL, and always stop
+    the preview on exit (Ctrl-C included). Avoids fixed ports and stopped or
+    zombie preview servers. Usage:
+    bash scripts/e2e-local.sh [--build] [playwright args...]
+
 make_building_stl.py
     Writes the closed 1 m x 1 m x 2 m building body STL for the external-aero
     case. Usage: python3 scripts/make_building_stl.py <output.stl>

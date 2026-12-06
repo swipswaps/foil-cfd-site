@@ -278,15 +278,18 @@ test.describe('3D lab UX (static, no backend)', () => {
     await page.getByRole('button', { name: 'Export CSV' }).click();
     const csv = await csvEvt;
     expect(csv.suggestedFilename()).toMatch(/^surface-p.*\.csv$/);
-    const csvPath = await csv.path();
-    const firstLine = readFileSync(csvPath!, 'utf8').split('\n')[0];
+    const csvPath = test.info().outputPath('surface-probe.csv');
+    await csv.saveAs(csvPath);
+    const firstLine = readFileSync(csvPath, 'utf8').split('\n')[0];
     expect(firstLine).toMatch(/^# probe x=-?\d+\.\d+ y=-?\d+\.\d+ z=-?\d+\.\d+ p=.* U=.* T=.*/);
 
     const jsonEvt = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export probe JSON' }).click();
     const json = await jsonEvt;
     expect(json.suggestedFilename()).toBe('probe.json');
-    const payload = JSON.parse(readFileSync((await json.path())!, 'utf8'));
+    const jsonPath = test.info().outputPath('probe.json');
+    await json.saveAs(jsonPath);
+    const payload = JSON.parse(readFileSync(jsonPath, 'utf8'));
     expect(payload.generatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(payload.field).toBe('p');
     expect(payload.datasetUrl).toMatch(/surface\.vtp/);

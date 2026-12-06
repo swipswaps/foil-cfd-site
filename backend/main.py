@@ -26,6 +26,9 @@ app.add_middleware(
         "http://localhost:4174", "http://127.0.0.1:4174",
         "https://swipswaps.github.io",
     ],
+    # The local e2e runner picks a free port; allow any loopback port so the
+    # browser can reach the OpenFOAM backend without pinning 4173/4174.
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1):\d+$",
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],

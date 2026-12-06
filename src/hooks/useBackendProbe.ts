@@ -100,7 +100,22 @@ async function probeUrl(base: string, timeoutMs: number): Promise<ProbeResult> {
     if (!res.ok) {
       return { online: false, reason: `HTTP ${res.status}`, solverAvailable: false, blocked: false };
     }
-    const health = (await res.json()) as { solver_available?: boolean };
+    const health = (await res.json()) as {
+      backend?: string;
+      solver_available?: boolean;
+      blockMesh_available?: boolean;
+      vtk_data_available?: boolean;
+    };
+    // Any local /api/health 200 used to count as "the" backend, so another
+    // local service on 8000 was accepted and its 404 /api/jobs broke the lab.
+    // Require the foil/OpenFOAM health shape.
+    const isFoil = typeof health?.solver_available === 'boolean'
+      || typeof health?.blockMesh_available === 'boolean'
+      || typeof health?.vtk_data_available === 'boolean'
+      || /openfoam|pyvista/i.test(String(health?.backend || ''));
+    if (!isFoil) {
+      return { online: false, reason: 'not the foil backend', solverAvailable: false, blocked: false };
+    }
     return {
       online: true,
       reason: 'ok',
