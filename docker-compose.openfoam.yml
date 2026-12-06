@@ -8,6 +8,8 @@ services:
     environment:
       FOIL_SOLVER_TIMEOUT: "1500"
       FOIL_SNAPPY_TIMEOUT: "1200"
+      FOIL_STALL_SECONDS: "5"
+      FOIL_TELEMETRY_INTERVAL: "5"
     restart: unless-stopped
     ports:
       - "127.0.0.1:8002:8000"

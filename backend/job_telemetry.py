@@ -341,17 +341,22 @@ def system_message(system: dict) -> str:
 def stall_event(state: dict, idle_s: float) -> dict:
     application = state.get("application") or []
     system = state.get("system") or {}
+    tool = state.get("tool") or "solver"
+    idle = round(idle_s)
+    threshold = state.get("stall_threshold_s", 5)
     return {
         "kind": "stall",
         "level": "error",
-        "tool": state.get("tool"),
-        "idle_s": round(idle_s),
+        "event": f"{tool} phase running but the live log is not growing",
+        "error": f"{tool} idle {idle}s with no new log bytes (threshold {threshold}s)",
+        "tool": tool,
+        "idle_s": idle,
         "time": state.get("time"),
         "cd": state.get("cd"),
         "cl": state.get("cl"),
         "force_rows": state.get("force_rows"),
         "log_bytes": state.get("log_bytes"),
-        "message": f"{state.get('tool') or 'solver'} idle {round(idle_s)}s",
+        "message": f"{tool} idle {idle}s",
         "application": application,
         "system": system,
         "log_tail": state.get("log_tail", ""),

@@ -23,7 +23,7 @@ watch-job.sh
     disk/pid), events, the application log lines, and an idle stall block.
     The app and bench surface the same stream. Usage:
     bash scripts/watch-job.sh [job-id]   (default: newest under backend/jobs)
-    Env: FOIL_WATCH_INTERVAL=5 FOIL_STALL_SECONDS=60 FOIL_SOLVER_TIMEOUT=1500
+    Env: FOIL_WATCH_INTERVAL=5 FOIL_STALL_SECONDS=5 FOIL_SOLVER_TIMEOUT=1500
 
 e2e-local.sh
     Build (optional), start vite preview directly with node on a free port,

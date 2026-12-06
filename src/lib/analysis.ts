@@ -74,6 +74,7 @@ export interface JobEvent {
   at?: string;
   kind?: string;
   level?: 'info' | 'warn' | 'error' | 'ok' | string;
+  event?: string;
   tool?: string | null;
   phase?: string;
   status?: string;
