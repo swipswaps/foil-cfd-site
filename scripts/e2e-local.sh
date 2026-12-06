@@ -16,7 +16,8 @@
 #   bash scripts/e2e-local.sh tests/e2e/foil-static.spec.ts tests/e2e/foil-ux.spec.ts
 #
 # Env: E2E_PORT (fixed port), E2E_WORKERS (default 1), E2E_RETRIES (default 0).
-# Online specs still need the backend at FOIL_API/http://127.0.0.1:8002.
+# Offline: stop the backend and unset VITE_BACKEND_URL.
+# Online:  VITE_BACKEND_URL=http://127.0.0.1:8002 bash scripts/e2e-local.sh --build ...
 set -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
