@@ -68,6 +68,9 @@ def build_case(shape: str, level: str, stl) -> Path:
     text = text.replace("Aref            2;", f'Aref            {cfg["area"]:.1f};')
     text = text.replace("lRef            2;", f'lRef            {cfg["lref"]:.1f};')
     text = text.replace("CofR            (0.5 0.5 1)", f'CofR            {cfg["cofr"]}')
+    # forceCoeffs normalizes by magUInf; it must match the inlet or Cd is scaled
+    # by (U/magUInf)^2.
+    text = text.replace("magUInf         10;", f"magUInf         {BENCH_SPEED_MS:g};")
     # The fine mesh exceeds 900 s at 300 steps; Cd is flat by ~235. Use 250.
     text = text.replace("endTime         300;", "endTime         250;")
     control.write_text(text, encoding="utf-8")
