@@ -1,18 +1,34 @@
-"""Tests for the live job progress and stall snapshot."""
+"""Tests for live job messages and the stall snapshot."""
 from __future__ import annotations
 
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 from job_telemetry import (
+    application_messages,
     force_file,
     log_tail,
     newest_time_dir,
+    parse_progress,
     signature,
     snapshot,
     stall_event,
+    system_info,
 )
+
+SOLVER_LOG = """\
+Time = 10
+
+smoothSolver:  Solving for Ux, Initial residual = 0.5, Final residual = 0.05, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 0.4, Final residual = 0.04, No Iterations 2
+GAMG:  Solving for p, Initial residual = 0.001, Final residual = 1e-05, No Iterations 3
+time step continuity errors : sum local = 1e-06, global = 1e-08, cumulative = 1e-05
+smoothSolver:  Solving for epsilon, Initial residual = 0.002, Final residual = 2e-05, No Iterations 2
+bounding epsilon, min: -1.3 max: 156.2 average: 3.04
+ExecutionTime = 12 s  ClockTime = 13 s
+"""
 
 
 class JobTelemetryTest(unittest.TestCase):
@@ -28,7 +44,7 @@ class JobTelemetryTest(unittest.TestCase):
             encoding="utf-8",
         )
         (case / "log.simpleFoam").write_text(
-            "\n".join(f"solver line {i}" for i in range(40)),
+            SOLVER_LOG + "\n".join(f"solver line {i}" for i in range(40)) + "\n",
             encoding="utf-8",
         )
         for name in ("0", "50", "100"):
@@ -41,6 +57,7 @@ class JobTelemetryTest(unittest.TestCase):
             state = snapshot(case, "simpleFoam")
         self.assertEqual(state["time"], 20.0)
         self.assertAlmostEqual(state["cd"], 0.95)
+        self.assertAlmostEqual(state["cl"], 0.02)
         self.assertEqual(state["force_rows"], 3)
         self.assertEqual(state["newest_time_dir"], 100.0)
         self.assertGreater(state["log_bytes"], 0)
@@ -74,12 +91,54 @@ class JobTelemetryTest(unittest.TestCase):
         self.assertIsNone(state["time"])
         self.assertEqual(state["force_rows"], 0)
 
-    def test_stall_event_carries_the_tail(self):
-        state = snapshot(self._case(tempfile.mkdtemp()), "simpleFoam")
-        event = stall_event(state, 75.4)
+    def test_parse_progress_reads_residuals_and_continuity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = self._case(tmp)
+            progress = parse_progress(case, "simpleFoam")
+        self.assertEqual(progress["time"], 10.0)
+        self.assertAlmostEqual(progress["residuals"]["Ux"]["initial"], 0.5)
+        self.assertAlmostEqual(progress["residuals"]["p"]["final"], 1e-05)
+        self.assertAlmostEqual(progress["continuity"]["cumulative"], 1e-05)
+        self.assertEqual(progress["execution_time"], 12.0)
+        self.assertTrue(progress["warnings"])
+
+    def test_application_messages_keep_relevant_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = self._case(tmp)
+            messages = application_messages(case, "simpleFoam")
+        text = "\n".join(messages)
+        self.assertIn("Time = 10", text)
+        self.assertIn("Solving for Ux", text)
+        self.assertIn("continuity errors", text)
+        self.assertIn("ExecutionTime", text)
+        self.assertIn("bounding epsilon", text)
+
+    def test_system_info_reports_budget_and_resources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = self._case(tmp)
+            started = time.time() - 30
+            system = system_info(case, started, 900, tool="simpleFoam")
+        self.assertGreaterEqual(system["elapsed_s"], 29)
+        self.assertGreater(system["timeout_remaining_s"], 800)
+        self.assertGreaterEqual(system["log_age_s"], 0)
+        self.assertIn("load1", system)
+        self.assertIn("mem_available_kb", system)
+        self.assertIn("disk_free_gb", system)
+        self.assertIsNone(system["pid"])
+
+    def test_stall_event_carries_application_and_system(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = self._case(tmp)
+            state = snapshot(case, "simpleFoam")
+            state["application"] = application_messages(case, "simpleFoam")
+            state["system"] = system_info(case, time.time() - 5, 900, tool="simpleFoam")
+            event = stall_event(state, 75.4)
         self.assertEqual(event["kind"], "stall")
+        self.assertEqual(event["level"], "error")
         self.assertEqual(event["idle_s"], 75)
         self.assertIn("solver line 39", event["log_tail"])
+        self.assertTrue(event["application"])
+        self.assertIn("elapsed_s", event["system"])
 
 
 if __name__ == "__main__":

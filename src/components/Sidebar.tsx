@@ -7,6 +7,32 @@ import type { BackendStatus } from '../hooks/useBackendProbe';
 import { caseBadge, type CaseInfo } from '../lib/cases';
 import type { JobTelemetry } from '../lib/analysis';
 
+function sci(value?: number | null): string {
+  return typeof value === 'number' ? value.toExponential(1) : '—';
+}
+
+function fmt(value?: number | null, digits = 3): string {
+  return typeof value === 'number' ? value.toFixed(digits) : '—';
+}
+
+function gb(kb?: number | null): string {
+  return typeof kb === 'number' ? `${(kb / 1e6).toFixed(1)} GB` : '—';
+}
+
+function stallApplication(telemetry: JobTelemetry): string {
+  const stall = [...(telemetry.events ?? [])].reverse().find((event) => event.kind === 'stall');
+  const lines = stall?.application ?? [];
+  return lines.length > 0 ? lines.join('\n') : telemetry.log_tail || 'no log output yet';
+}
+
+function solverOutput(telemetry: JobTelemetry): string {
+  const current = telemetry.progress?.application ?? [];
+  if (current.length > 0) return current.join('\n');
+  const events = [...(telemetry.events ?? [])].reverse();
+  const latest = events.find((event) => event.application && event.application.length > 0);
+  return (latest?.application ?? []).join('\n') || telemetry.log_tail || '';
+}
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -205,14 +231,36 @@ export function Sidebar({
             {cfdCase && <p className="solve-note solve-note-badge">{caseBadge(cfdCase)}</p>}
 
             {telemetry?.progress && (
-              <p className="cfd-telemetry-line">
-                {telemetry.tool ? `${telemetry.tool} · ` : ''}
-                Time {telemetry.progress.time ?? '—'} · Cd{' '}
-                {typeof telemetry.progress.cd === 'number'
-                  ? telemetry.progress.cd.toFixed(3)
-                  : '—'}{' '}
-                · {telemetry.progress.force_rows ?? 0} force rows ·{' '}
-                {Math.round((telemetry.progress.log_bytes ?? 0) / 1024)} KiB log
+              <div className="cfd-telemetry-card">
+                <p className="cfd-telemetry-line">
+                  {telemetry.tool ? `${telemetry.tool} · ` : ''}
+                  Time {telemetry.progress.time ?? '—'} · Cd {fmt(telemetry.progress.cd)} · Cl{' '}
+                  {fmt(telemetry.progress.cl)}
+                </p>
+                <p className="cfd-telemetry-line">
+                  {Object.entries(telemetry.progress.residuals ?? {})
+                    .slice(0, 4)
+                    .map(([field, res]) => `${field} ${sci(res.initial)}`)
+                    .join(' · ') || 'no residuals yet'}
+                  {typeof telemetry.progress.continuity?.cumulative === 'number'
+                    ? ` · continuity ${sci(telemetry.progress.continuity.cumulative)}`
+                    : ''}
+                  {typeof telemetry.progress.execution_time === 'number'
+                    ? ` · exec ${Math.round(telemetry.progress.execution_time)}s`
+                    : ''}
+                </p>
+              </div>
+            )}
+            {telemetry?.system && (
+              <p className="cfd-telemetry-line cfd-system">
+                elapsed {telemetry.system.elapsed_s ?? '—'}s · timeout{' '}
+                {telemetry.system.timeout_remaining_s ?? '—'}s left · log age{' '}
+                {telemetry.system.log_age_s ?? '—'}s · load {telemetry.system.load1 ?? '—'} · mem{' '}
+                {gb(telemetry.system.mem_available_kb)}/{gb(telemetry.system.mem_total_kb)} · disk{' '}
+                {telemetry.system.disk_free_gb ?? '—'} GB
+                {telemetry.system.pid
+                  ? ` · pid ${telemetry.system.pid} (${telemetry.system.proc_state ?? '?'})`
+                  : ''}
               </p>
             )}
             {telemetry?.stalled && (
@@ -220,26 +268,48 @@ export function Sidebar({
                 <strong>
                   Stalled {telemetry.stall_seconds ?? 0}s in {telemetry.tool || 'solver'}
                 </strong>
-                <details>
-                  <summary>Diagnostics</summary>
-                  <pre>{telemetry.log_tail || 'no log output yet'}</pre>
+                {telemetry.system && (
+                  <p className="cfd-telemetry-line">
+                    elapsed {telemetry.system.elapsed_s ?? '—'}s · log age{' '}
+                    {telemetry.system.log_age_s ?? '—'}s · timeout{' '}
+                    {telemetry.system.timeout_remaining_s ?? '—'}s left
+                  </p>
+                )}
+                <details open>
+                  <summary>Application messages</summary>
+                  <pre>{stallApplication(telemetry)}</pre>
                 </details>
               </div>
             )}
-            {telemetry?.events && telemetry.events.length > 0 && (
-              <details className="cfd-telemetry-events">
-                <summary>Job events</summary>
+            {telemetry?.events?.some((event) => event.kind !== 'progress') && (
+              <details className="cfd-telemetry-events" open={Boolean(telemetry.stalled)}>
+                <summary>Job messages</summary>
                 <ul>
-                  {telemetry.events.slice(-6).map((event, i) => (
-                    <li key={`${event.at}-${i}`}>
-                      {event.at} · {event.kind}
-                      {event.tool ? ` · ${event.tool}` : ''}
-                      {typeof event.time === 'number' ? ` · Time ${event.time}` : ''}
-                      {typeof event.cd === 'number' ? ` · Cd ${event.cd.toFixed(3)}` : ''}
-                      {typeof event.idle_s === 'number' ? ` · idle ${event.idle_s}s` : ''}
-                    </li>
-                  ))}
+                  {(telemetry.events ?? [])
+                    .filter((event) => event.kind !== 'progress')
+                    .slice(-12)
+                    .map((event, i) => (
+                      <li
+                        key={`${event.at}-${i}`}
+                        className={`cfd-msg cfd-msg-${event.level ?? 'info'}`}
+                      >
+                        <span className="cfd-msg-at">{event.at?.slice(11, 19) ?? ''}</span>{' '}
+                        <span className="cfd-msg-kind">{event.kind}</span>{' '}
+                        <span className="cfd-msg-text">
+                          {event.message || event.error || (event.idle_s ? `idle ${event.idle_s}s` : '')}
+                        </span>
+                        {event.application && event.application.length > 0 && (
+                          <pre className="cfd-msg-app">{event.application.slice(-4).join('\n')}</pre>
+                        )}
+                      </li>
+                    ))}
                 </ul>
+              </details>
+            )}
+            {telemetry && (telemetry.log_tail || telemetry.events?.length) && (
+              <details className="cfd-telemetry-events">
+                <summary>Solver output</summary>
+                <pre className="cfd-msg-app">{solverOutput(telemetry)}</pre>
               </details>
             )}
             {cfdJobId && cfdJobStatus !== 'idle' && (

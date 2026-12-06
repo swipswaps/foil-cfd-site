@@ -17,9 +17,12 @@ make_demo_vtp.py
     for the backend-less CFD lab. Stdlib only; reproducible.
 
 watch-job.sh
-    Live evidence for one OpenFOAM job: API status, the tool logs, and the
-    forces/coefficient files as they grow. Usage:
+    Live evidence for one OpenFOAM job: status, progress (Time/Cd/residuals/
+    continuity), system (elapsed/timeout/log age/load/mem/disk), events, and
+    the application log lines. Falls back to the API; the app and bench show
+    the same stream. Usage:
     bash scripts/watch-job.sh [job-id]   (default: newest under backend/jobs)
+    Env: FOIL_API=http://127.0.0.1:8002 FOIL_WATCH_INTERVAL=5
 
 e2e-local.sh
     Build (optional), start vite preview directly with node on a free port,

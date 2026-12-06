@@ -23,25 +23,77 @@ export interface ForceCoefficientSummary {
   Cm?: number | null;
 }
 
+export interface JobResidual {
+  initial?: number | null;
+  final?: number | null;
+  iterations?: number;
+}
+
+export interface JobContinuity {
+  local?: number | null;
+  global?: number | null;
+  cumulative?: number | null;
+}
+
 export interface JobProgress {
   time?: number | null;
   cd?: number | null;
+  cl?: number | null;
   force_rows?: number;
   log_bytes?: number;
+  log_age_s?: number | null;
   newest_time_dir?: number | null;
   tool?: string | null;
+  residuals?: Record<string, JobResidual>;
+  continuity?: JobContinuity | null;
+  execution_time?: number | null;
+  clock_time?: number | null;
+  courant?: { mean?: number | null; max?: number | null } | null;
+  application?: string[];
+  warnings?: string[];
+  errors?: string[];
+}
+
+export interface JobSystem {
+  elapsed_s?: number | null;
+  timeout_s?: number | null;
+  timeout_remaining_s?: number | null;
+  log_bytes?: number;
+  log_age_s?: number | null;
+  load1?: number | null;
+  mem_available_kb?: number | null;
+  mem_total_kb?: number | null;
+  disk_free_gb?: number | null;
+  pid?: number | null;
+  proc_state?: string | null;
+  proc_rss_kb?: number | null;
+  proc_cpu_s?: number | null;
 }
 
 export interface JobEvent {
   at?: string;
   kind?: string;
+  level?: 'info' | 'warn' | 'error' | 'ok' | string;
   tool?: string | null;
+  phase?: string;
+  status?: string;
+  rc?: number;
+  message?: string;
   time?: number | null;
   cd?: number | null;
+  cl?: number | null;
   force_rows?: number;
   log_bytes?: number;
+  log_age_s?: number | null;
   idle_s?: number;
   log_tail?: string;
+  application?: string[];
+  system?: JobSystem | null;
+  residuals?: Record<string, JobResidual>;
+  continuity?: JobContinuity | null;
+  execution_time?: number | null;
+  timeout_s?: number;
+  elapsed_s?: number;
   error?: string;
 }
 
@@ -49,11 +101,13 @@ export interface JobTelemetry {
   status?: string;
   tool?: string | null;
   progress?: JobProgress | null;
+  system?: JobSystem | null;
   stalled?: boolean;
   stall_seconds?: number;
   last_progress_at?: number | null;
   log_tail?: string;
   events?: JobEvent[];
+  started_at?: number | null;
 }
 
 export interface JobAnalysis {

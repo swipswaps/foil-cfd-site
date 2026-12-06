@@ -1639,6 +1639,20 @@ body.sidebar-locked { overflow: hidden; }
 }
 .cfd-telemetry-events { font-size: 0.62rem; color: #7FB6D4; }
 .cfd-telemetry-events ul { margin: 4px 0 0; padding-left: 16px; }
+.cfd-telemetry-card { display: flex; flex-direction: column; gap: 2px; }
+.cfd-system { font-size: 0.58rem; color: #6a9cb8; }
+.cfd-msg { list-style: none; margin: 3px 0; }
+.cfd-msg-at { color: #5f8aa3; }
+.cfd-msg-kind { font-weight: 600; text-transform: uppercase; font-size: 0.55rem; }
+.cfd-msg-info .cfd-msg-kind { color: #7FB6D4; }
+.cfd-msg-ok .cfd-msg-kind { color: #5fcf80; }
+.cfd-msg-warn .cfd-msg-kind { color: #f0b37e; }
+.cfd-msg-error .cfd-msg-kind { color: #f0616d; }
+.cfd-msg-error .cfd-msg-text { color: #f0b37e; }
+.cfd-msg-app {
+  margin: 2px 0 0; max-height: 120px; overflow: auto; white-space: pre-wrap;
+  font-size: 0.55rem; color: #9fc7dd;
+}
 .cfd-solve-status { display: flex; flex-direction: column; gap: 0.3rem; }
 .cfd-steps {
   display: flex;

@@ -80,20 +80,70 @@ def run(case_id):
     print(f"  {case_id}: job {job_id}")
     start = time.monotonic()
     last_line = None
-    last_stall = None
+    last_system = None
+    seen = set()
     while time.monotonic() - start < max_wait:
         status = get(f"/api/jobs/{job_id}")
         prog = status.get("progress") or {}
+        system = status.get("system") or {}
         tool = status.get("tool") or ""
-        line = (f"  {case_id}: {tool} · Time {prog.get('time')} · Cd {prog.get('cd')} "
-                f"· {prog.get('force_rows')} force rows · {prog.get('log_bytes')} log bytes")
+        residuals = " ".join(
+            f"{field} {data.get('initial'):.1e}"
+            for field, data in list((prog.get("residuals") or {}).items())[:4]
+            if isinstance(data.get("initial"), (int, float))
+        )
+        continuity = (prog.get("continuity") or {}).get("cumulative")
+        parts = [case_id, tool]
+        if prog.get("time") is not None:
+            parts.append(f"Time {prog['time']:g}")
+        if prog.get("cd") is not None:
+            parts.append(f"Cd {prog['cd']:.4f}")
+        if prog.get("cl") is not None:
+            parts.append(f"Cl {prog['cl']:.4f}")
+        if residuals:
+            parts.append(residuals)
+        if isinstance(continuity, (int, float)):
+            parts.append(f"continuity {continuity:.2e}")
+        if prog.get("execution_time") is not None:
+            parts.append(f"exec {prog['execution_time']:.0f}s")
+        line = "  " + " · ".join(parts)
         if line != last_line:
             print(line)
             last_line = line
-        stall = status.get("stall_seconds") if status.get("stalled") else None
-        if stall is not None and stall != last_stall:
-            last_stall = stall
-            print(f"  STALL {case_id}: {stall}s in {tool}")
+        sysparts = []
+        if system.get("elapsed_s") is not None:
+            sysparts.append(f"elapsed {system['elapsed_s']}s")
+        if system.get("timeout_remaining_s") is not None:
+            sysparts.append(f"timeout {system['timeout_remaining_s']}s left")
+        if system.get("log_age_s") is not None:
+            sysparts.append(f"log age {system['log_age_s']}s")
+        if system.get("load1") is not None:
+            sysparts.append(f"load {system['load1']}")
+        if system.get("mem_available_kb") and system.get("mem_total_kb"):
+            sysparts.append(
+                f"mem {system['mem_available_kb'] / 1e6:.1f}/{system['mem_total_kb'] / 1e6:.1f} GB"
+            )
+        if system.get("disk_free_gb") is not None:
+            sysparts.append(f"disk {system['disk_free_gb']} GB")
+        if system.get("pid"):
+            sysparts.append(f"pid {system['pid']} ({system.get('proc_state')})")
+        sysline = "  " + " · ".join(sysparts)
+        if sysline != last_system:
+            print(sysline)
+            last_system = sysline
+        for event in status.get("events") or []:
+            if event.get("kind") == "progress":
+                continue
+            key = (event.get("at"), event.get("kind"), event.get("message"))
+            if key in seen:
+                continue
+            seen.add(key)
+            level = event.get("level") or "info"
+            print(f"  [{level}] {event.get('kind')}: {event.get('message') or event.get('error') or ''}")
+            for app_line in (event.get("application") or [])[-4:]:
+                print(f"        {app_line}")
+        if status.get("stalled"):
+            print(f"  STALL {case_id}: {status.get('stall_seconds')}s in {tool}")
             tail = status.get("log_tail") or ""
             if tail:
                 print(tail[-1500:])

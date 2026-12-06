@@ -74,6 +74,7 @@ def _env_number(name: str, default: float) -> float:
 
 TELEMETRY_INTERVAL = max(1.0, _env_number("FOIL_TELEMETRY_INTERVAL", 5))
 STALL_SECONDS = max(10.0, _env_number("FOIL_STALL_SECONDS", 60))
+SYSTEM_INTERVAL = max(5.0, _env_number("FOIL_SYSTEM_INTERVAL", 30))
 
 
 def _utc_now() -> str:
@@ -84,10 +85,8 @@ def _append_event(job_id: str, event: dict) -> None:
     state = REGISTRY.get(job_id)
     if state is None:
         return
+    event.setdefault("level", "info")
     event = {"at": _utc_now(), **event}
-    events = state.setdefault("events", [])
-    events.append(event)
-    state["events"] = events[-40:]
     directory = state.get("directory")
     if directory is not None:
         try:
@@ -95,7 +94,15 @@ def _append_event(job_id: str, event: dict) -> None:
                 fh.write(json.dumps(event) + "\n")
         except OSError:
             pass
-    if event.get("kind") in ("stall", "failed", "completed"):
+    # Progress has its own live field; the message list keeps the
+    # status/event/system/application history so it is not flooded by ticks.
+    if event.get("kind") != "progress":
+        events = state.setdefault("events", [])
+        events.append(event)
+        state["events"] = events[-80:]
+    if event.get("kind") in ("stall", "failed", "completed", "timeout") or event.get("level") in (
+        "warn", "error"
+    ):
         print(f"[telemetry] job={job_id} {json.dumps(event)}", flush=True)
 
 
@@ -162,16 +169,27 @@ def cases():
     return {"cases": list_cases()}
 
 
-def _run_tool(args: list[str], timeout: int, log_path: Path | None = None) -> tuple[int, str, str]:
+def _run_tool(
+    args: list[str],
+    timeout: int,
+    log_path: Path | None = None,
+    on_start=None,
+) -> tuple[int, str, str]:
     """Run a tool, streaming stdout/stderr to ``log_path`` when given.
 
     Streaming matters: the stall monitor and the UI read the live log instead of
-    waiting for the process to exit.
+    waiting for the process to exit. ``on_start`` receives the pid so the system
+    message can report the running solver.
     """
     if log_path is not None:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with log_path.open("w", encoding="utf-8") as fh:
             proc = subprocess.Popen(args, stdout=fh, stderr=subprocess.STDOUT, text=True)
+            if on_start is not None:
+                try:
+                    on_start(proc.pid)
+                except Exception:
+                    pass
             try:
                 rc = proc.wait(timeout=timeout)
             except subprocess.TimeoutExpired:
@@ -185,6 +203,11 @@ def _run_tool(args: list[str], timeout: int, log_path: Path | None = None) -> tu
     proc = subprocess.Popen(
         args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
+    if on_start is not None:
+        try:
+            on_start(proc.pid)
+        except Exception:
+            pass
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -195,61 +218,145 @@ def _run_tool(args: list[str], timeout: int, log_path: Path | None = None) -> tu
 
 
 def _monitor_job(job_id: str, case_dir: Path, stop: threading.Event) -> None:
-    """Emit progress events and a verbose stall event; never silent."""
+    """Emit status/progress/event/system/application messages; never silent."""
     last_sig = None
     last_change = time.time()
     last_stall = 0.0
+    last_system = 0.0
+    last_tool = None
     while not stop.wait(TELEMETRY_INTERVAL):
         state = REGISTRY.get(job_id)
         if not state or state.get("status") != "running":
             continue
         tool = state.get("tool") or ""
         snap = job_telemetry.snapshot(case_dir, tool)
-        sig = job_telemetry.signature(snap)
+        progress = job_telemetry.parse_progress(case_dir, tool)
+        if progress.get("time") is None:
+            progress["time"] = snap.get("time")
+        progress.update({
+            "tool": tool,
+            "cd": snap.get("cd"),
+            "cl": snap.get("cl"),
+            "force_rows": snap.get("force_rows"),
+            "log_bytes": snap.get("log_bytes"),
+            "newest_time_dir": snap.get("newest_time_dir"),
+        })
+        if tool and tool != last_tool:
+            last_tool = tool
+            _append_event(job_id, {
+                "kind": "event", "level": "info", "phase": tool, "status": "start",
+                "message": f"{tool} started",
+            })
+        system = job_telemetry.system_info(
+            case_dir, state.get("started_at"), state.get("timeout"), state.get("pid"), tool
+        )
+        sig = job_telemetry.signature(progress)
         now = time.time()
         if last_sig is None or sig != last_sig:
             last_sig = sig
             last_change = now
-            state["progress"] = snap
+            state["progress"] = progress
+            state["system"] = system
             state["last_progress_at"] = now
             state["stalled"] = False
             state["stall_seconds"] = 0
             state["log_tail"] = snap.get("log_tail", "")
+            application = job_telemetry.application_messages(case_dir, tool)
+            progress["application"] = application[-8:]
+            state["progress"] = progress
             _append_event(job_id, {
                 "kind": "progress",
+                "level": "info",
                 "tool": tool,
-                "time": snap.get("time"),
-                "cd": snap.get("cd"),
-                "force_rows": snap.get("force_rows"),
-                "log_bytes": snap.get("log_bytes"),
+                "message": job_telemetry.progress_message(progress),
+                "time": progress.get("time"),
+                "cd": progress.get("cd"),
+                "cl": progress.get("cl"),
+                "force_rows": progress.get("force_rows"),
+                "log_bytes": progress.get("log_bytes"),
+                "log_age_s": system.get("log_age_s"),
+                "residuals": progress.get("residuals"),
+                "continuity": progress.get("continuity"),
+                "execution_time": progress.get("execution_time"),
+                "application": application[-6:],
             })
         else:
             idle = now - last_change
             if idle >= STALL_SECONDS and now - last_stall >= STALL_SECONDS:
                 last_stall = now
-                event = job_telemetry.stall_event(snap, idle)
+                stalled_state = {
+                    **snap,
+                    "tool": tool,
+                    "application": job_telemetry.application_messages(case_dir, tool),
+                    "system": system,
+                    "log_tail": snap.get("log_tail", ""),
+                }
+                event = job_telemetry.stall_event(stalled_state, idle)
                 state["stalled"] = True
                 state["stall_seconds"] = event["idle_s"]
+                state["system"] = system
                 state["log_tail"] = event.get("log_tail", "")
                 _append_event(job_id, event)
+        if now - last_system >= SYSTEM_INTERVAL:
+            last_system = now
+            state["system"] = system
+            _append_event(job_id, {
+                "kind": "system", "level": "info",
+                "message": job_telemetry.system_message(system),
+                "system": system,
+            })
 
 
 def _run_solver(job_id: str, case_dir: Path) -> None:
-    REGISTRY[job_id]["status"] = "running"
-    REGISTRY[job_id]["started_at"] = time.time()
+    state = REGISTRY[job_id]
+    state["status"] = "running"
+    state["started_at"] = time.time()
+    _append_event(job_id, {
+        "kind": "status", "level": "info", "status": "running",
+        "message": f"solve started for {state.get('case_id')}",
+    })
     log = []
     failure = ""
     external = (case_dir / "system" / "snappyHexMeshDict").is_file()
     stop = threading.Event()
     monitor = threading.Thread(target=_monitor_job, args=(job_id, case_dir, stop), daemon=True)
     monitor.start()
+
+    def on_start(pid: int) -> None:
+        state["pid"] = pid
+
+    def run_tool(tool: str, args: list[str], timeout: int, log_name: str):
+        state["tool"] = tool
+        state["timeout"] = timeout
+        started = time.time()
+        rc, out, err = _run_tool(args, timeout, log_path=case_dir / log_name, on_start=on_start)
+        state["pid"] = None
+        elapsed = round(time.time() - started)
+        if rc == 124:
+            message = f"{tool} timed out after {timeout}s"
+            _append_event(job_id, {
+                "kind": "timeout", "level": "error", "tool": tool,
+                "timeout_s": timeout, "elapsed_s": elapsed, "message": message,
+                "application": job_telemetry.application_messages(case_dir, tool),
+                "system": job_telemetry.system_info(
+                    case_dir, state.get("started_at"), timeout, None, tool
+                ),
+            })
+        else:
+            _append_event(job_id, {
+                "kind": "event", "level": "ok" if rc == 0 else "error",
+                "phase": tool, "status": "finished", "rc": rc, "elapsed_s": elapsed,
+                "message": f"{tool} finished rc={rc} in {elapsed}s",
+            })
+        return rc, out, err
+
     try:
         if shutil.which("blockMesh"):
-            REGISTRY[job_id]["tool"] = "blockMesh"
-            rc, out, err = _run_tool(
+            rc, out, err = run_tool(
+                "blockMesh",
                 ["blockMesh", "-case", str(case_dir)],
                 int(_env_number("FOIL_BLOCKMESH_TIMEOUT", 180)),
-                log_path=case_dir / "log.blockMesh",
+                "log.blockMesh",
             )
             log.append(f"--- blockMesh (rc={rc}) ---\n{out[-4000:]}\n{err}")
             if rc != 0:
@@ -257,11 +364,11 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
 
         if not failure and external:
             if shutil.which("snappyHexMesh"):
-                REGISTRY[job_id]["tool"] = "snappyHexMesh"
-                rc, out, err = _run_tool(
+                rc, out, err = run_tool(
+                    "snappyHexMesh",
                     ["snappyHexMesh", "-case", str(case_dir), "-overwrite"],
                     int(_env_number("FOIL_SNAPPY_TIMEOUT", 900)),
-                    log_path=case_dir / "log.snappyHexMesh",
+                    "log.snappyHexMesh",
                 )
                 log.append(f"--- snappyHexMesh (rc={rc}) ---\n{out[-4000:]}\n{err}")
                 if rc != 0:
@@ -272,22 +379,22 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
                 )
 
         if not failure and external and shutil.which("checkMesh"):
-            REGISTRY[job_id]["tool"] = "checkMesh"
-            rc, out, err = _run_tool(
+            rc, out, err = run_tool(
+                "checkMesh",
                 ["checkMesh", "-case", str(case_dir)],
                 int(_env_number("FOIL_CHECKMESH_TIMEOUT", 180)),
-                log_path=case_dir / "log.checkMesh",
+                "log.checkMesh",
             )
             log.append(f"--- checkMesh (rc={rc}) ---\n{out[-4000:]}\n{err}")
             if rc != 0:
                 failure = tool_failure("checkMesh", rc, out, err)
 
         if not failure and shutil.which("simpleFoam"):
-            REGISTRY[job_id]["tool"] = "simpleFoam"
-            rc, out, err = _run_tool(
+            rc, out, err = run_tool(
+                "simpleFoam",
                 ["simpleFoam", "-case", str(case_dir)],
                 int(_env_number("FOIL_SOLVER_TIMEOUT", 900)),
-                log_path=case_dir / "log.simpleFoam",
+                "log.simpleFoam",
             )
             log.append(f"--- simpleFoam (rc={rc}) ---\n{out[-4000:]}\n{err}")
             if rc != 0:
@@ -296,17 +403,27 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
         (case_dir / "case.foam").write_text("FOAM 4.1")
 
         if failure:
-            REGISTRY[job_id]["status"] = "failed"
-            REGISTRY[job_id]["error"] = failure
-            _append_event(job_id, {"kind": "failed", "tool": REGISTRY[job_id].get("tool"), "error": failure[:2000]})
+            state["status"] = "failed"
+            state["error"] = failure
+            _append_event(job_id, {
+                "kind": "failed", "level": "error", "tool": state.get("tool"),
+                "error": failure[:2000],
+                "message": failure.splitlines()[0][:240],
+            })
         else:
-            REGISTRY[job_id]["status"] = "completed"
-            _append_event(job_id, {"kind": "completed", "tool": REGISTRY[job_id].get("tool")})
+            state["status"] = "completed"
+            _append_event(job_id, {
+                "kind": "completed", "level": "ok", "tool": state.get("tool"),
+                "message": "solve completed",
+            })
     except Exception as exc:
-        REGISTRY[job_id]["status"] = "failed"
-        REGISTRY[job_id]["error"] = str(exc)
+        state["status"] = "failed"
+        state["error"] = str(exc)
         (case_dir / "solver.log").write_text("\n".join(log) + f"\nERROR: {exc}")
-        _append_event(job_id, {"kind": "failed", "tool": REGISTRY[job_id].get("tool"), "error": str(exc)[:2000]})
+        _append_event(job_id, {
+            "kind": "failed", "level": "error", "tool": state.get("tool"),
+            "error": str(exc)[:2000], "message": str(exc)[:240],
+        })
     finally:
         stop.set()
         monitor.join(timeout=5)
@@ -337,12 +454,15 @@ def solve(req: SolveRequest):
         "case_id": req.case_id,
         "tool": None,
         "progress": None,
+        "system": None,
         "events": [],
         "stalled": False,
         "stall_seconds": 0,
         "last_progress_at": None,
         "log_tail": "",
         "started_at": None,
+        "timeout": None,
+        "pid": None,
     }
     threading.Thread(target=_run_solver, args=(job_id, job_dir), daemon=True).start()
     return {
@@ -364,11 +484,13 @@ def job_status(job_id: str):
         "case_id": j.get("case_id"),
         "tool": j.get("tool"),
         "progress": j.get("progress"),
+        "system": j.get("system"),
         "stalled": j.get("stalled", False),
         "stall_seconds": j.get("stall_seconds", 0),
         "last_progress_at": j.get("last_progress_at"),
-        "events": (j.get("events") or [])[-10:],
+        "events": (j.get("events") or [])[-40:],
         "log_tail": j.get("log_tail", ""),
+        "started_at": j.get("started_at"),
     }
 
 
