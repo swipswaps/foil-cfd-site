@@ -13,7 +13,7 @@ import type { SceneContent } from './data/scene';
 import { buildSceneLab, type SceneLab } from './lib/sceneVtp';
 import { buildLabSearch, parseLabUrl } from './lib/labUrl';
 import type { ProbeSample } from './lib/probe';
-import type { JobAnalysis } from './lib/analysis';
+import type { JobAnalysis, JobTelemetry } from './lib/analysis';
 import { fetchCases, type CaseInfo } from './lib/cases';
 
 export type CfdField = string;
@@ -124,6 +124,7 @@ export default function App() {
   const [cfdElapsed, setCfdElapsed] = useState(0);
   const [cfdConnectionLost, setCfdConnectionLost] = useState(false);
   const [cfdAnalysis, setCfdAnalysis] = useState<JobAnalysis | null>(null);
+  const [cfdJobTelemetry, setCfdJobTelemetry] = useState<JobTelemetry | null>(null);
   const [cfdPollNonce, setCfdPollNonce] = useState(0);
   const [cfdCases, setCfdCases] = useState<CaseInfo[]>([]);
   const [cfdCaseId, setCfdCaseId] = useState<string>('');
@@ -276,6 +277,7 @@ export default function App() {
         errors = 0;
         setCfdConnectionLost(false);
         setCfdJobStatus(data.status);
+        setCfdJobTelemetry(data as JobTelemetry);
         if (data.status === 'completed') {
           setCfdJobDatasetUrl(`${origin}/api/jobs/${cfdJobId}/surface.vtp`);
         } else if (data.status === 'failed') {
@@ -360,6 +362,7 @@ export default function App() {
     setCfdConnectionLost(false);
     setCfdJobDatasetUrl(null);
     setCfdAnalysis(null);
+    setCfdJobTelemetry(null);
     setCfdJobStatus('submitting');
     setCfdStartedAt(started);
     setCfdElapsed(0);
@@ -464,6 +467,7 @@ export default function App() {
           cfdJobStatus={cfdJobStatus}
           cfdJobStep={jobStepLabel(cfdJobStatus)}
           cfdElapsed={cfdElapsed}
+          telemetry={cfdJobTelemetry}
           cfdConnectionLost={cfdConnectionLost}
           cfdError={cfdError}
           onCfdSolve={startCfdSolve}

@@ -23,6 +23,39 @@ export interface ForceCoefficientSummary {
   Cm?: number | null;
 }
 
+export interface JobProgress {
+  time?: number | null;
+  cd?: number | null;
+  force_rows?: number;
+  log_bytes?: number;
+  newest_time_dir?: number | null;
+  tool?: string | null;
+}
+
+export interface JobEvent {
+  at?: string;
+  kind?: string;
+  tool?: string | null;
+  time?: number | null;
+  cd?: number | null;
+  force_rows?: number;
+  log_bytes?: number;
+  idle_s?: number;
+  log_tail?: string;
+  error?: string;
+}
+
+export interface JobTelemetry {
+  status?: string;
+  tool?: string | null;
+  progress?: JobProgress | null;
+  stalled?: boolean;
+  stall_seconds?: number;
+  last_progress_at?: number | null;
+  log_tail?: string;
+  events?: JobEvent[];
+}
+
 export interface JobAnalysis {
   source?: string;
   n_points?: number;

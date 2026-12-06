@@ -5,6 +5,9 @@ services:
       dockerfile: Dockerfile.openfoam
     image: foil-cfd-site-backend:openfoam
     container_name: foil-cfd-site-backend
+    environment:
+      FOIL_SOLVER_TIMEOUT: "1500"
+      FOIL_SNAPPY_TIMEOUT: "1200"
     restart: unless-stopped
     ports:
       - "127.0.0.1:8002:8000"

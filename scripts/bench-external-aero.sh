@@ -79,8 +79,24 @@ def run(case_id):
     job_id = job.get("job_id")
     print(f"  {case_id}: job {job_id}")
     start = time.monotonic()
+    last_line = None
+    last_stall = None
     while time.monotonic() - start < max_wait:
         status = get(f"/api/jobs/{job_id}")
+        prog = status.get("progress") or {}
+        tool = status.get("tool") or ""
+        line = (f"  {case_id}: {tool} · Time {prog.get('time')} · Cd {prog.get('cd')} "
+                f"· {prog.get('force_rows')} force rows · {prog.get('log_bytes')} log bytes")
+        if line != last_line:
+            print(line)
+            last_line = line
+        stall = status.get("stall_seconds") if status.get("stalled") else None
+        if stall is not None and stall != last_stall:
+            last_stall = stall
+            print(f"  STALL {case_id}: {stall}s in {tool}")
+            tail = status.get("log_tail") or ""
+            if tail:
+                print(tail[-1500:])
         if status.get("status") in ("completed", "failed"):
             if status.get("status") != "completed":
                 return {"error": status.get("error") or "job failed"}

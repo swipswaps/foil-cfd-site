@@ -1628,6 +1628,17 @@ body.sidebar-locked { overflow: hidden; }
   font-size: 0.72rem;
 }
 .solve-note-badge { color: #7FB6D4; }
+.cfd-telemetry-line { margin: 0; font-size: 0.62rem; color: #7FB6D4; line-height: 1.4; }
+.cfd-stall {
+  margin: 6px 0; padding: 8px; border: 1px solid #f0883e; border-radius: 6px;
+  background: #2a1a0a; color: #f0b37e; font-size: 0.68rem;
+}
+.cfd-stall pre {
+  margin: 6px 0 0; max-height: 180px; overflow: auto; white-space: pre-wrap;
+  font-size: 0.6rem; color: #f6d3b3;
+}
+.cfd-telemetry-events { font-size: 0.62rem; color: #7FB6D4; }
+.cfd-telemetry-events ul { margin: 4px 0 0; padding-left: 16px; }
 .cfd-solve-status { display: flex; flex-direction: column; gap: 0.3rem; }
 .cfd-steps {
   display: flex;

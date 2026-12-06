@@ -16,6 +16,11 @@ make_demo_vtp.py
     Generates public/demo/surface.vtp (static 3D wing, 246 pts / 320 polys)
     for the backend-less CFD lab. Stdlib only; reproducible.
 
+watch-job.sh
+    Live evidence for one OpenFOAM job: API status, the tool logs, and the
+    forces/coefficient files as they grow. Usage:
+    bash scripts/watch-job.sh [job-id]   (default: newest under backend/jobs)
+
 e2e-local.sh
     Build (optional), start vite preview directly with node on a free port,
     wait for HTTP 200, run Playwright against that base URL, and always stop

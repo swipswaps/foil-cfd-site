@@ -57,6 +57,8 @@ def build_case(shape: str, level: str, stl) -> Path:
     text = text.replace("Aref            2;", f'Aref            {cfg["area"]:.1f};')
     text = text.replace("lRef            2;", f'lRef            {cfg["lref"]:.1f};')
     text = text.replace("CofR            (0.5 0.5 1)", f'CofR            {cfg["cofr"]}')
+    # The fine mesh exceeds 900 s at 300 steps; Cd is flat by ~235. Use 250.
+    text = text.replace("endTime         300;", "endTime         250;")
     control.write_text(text, encoding="utf-8")
 
     (dst / "README.txt").write_text(

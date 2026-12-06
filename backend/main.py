@@ -1,11 +1,14 @@
 """FOIL.CFD OpenFOAM/PyVista backend."""
 from __future__ import annotations
+import json
 import os
 import re
 import shutil
 import subprocess
 import threading
+import time
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,6 +18,7 @@ from pydantic import BaseModel
 from case_catalog import get_case, list_cases
 from geometry_adapter import GeometryError, MAX_BYTES as MAX_GEOMETRY_BYTES, inspect_mesh_bytes
 from job_retention import DEFAULT_MAX_JOBS, DEFAULT_TTL_DAYS, prune_jobs
+import job_telemetry
 from solver_diagnostics import tool_failure
 
 app = FastAPI(title="FOIL.CFD OpenFOAM Backend", version="1.1.0")
@@ -66,6 +70,33 @@ def _env_number(name: str, default: float) -> float:
         return float(os.getenv(name, str(default)))
     except ValueError:
         return float(default)
+
+
+TELEMETRY_INTERVAL = max(1.0, _env_number("FOIL_TELEMETRY_INTERVAL", 5))
+STALL_SECONDS = max(10.0, _env_number("FOIL_STALL_SECONDS", 60))
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _append_event(job_id: str, event: dict) -> None:
+    state = REGISTRY.get(job_id)
+    if state is None:
+        return
+    event = {"at": _utc_now(), **event}
+    events = state.setdefault("events", [])
+    events.append(event)
+    state["events"] = events[-40:]
+    directory = state.get("directory")
+    if directory is not None:
+        try:
+            with (Path(directory) / "telemetry.jsonl").open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(event) + "\n")
+        except OSError:
+            pass
+    if event.get("kind") in ("stall", "failed", "completed"):
+        print(f"[telemetry] job={job_id} {json.dumps(event)}", flush=True)
 
 
 def _prune_jobs() -> None:
@@ -131,7 +162,26 @@ def cases():
     return {"cases": list_cases()}
 
 
-def _run_tool(args: list[str], timeout: int) -> tuple[int, str, str]:
+def _run_tool(args: list[str], timeout: int, log_path: Path | None = None) -> tuple[int, str, str]:
+    """Run a tool, streaming stdout/stderr to ``log_path`` when given.
+
+    Streaming matters: the stall monitor and the UI read the live log instead of
+    waiting for the process to exit.
+    """
+    if log_path is not None:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("w", encoding="utf-8") as fh:
+            proc = subprocess.Popen(args, stdout=fh, stderr=subprocess.STDOUT, text=True)
+            try:
+                rc = proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                rc = 124
+        text = log_path.read_text(encoding="utf-8", errors="replace")
+        if rc == 124:
+            text += f"\n[timed out after {timeout}s]\n"
+        return rc, text, ""
     proc = subprocess.Popen(
         args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
@@ -144,26 +194,76 @@ def _run_tool(args: list[str], timeout: int) -> tuple[int, str, str]:
     return proc.returncode, out or "", err or ""
 
 
+def _monitor_job(job_id: str, case_dir: Path, stop: threading.Event) -> None:
+    """Emit progress events and a verbose stall event; never silent."""
+    last_sig = None
+    last_change = time.time()
+    last_stall = 0.0
+    while not stop.wait(TELEMETRY_INTERVAL):
+        state = REGISTRY.get(job_id)
+        if not state or state.get("status") != "running":
+            continue
+        tool = state.get("tool") or ""
+        snap = job_telemetry.snapshot(case_dir, tool)
+        sig = job_telemetry.signature(snap)
+        now = time.time()
+        if last_sig is None or sig != last_sig:
+            last_sig = sig
+            last_change = now
+            state["progress"] = snap
+            state["last_progress_at"] = now
+            state["stalled"] = False
+            state["stall_seconds"] = 0
+            state["log_tail"] = snap.get("log_tail", "")
+            _append_event(job_id, {
+                "kind": "progress",
+                "tool": tool,
+                "time": snap.get("time"),
+                "cd": snap.get("cd"),
+                "force_rows": snap.get("force_rows"),
+                "log_bytes": snap.get("log_bytes"),
+            })
+        else:
+            idle = now - last_change
+            if idle >= STALL_SECONDS and now - last_stall >= STALL_SECONDS:
+                last_stall = now
+                event = job_telemetry.stall_event(snap, idle)
+                state["stalled"] = True
+                state["stall_seconds"] = event["idle_s"]
+                state["log_tail"] = event.get("log_tail", "")
+                _append_event(job_id, event)
+
+
 def _run_solver(job_id: str, case_dir: Path) -> None:
     REGISTRY[job_id]["status"] = "running"
+    REGISTRY[job_id]["started_at"] = time.time()
     log = []
     failure = ""
     external = (case_dir / "system" / "snappyHexMeshDict").is_file()
+    stop = threading.Event()
+    monitor = threading.Thread(target=_monitor_job, args=(job_id, case_dir, stop), daemon=True)
+    monitor.start()
     try:
         if shutil.which("blockMesh"):
-            rc, out, err = _run_tool(["blockMesh", "-case", str(case_dir)], 180)
-            log.append(f"--- blockMesh (rc={rc}) ---\n{out}\n{err}")
-            (case_dir / "log.blockMesh").write_text(log[-1])
+            REGISTRY[job_id]["tool"] = "blockMesh"
+            rc, out, err = _run_tool(
+                ["blockMesh", "-case", str(case_dir)],
+                int(_env_number("FOIL_BLOCKMESH_TIMEOUT", 180)),
+                log_path=case_dir / "log.blockMesh",
+            )
+            log.append(f"--- blockMesh (rc={rc}) ---\n{out[-4000:]}\n{err}")
             if rc != 0:
                 failure = tool_failure("blockMesh", rc, out, err)
 
         if not failure and external:
             if shutil.which("snappyHexMesh"):
+                REGISTRY[job_id]["tool"] = "snappyHexMesh"
                 rc, out, err = _run_tool(
-                    ["snappyHexMesh", "-case", str(case_dir), "-overwrite"], 900
+                    ["snappyHexMesh", "-case", str(case_dir), "-overwrite"],
+                    int(_env_number("FOIL_SNAPPY_TIMEOUT", 900)),
+                    log_path=case_dir / "log.snappyHexMesh",
                 )
-                log.append(f"--- snappyHexMesh (rc={rc}) ---\n{out}\n{err}")
-                (case_dir / "log.snappyHexMesh").write_text(log[-1])
+                log.append(f"--- snappyHexMesh (rc={rc}) ---\n{out[-4000:]}\n{err}")
                 if rc != 0:
                     failure = tool_failure("snappyHexMesh", rc, out, err)
             else:
@@ -172,17 +272,24 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
                 )
 
         if not failure and external and shutil.which("checkMesh"):
-            rc, out, err = _run_tool(["checkMesh", "-case", str(case_dir)], 180)
-            log.append(f"--- checkMesh (rc={rc}) ---\n{out}\n{err}")
-            (case_dir / "log.checkMesh").write_text(log[-1])
+            REGISTRY[job_id]["tool"] = "checkMesh"
+            rc, out, err = _run_tool(
+                ["checkMesh", "-case", str(case_dir)],
+                int(_env_number("FOIL_CHECKMESH_TIMEOUT", 180)),
+                log_path=case_dir / "log.checkMesh",
+            )
+            log.append(f"--- checkMesh (rc={rc}) ---\n{out[-4000:]}\n{err}")
             if rc != 0:
-                # A bad mesh must fail the job, not silently continue.
                 failure = tool_failure("checkMesh", rc, out, err)
 
         if not failure and shutil.which("simpleFoam"):
-            rc, out, err = _run_tool(["simpleFoam", "-case", str(case_dir)], 900)
-            log.append(f"--- simpleFoam (rc={rc}) ---\n{out}\n{err}")
-            (case_dir / "log.simpleFoam").write_text(log[-1])
+            REGISTRY[job_id]["tool"] = "simpleFoam"
+            rc, out, err = _run_tool(
+                ["simpleFoam", "-case", str(case_dir)],
+                int(_env_number("FOIL_SOLVER_TIMEOUT", 900)),
+                log_path=case_dir / "log.simpleFoam",
+            )
+            log.append(f"--- simpleFoam (rc={rc}) ---\n{out[-4000:]}\n{err}")
             if rc != 0:
                 failure = tool_failure("simpleFoam", rc, out, err)
 
@@ -191,12 +298,20 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
         if failure:
             REGISTRY[job_id]["status"] = "failed"
             REGISTRY[job_id]["error"] = failure
+            _append_event(job_id, {"kind": "failed", "tool": REGISTRY[job_id].get("tool"), "error": failure[:2000]})
         else:
             REGISTRY[job_id]["status"] = "completed"
+            _append_event(job_id, {"kind": "completed", "tool": REGISTRY[job_id].get("tool")})
     except Exception as exc:
         REGISTRY[job_id]["status"] = "failed"
         REGISTRY[job_id]["error"] = str(exc)
         (case_dir / "solver.log").write_text("\n".join(log) + f"\nERROR: {exc}")
+        _append_event(job_id, {"kind": "failed", "tool": REGISTRY[job_id].get("tool"), "error": str(exc)[:2000]})
+    finally:
+        stop.set()
+        monitor.join(timeout=5)
+
+
 
 
 @app.post("/api/solve")
@@ -220,6 +335,14 @@ def solve(req: SolveRequest):
         "status": "queued",
         "directory": job_dir,
         "case_id": req.case_id,
+        "tool": None,
+        "progress": None,
+        "events": [],
+        "stalled": False,
+        "stall_seconds": 0,
+        "last_progress_at": None,
+        "log_tail": "",
+        "started_at": None,
     }
     threading.Thread(target=_run_solver, args=(job_id, job_dir), daemon=True).start()
     return {
@@ -239,6 +362,13 @@ def job_status(job_id: str):
         "status": j["status"],
         "error": j.get("error"),
         "case_id": j.get("case_id"),
+        "tool": j.get("tool"),
+        "progress": j.get("progress"),
+        "stalled": j.get("stalled", False),
+        "stall_seconds": j.get("stall_seconds", 0),
+        "last_progress_at": j.get("last_progress_at"),
+        "events": (j.get("events") or [])[-10:],
+        "log_tail": j.get("log_tail", ""),
     }
 
 

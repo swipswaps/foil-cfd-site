@@ -5,6 +5,7 @@ import type { SceneContent } from '../data/scene';
 import { fmtProbe, type ProbeSample } from '../lib/probe';
 import type { BackendStatus } from '../hooks/useBackendProbe';
 import { caseBadge, type CaseInfo } from '../lib/cases';
+import type { JobTelemetry } from '../lib/analysis';
 
 interface Props {
   open: boolean;
@@ -39,6 +40,7 @@ interface Props {
   cfdJobStatus: string;
   cfdJobStep: string;
   cfdElapsed: number;
+  telemetry: JobTelemetry | null;
   cfdConnectionLost: boolean;
   cfdError: string | null;
   onCfdSolve: () => void;
@@ -61,7 +63,7 @@ export function Sidebar({
   cadStatus, cadUrl, onCadRetry,
   backendUrl, solverAvailable, onBackendRetry,
   cfdCases, cfdCaseId, cfdCase, onCfdCaseChange,
-  cfdJobId, cfdJobStatus, cfdJobStep, cfdElapsed, cfdConnectionLost, cfdError,
+  cfdJobId, cfdJobStatus, cfdJobStep, cfdElapsed, telemetry, cfdConnectionLost, cfdError,
   onCfdSolve, onCfdCancel, onCfdRetry, onCfdRetryPoll,
   lastProbe, onFocusProbe,
 }: Props) {
@@ -202,6 +204,44 @@ export function Sidebar({
             </p>
             {cfdCase && <p className="solve-note solve-note-badge">{caseBadge(cfdCase)}</p>}
 
+            {telemetry?.progress && (
+              <p className="cfd-telemetry-line">
+                {telemetry.tool ? `${telemetry.tool} · ` : ''}
+                Time {telemetry.progress.time ?? '—'} · Cd{' '}
+                {typeof telemetry.progress.cd === 'number'
+                  ? telemetry.progress.cd.toFixed(3)
+                  : '—'}{' '}
+                · {telemetry.progress.force_rows ?? 0} force rows ·{' '}
+                {Math.round((telemetry.progress.log_bytes ?? 0) / 1024)} KiB log
+              </p>
+            )}
+            {telemetry?.stalled && (
+              <div className="cfd-stall" role="status">
+                <strong>
+                  Stalled {telemetry.stall_seconds ?? 0}s in {telemetry.tool || 'solver'}
+                </strong>
+                <details>
+                  <summary>Diagnostics</summary>
+                  <pre>{telemetry.log_tail || 'no log output yet'}</pre>
+                </details>
+              </div>
+            )}
+            {telemetry?.events && telemetry.events.length > 0 && (
+              <details className="cfd-telemetry-events">
+                <summary>Job events</summary>
+                <ul>
+                  {telemetry.events.slice(-6).map((event, i) => (
+                    <li key={`${event.at}-${i}`}>
+                      {event.at} · {event.kind}
+                      {event.tool ? ` · ${event.tool}` : ''}
+                      {typeof event.time === 'number' ? ` · Time ${event.time}` : ''}
+                      {typeof event.cd === 'number' ? ` · Cd ${event.cd.toFixed(3)}` : ''}
+                      {typeof event.idle_s === 'number' ? ` · idle ${event.idle_s}s` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {cfdJobId && cfdJobStatus !== 'idle' && (
               <div className="cfd-solve-status" aria-live="polite">
                 <ol className="cfd-steps">
