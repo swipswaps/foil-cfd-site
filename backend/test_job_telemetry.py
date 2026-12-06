@@ -36,11 +36,13 @@ class JobTelemetryTest(unittest.TestCase):
         case = Path(tmp)
         coeff = case / "postProcessing" / "forceCoeffs" / "0"
         coeff.mkdir(parents=True)
+        # Real OpenFOAM forceCoeffs rows have 13 columns; column 2 is Cd(f),
+        # not Cl. The old 3-column fixture hid the column-offset bug.
         (coeff / "coefficient.dat").write_text(
-            "# Time\tCd\tCl\n"
-            "0\t0\t0\n"
-            "10\t0.90\t0.01\n"
-            "20\t0.95\t0.02\n",
+            "# Time\tCd\tCd(f)\tCd(r)\tCl\tCl(f)\tCl(r)\tCmPitch\tCmRoll\tCmYaw\tCs\tCs(f)\tCs(r)\n"
+            "0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\n"
+            "10\t0.90\t0.45\t0.45\t0.01\t0\t0\t0\t0\t0\t0\t0\t0\n"
+            "20\t0.95\t0.50\t0.45\t0.02\t0\t0\t0\t0\t0\t0\t0\t0\n",
             encoding="utf-8",
         )
         (case / "log.simpleFoam").write_text(

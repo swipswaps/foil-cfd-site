@@ -21,6 +21,11 @@ accuracy, compare against published drag and show the result is not mesh-depende
 Record the exact source and edition before using a target. The building value is
 the current regression baseline.
 
+The benchmark cases run at **1.5 m/s** (`scripts/make_bench_cases.py`), i.e.
+Re = U·L/ν = 1.5 × 1 / 1.5e-5 = **1e5**, to match the published targets. Running
+at 10 m/s puts the cylinder at Re ≈ 6.7e5 (drag crisis, Cd ≈ 0.34–0.42), so the
+1.2 target does not apply there.
+
 ## Mesh independence
 
 Run each shape at three refinement levels (snappy `level (1 2)`, `(2 3)`, `(3 4)`)

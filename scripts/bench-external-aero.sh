@@ -55,6 +55,8 @@ import urllib.request
 
 api, max_wait, out_path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 targets = {"cube": 1.05, "cylinder": 1.20}
+SPEED_MS = 1.5  # matches make_bench_cases.py; Re = 1.5 * 1 m / 1.5e-5 ~ 1e5
+NU = 1.5e-5
 levels = ["coarse", "medium", "fine"]
 results = {}
 
@@ -194,6 +196,8 @@ for shape, target in targets.items():
 payload = {
     "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     "api": api,
+    "free_stream_speed_ms": SPEED_MS,
+    "reynolds": SPEED_MS * 1.0 / NU,
     "targets": targets,
     "results": results,
     "failed": failed,
