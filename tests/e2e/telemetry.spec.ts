@@ -13,13 +13,14 @@ const health = {
   vtk_data_available: true,
 };
 
-const cases = { cases: [] };
+const cases = { cases: [{ case_id: 'building', label: 'External bluff body (building screening)', kind: 'building', external_aero: true, verified: true }] };
 
 // Shape matches GET /api/jobs/<id> from the new backend.
 const job = {
   job_id: JOB,
   status: 'running',
   case_id: 'building',
+  started_at: Math.floor(Date.now() / 1000) - 172,
   tool: 'simpleFoam',
   progress: {
     time: 214,
@@ -104,6 +105,9 @@ test.describe('telemetry: app surfaces all five message classes', () => {
     const burger = page.getByRole('button', { name: /open sidebar/i }).first();
     if (await burger.count()) await burger.click();
     await expect(page.locator('.app-sidebar').first()).toHaveClass(/open/, { timeout: 5_000 });
+
+    await expect(page.getByText(/External bluff body/).first()).toBeVisible();
+    await expect(page.getByText(/Solving · [1-9][0-9]*s/).first()).toBeVisible();
 
     // status
     await expect(page.locator('.cfd-status-running').first()).toBeVisible();
