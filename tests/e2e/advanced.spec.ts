@@ -21,6 +21,15 @@ async function scrollToBottom(page) {
   await page.waitForTimeout(1000);
 }
 
+async function openLab(page) {
+  if (!(await page.locator('#cfd').count())) {
+    const tab = page.getByRole('tab', { name: /3D Lab/i }).first();
+    if (await tab.count()) await tab.click();
+    else await page.getByRole('link', { name: /Open 3D CFD Lab/i }).first().click();
+  }
+  await expect(page.locator('#cfd')).toBeVisible({ timeout: 15_000 });
+}
+
 async function dismissIfPresent(page, pattern) {
   const b = page.getByRole('button', { name: pattern }).first();
   if (await b.count()) {
@@ -184,6 +193,7 @@ test.describe('lazy loading', () => {
     const reqs: string[] = [];
     page.on('request', r => reqs.push(r.url()));
     await page.goto(HOME, { waitUntil: 'load' });
+    await openLab(page);
     await page.waitForTimeout(4000);
     expect.soft(reqs.filter(u => /CpDistributionChart/.test(u)).length).toBeGreaterThan(0);
   });
@@ -192,6 +202,7 @@ test.describe('lazy loading', () => {
     const reqs: string[] = [];
     page.on('request', r => reqs.push(r.url()));
     await page.goto(HOME, { waitUntil: 'load' });
+    await openLab(page);
     await scrollToBottom(page);
     await dismissIfPresent(page, /read more|expand/i);
     await page.waitForTimeout(3000);
