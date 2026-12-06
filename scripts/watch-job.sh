@@ -71,7 +71,7 @@ TOOL_TIMEOUTS = {
     "checkMesh": int(os.getenv("FOIL_CHECKMESH_TIMEOUT", "180")),
     "simpleFoam": int(os.getenv("FOIL_SOLVER_TIMEOUT", "1500")),
 }
-STALL_SECONDS = int(os.getenv("FOIL_STALL_SECONDS", "60"))
+STALL_SECONDS = int(os.getenv("FOIL_STALL_SECONDS", "5"))
 
 
 def text(name):
@@ -378,7 +378,12 @@ def show():
             print(f"    {line}")
     log_age = sysinfo["log_age_s"]
     if state == "running" and log_age is not None and log_age >= STALL_SECONDS:
-        print(f"!! STALL {log_age}s in {tool} (idle); diagnostics:")
+        print(
+            f"!! STALL {log_age}s in {tool}: "
+            f"event={tool} phase running but the live log is not growing; "
+            f"error={tool} idle {log_age}s with no new log bytes (threshold {STALL_SECONDS}s)"
+        )
+        print("    application (verbatim):")
         for line in output[-8:]:
             print(f"    {line}")
         print("    system " + " · ".join(sysparts))
