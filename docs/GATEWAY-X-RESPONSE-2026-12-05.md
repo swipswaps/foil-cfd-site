@@ -4,7 +4,7 @@ This file has two parts. **Part 1 is the email to send.** **Part 2 is a reviewer
 
 ## Reviewer notes (do not send)
 
-Status update since the previous draft: PR #18 is merged, GitHub Pages is serving the new build, the stereolithography (STL) and Wavefront object (OBJ) geometry check is live, the host browser and Python suites are green, and a first external-aero case (flow over a closed building body) is now verified on a host at Cd 1.148 and Cl -0.0187. That is screening evidence, not ASCE/SEI 7-22 compliance.
+Status update since the previous draft: PR #19 is merged at `707e352` (verified external case + solver forces), PR #18 is merged, the stereolithography (STL) and Wavefront object (OBJ) geometry check is live, the Python suite is 39 passed on the host, and a first external-aero case (flow over a closed building body) is verified at Cd 1.148 and Cl -0.0187. The GitHub Pages deploy of the merged UI is run `47553934347`, which is green; the live `CfdLab-BJnKIFNO.js` chunk contains `Solver forces` and `forceCoeffs`. That is screening evidence, not ASCE/SEI 7-22 compliance.
 
 ### In plain terms
 
@@ -39,7 +39,7 @@ I built the whole path solo: the React, three.js, and Visualization Toolkit (VTK
 
 CFD is either expensive desktop software or a static demo that looks real but is not. The real problem is trust and time-to-first-answer: engineers cannot tell preview from solve, and they cannot tell a screening estimate from a code-compliant design. My insight is to make provenance a product feature: label the geometry and case honestly, keep the solve local and private, make jobs reproducible, and export the mesh, fields, and force tables instead of trapping results in a viewer.
 
-The default live solver runs a bundled two-dimensional (2D) channel case end to end, and a first external-aero case — flow over a closed building body — is now verified at Cd 1.15 and Cl -0.019 for 10 m/s with a 2 m² reference area. The next milestone is broader external geometry and validation. For buildings and rooftop solar, the output is screening evidence, not a replacement for American Society of Civil Engineers / Structural Engineering Institute (ASCE/SEI) 7-22 or a licensed engineer. For trees and foliage, it is an empirical sail-area and porosity model, not a building-code claim. I would rather say that than overclaim a full Reynolds-averaged Navier–Stokes (RANS) sweep.
+The default live solver runs a bundled two-dimensional (2D) channel case end to end, and a first external-aero case — flow over a closed building body — is now verified, merged, and live at Cd 1.15 and Cl -0.019 for 10 m/s with a 2 m² reference area. Verified here means one closed building body at one speed, with the two OpenFOAM force files agreeing; it does not mean every building is validated. The next milestone is broader external geometry and validation. For buildings and rooftop solar, the output is screening evidence, not a replacement for American Society of Civil Engineers / Structural Engineering Institute (ASCE/SEI) 7-22 or a licensed engineer. For trees and foliage, it is an empirical sail-area and porosity model, not a building-code claim. I would rather say that than overclaim a full Reynolds-averaged Navier–Stokes (RANS) sweep.
 
 ### 3) Charging and reaching customers
 
@@ -81,7 +81,7 @@ Jose
 | Trees and foliage are empirical | Cullen (2002) treats wind load as a function of wind speed; species, sail area, and porosity still need measured inputs | verified boundary |
 | No paying customer yet | No customer contract or payment evidence exists in the repository | honest gap |
 | The default live solver case is 2D | `backend/main.py` copies `backend/cases/naca0012`; the default solve is still the channel case | honest gap |
-| A first external-aero case is verified | job `e607a317` (endTime 300): Cd 1.147972, Cl -0.018732 at 10 m/s with a 2 m² reference area; `force.dat` and `coefficient.dat` agree to 6 decimals; evidence in `docs/evidence/external-case-building.json` | verified 2026-12-05 |
+| A first external-aero case is verified | job `e607a317` (endTime 300): Cd 1.147972, Cl -0.018732 at 10 m/s with a 2 m² reference area; `force.dat` and `coefficient.dat` agree to 6 decimals; evidence in `docs/evidence/external-case-building.json` | verified 2026-12-05; merged `707e352`; deploy `47553934347` green; live chunk `CfdLab-BJnKIFNO.js` |
 
 ### Primary-source citations and verbatim quotes
 
@@ -302,14 +302,14 @@ functions
 - `src/components/ModelUploader.tsx` already accepts stereolithography (STL), Wavefront object (OBJ), Graphics Library Transmission Format (glTF) and its binary form (GLB), Polygon File Format (PLY), Filmbox (FBX), COLLADA (DAE), 3D Manufacturing Format (3MF), and Virtual Reality Modeling Language (WRL); `src/lib/sceneVtp.ts` converts meshes to VTK PolyData (VTP). The viewer is already mostly geometry-agnostic.
 - `src/components/CfdVtkViewer.tsx` loads any VTP with point fields, probes pressure, velocity, and temperature, and exports VTP, comma-separated values (CSV), and probe JSON.
 - `src/lib/cp.ts` and `src/sections/CfdLab.tsx` are airfoil-specific: chordwise x/c and upper/lower splitting. They must not be reused for buildings, tents, or trees without a new force and provenance model.
-- `backend/main.py` copies a case from `backend/cases/naca0012` and runs `blockMesh` and `simpleFoam`; `backend/cfd_analysis.py` extracts the surface and summary. Building, solar, tent, and vegetation support means adding case templates, `snappyHexMesh` geometry, and the `forces` function object, then parsing `postProcessing/forces`.
-- The honest UI change is to add `GeometryKind`, `referenceArea`, `dragCoefficient`, and `Provenance` to the case model; show the area and source; and label building and solar output “screening, not code-compliant.”
+- `backend/main.py` copies a case from `backend/cases/naca0012` for the default solve; the new `backend/cases/building/` adds `snappyHexMesh`, the `forces`/`forceCoeffs` objects, and `backend/forces_reader.py` parses both files. It is verified (`docs/evidence/external-case-building.json`); broader solar, tent, and vegetation cases remain.
+- The UI already has `GeometryKind`, `Provenance`, `referenceArea`, the Screening card, and the Solver forces card. The remaining UI unit is a case selector and broader provenance wiring, not the force card.
 
 ### Verification
 
-- Current product status: PR #18 merged at `065aa54`; GitHub Pages asset contains `Watertight` and `/api/geometry/inspect`.
-- Host tests: 25 live Playwright passed; 40 offline Playwright passed with 1 expected skip; 13 Python tests passed.
-- No paying customer, no external-aero case, and no code-compliance claim should appear in the send copy.
+- Current product status: PR #19 merged at `707e352`; PR #18 at `065aa54`; the Pages deploy `47553934347` is green. The live `CfdLab-BJnKIFNO.js` chunk contains `Solver forces` and `forceCoeffs`; the main asset contains `Watertight` and `/api/geometry/inspect`.
+- Host tests: the Python suite is 39 passed; the 25 live Playwright and 40 offline (1 expected skip) counts are the operator host run.
+- One external-aero case is verified (Cd 1.148, Cl -0.0187). No paying customer and no code-compliance claim may appear in the send copy.
 
 ### Abbreviations
 
