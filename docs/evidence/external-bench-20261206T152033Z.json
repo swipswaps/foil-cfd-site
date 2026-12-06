@@ -1,0 +1,51 @@
+{
+  "generated_at": "2026-12-06T16:48:05Z",
+  "api": "http://127.0.0.1:8002",
+  "targets": {
+    "cube": 1.05,
+    "cylinder": 1.2
+  },
+  "results": {
+    "bench-cube-coarse": {
+      "Cd": 0.9362059,
+      "Cl": -0.01037883,
+      "source": "openfoam",
+      "note": null
+    },
+    "bench-cube-medium": {
+      "Cd": 0.9793755,
+      "Cl": 0.009216076,
+      "source": "openfoam",
+      "note": null
+    },
+    "bench-cube-fine": {
+      "Cd": 0.994507,
+      "Cl": -0.003499009,
+      "source": "openfoam",
+      "note": null
+    },
+    "bench-cylinder-coarse": {
+      "Cd": 0.4249821,
+      "Cl": 0.00065903,
+      "source": "openfoam",
+      "note": null
+    },
+    "bench-cylinder-medium": {
+      "Cd": 0.3690087,
+      "Cl": -0.01018306,
+      "source": "openfoam",
+      "note": null
+    },
+    "bench-cylinder-fine": {
+      "Cd": 0.341256,
+      "Cl": -0.002622564,
+      "source": "openfoam",
+      "note": null
+    }
+  },
+  "failed": [
+    "cylinder/medium: Cd 0.369 vs target 1.2 (>15%)",
+    "cylinder: coarse->medium Cd change 13.2% (>10%)"
+  ],
+  "verdict": "FAIL"
+}
