@@ -35,27 +35,32 @@ D = 1 m`. This removes the free-end confound of the earlier finite H/D = 2 case.
 
 ### Measured at Re 1e5
 
-Cube from the full run (`docs/evidence/external-bench-20261206T224032Z.json`);
-cylinder from the infinite-span run (`docs/evidence/external-bench-20261207T020506Z.json`).
+Cube from the full run (`docs/evidence/external-bench-20261206T224032Z.json`).
 
-| Case | Cd coarse | Cd medium | Cd fine | Verdict |
-|---|---:|---:|---:|---|
-| Cube (target 1.05) | 0.947 | 0.979 | 1.007 | pass — within 15%, mesh change ≤3.4% |
-| Cylinder, infinite span (target 1.2) | 0.604 | 0.347 | timed out (>1500 s) | **fail** — −71% at medium; not mesh-converged |
+| Case | Model | Cd | Verdict |
+|---|---|---|---|
+| Cube (target 1.05) | simpleFoam, coarse/medium/fine | 0.947 / 0.979 / 1.007 | pass — within 15%, mesh change ≤3.4% |
+| Cylinder (target 1.2) | steady simpleFoam, infinite span | 0.604 / 0.347 / timed out | fail — not mesh-converged |
+| Cylinder (target 1.2) | URANS pimpleFoam + kOmegaSST, coarse, 15 s | **0.593 time mean** (Cl ≈ −0.012) | fail |
 
-**Deduction.** The geometry fix is necessary but not sufficient. Steady RANS
-(`simpleFoam`, k-epsilon) converges to a symmetric steady wake (`Cl ≈ 0`) whose
-Cd is strongly mesh-dependent (0.60 → 0.35) and far below the experimental
-time-averaged subcritical value (~1.2). That is the known limitation of *steady*
-RANS: it suppresses the vortex shedding that produces the base suction at
-Re ≈ 1e5, so no steady model can validate this target.
+### URANS path (2026-12-07)
 
-**Best modeling decision (next).** Run **unsteady URANS** (`pimpleFoam`) with
-k-omega SST on the same infinite-span mesh and time-average Cd over several
-shedding cycles. Required changes: choose the solver from the `application`
-entry in `controlDict`, add transient `ddtSchemes`/`PIMPLE` settings, and
-time-average `coefficient.dat` over the last cycles. Until that run exists, the
-cylinder is a **steady baseline, not a 1.2 pass**, and generic STL stays gated.
+The backend now reads `application` from `controlDict` and runs that solver
+(`simpleFoam` or `pimpleFoam`). The URANS cylinder uses Euler ddt, a PIMPLE
+block with `UFinal`/`pFinal`, the `omega` field, k-omega SST, a small z-seed to
+break symmetry, and `forces_reader` time-averages the second half of the
+coefficient history (evidence `docs/evidence/external-bench-20261207T042440Z.json`).
+
+**Result.** Even unsteady URANS on the coarse mesh returns a symmetric wake:
+Cl stays ≈ −0.012 with no oscillation, and the time-mean Cd is ≈ 0.59. The
+coarse mesh plus RANS eddy viscosity damps the von Kármán shedding that produces
+the subcritical base suction.
+
+**Best modeling decision (next).** The solver path and time-averaging are in
+place; the remaining gap is mesh resolution. Reproduce the 1.2 target with a
+**medium/fine wall-resolved mesh** (and, if RANS still damps shedding, a
+DES/LES model). Until that run exists, the cylinder is a **baseline, not a 1.2
+pass**, and generic STL stays gated.
 
 ## Mesh independence
 

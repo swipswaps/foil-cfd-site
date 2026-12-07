@@ -14,6 +14,10 @@ set -o pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API="${FOIL_API:-http://127.0.0.1:8002}"
 MAX_WAIT="${FOIL_MAX_WAIT:-2400}"
+if [ "${FOIL_CYLINDER_URANS:-0}" = "1" ]; then
+    export FOIL_SOLVER_TIMEOUT="${FOIL_SOLVER_TIMEOUT:-3600}"
+    if [ -z "${FOIL_MAX_WAIT:-}" ]; then MAX_WAIT=3600; fi
+fi
 OUT="${BENCH_OUT:-$REPO_ROOT/docs/evidence/external-bench-$(date -u +%Y%m%dT%H%M%SZ).json}"
 
 log() { printf '[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
@@ -58,13 +62,25 @@ api, max_wait, out_path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 targets = {"cube": 1.05, "cylinder": 1.20}
 SPEED_MS = 1.5  # matches make_bench_cases.py; Re = 1.5 * 1 m / 1.5e-5 ~ 1e5
 NU = 1.5e-5
-levels = ["coarse", "medium", "fine"]
+all_levels = ["coarse", "medium", "fine"]
+levels = [
+    l.strip()
+    for l in os.environ.get("FOIL_BENCH_LEVELS", ",".join(all_levels)).split(",")
+    if l.strip() in all_levels
+] or all_levels
 shapes = [
     s.strip()
     for s in os.environ.get("FOIL_BENCH_SHAPES", "cube,cylinder").split(",")
     if s.strip() in targets
 ] or list(targets)
+urans = os.environ.get("FOIL_CYLINDER_URANS", "") == "1"
 results = {}
+
+
+def case_name(shape, level):
+    if shape == "cylinder" and urans:
+        return f"bench-cylinder-urans-{level}"
+    return f"bench-{shape}-{level}"
 
 
 def get(path):
@@ -165,7 +181,7 @@ def run(case_id):
 
 for shape in shapes:
     for level in levels:
-        case_id = f"bench-{shape}-{level}"
+        case_id = case_name(shape, level)
         analysis = run(case_id)
         if "error" in analysis:
             print(f"  FAIL {case_id}: {analysis['error']}")
@@ -183,16 +199,17 @@ for shape in shapes:
         print(f"  {case_id}: Cd={cd} Cl={cl}")
 
 failed = []
+check_level = "medium" if "medium" in levels else levels[-1]
 for shape in shapes:
     target = targets[shape]
     cds = {}
     for level in levels:
-        value = results.get(f"bench-{shape}-{level}", {}).get("Cd")
+        value = results.get(case_name(shape, level), {}).get("Cd")
         if value is None:
             failed.append(f"{shape}/{level}: no Cd")
             continue
         cds[level] = float(value)
-        if level == "medium" and abs(cds[level] - target) / target > 0.15:
+        if level == check_level and abs(cds[level] - target) / target > 0.15:
             failed.append(f"{shape}/medium: Cd {cds[level]:.3f} vs target {target} (>15%)")
     if "coarse" in cds and "medium" in cds and "fine" in cds:
         for a, b in (("coarse", "medium"), ("medium", "fine")):
@@ -206,6 +223,8 @@ payload = {
     "free_stream_speed_ms": SPEED_MS,
     "reynolds": SPEED_MS * 1.0 / NU,
     "shapes": shapes,
+    "levels": levels,
+    "model": "urans" if urans else "steady",
     "targets": targets,
     "results": results,
     "failed": failed,

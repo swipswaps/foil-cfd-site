@@ -6,7 +6,7 @@ services:
     image: foil-cfd-site-backend:openfoam
     container_name: foil-cfd-site-backend
     environment:
-      FOIL_SOLVER_TIMEOUT: "1500"
+      FOIL_SOLVER_TIMEOUT: "${FOIL_SOLVER_TIMEOUT:-1500}"
       FOIL_SNAPPY_TIMEOUT: "1200"
       FOIL_STALL_SECONDS: "5"
       FOIL_TELEMETRY_INTERVAL: "5"

@@ -407,12 +407,12 @@ const ITEMS: GuideItem[] = [
     id: 'cylinder-gated',
     area: 'data',
     title: 'Why the cylinder is a steady baseline',
-    what: 'The cylinder now uses an infinite-span 2D model, so the published 2D target applies. Steady RANS still gives Cd ≈ 0.60 (coarse) to ≈ 0.35 (medium) with a symmetric wake.',
+    what: 'The cylinder uses an infinite-span 2D model, and the app can now run URANS (pimpleFoam + k-omega SST). On the coarse mesh it still settles to a symmetric wake: time-mean Cd ≈ 0.59.',
     how: [
-      'At Re ≈ 1e5 the wake sheds vortices; steady RANS suppresses them, so Cd is mesh-dependent and well below the time-averaged target of 1.2.',
-      'The next step is unsteady URANS (pimpleFoam, k-omega SST, time-averaged); until then the cylinder is a baseline, not a pass.',
+      'Steady RANS gave Cd ≈ 0.60 (coarse) to ≈ 0.35 (medium); URANS coarse gave ≈ 0.59 with no shedding (Cl ≈ 0).',
+      'The remaining gap is mesh resolution: the coarse mesh damps shedding. A medium/fine wall-resolved mesh (or DES/LES) is needed before the 1.2 target can pass.',
     ],
-    note: 'Generic STL validation stays gated. See docs/EXTERNAL-AERO-VALIDATION.md.',
+    note: 'So the cylinder is a baseline, not a pass, and generic STL stays gated. See docs/EXTERNAL-AERO-VALIDATION.md.',
   },
 
   // Backend and offline

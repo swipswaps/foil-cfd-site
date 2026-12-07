@@ -270,7 +270,7 @@ def summarize_force_coefficients(case_dir: Path) -> dict | None:
     if path is None:
         return None
     header: list[str] = []
-    last: list[float] | None = None
+    rows: list[dict[str, float]] = []
     for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
         stripped = line.strip()
         if stripped.startswith("#"):
@@ -279,15 +279,26 @@ def summarize_force_coefficients(case_dir: Path) -> dict | None:
         if not stripped:
             continue
         values = [float(v) for v in _NUMBER_RE.findall(stripped)]
-        if values:
-            last = values
-    if last is None:
+        if values and header:
+            rows.append(dict(zip(header, values)))
+    if not rows:
         return None
-    row = dict(zip(header, last))
     result = {"source": "openfoam-forceCoeffs", "path": str(path)}
+    # A long history is a transient (URANS) run: average the second half so the
+    # reported Cd/Cl is a time mean, not one instantaneous shedding phase. Short
+    # steady histories keep the last row so small fixtures stay exact.
+    transient = len(rows) >= 20
+    window = rows[len(rows) // 2:] if transient else rows[-1:]
     for name in ("Cm", "Cd", "Cl"):
-        if name in row:
-            result[name] = _finite(row[name])
-    if "Time" in row:
-        result["time"] = _finite(row["Time"])
+        values = [row[name] for row in window if name in row]
+        if values:
+            result[name] = _finite(sum(values) / len(values))
+    if transient:
+        last = rows[-1]
+        for name in ("Cd", "Cl"):
+            if name in last and name in result:
+                result[f"{name}_last"] = _finite(last[name])
+        result["samples"] = len(window)
+    if "Time" in rows[-1]:
+        result["time"] = _finite(rows[-1]["Time"])
     return result
