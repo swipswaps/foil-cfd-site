@@ -406,13 +406,13 @@ const ITEMS: GuideItem[] = [
   {
     id: 'cylinder-gated',
     area: 'data',
-    title: 'Why the cylinder is gated',
-    what: 'The benchmark cylinder is a finite H/D = 2 body with free ends, but the 1.2 target is for a smooth 2D/infinite cylinder.',
+    title: 'Why the cylinder is a steady baseline',
+    what: 'The cylinder now uses an infinite-span 2D model, so the published 2D target applies. Steady RANS still gives Cd ≈ 0.60 (coarse) to ≈ 0.35 (medium) with a symmetric wake.',
     how: [
-      'The measured Cd at Re ≈ 1e5 is about 0.35–0.48 and is not mesh-converged, so it is not a pass.',
-      'Generic STL validation stays gated until an infinite-2D case or a cited finite-cylinder target is used.',
+      'At Re ≈ 1e5 the wake sheds vortices; steady RANS suppresses them, so Cd is mesh-dependent and well below the time-averaged target of 1.2.',
+      'The next step is unsteady URANS (pimpleFoam, k-omega SST, time-averaged); until then the cylinder is a baseline, not a pass.',
     ],
-    note: 'This is a case/target mismatch, not a solver defect. See docs/EXTERNAL-AERO-VALIDATION.md.',
+    note: 'Generic STL validation stays gated. See docs/EXTERNAL-AERO-VALIDATION.md.',
   },
 
   // Backend and offline

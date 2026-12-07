@@ -46,9 +46,10 @@ main() {
     done
 
     mkdir -p "$(dirname "$OUT")"
-    log "running six solves (cube/cylinder x coarse/medium/fine)"
+    log "running benchmark solves (FOIL_BENCH_SHAPES=${FOIL_BENCH_SHAPES:-cube,cylinder})"
     python3 - "$API" "$MAX_WAIT" "$OUT" <<'PY'
 import json
+import os
 import sys
 import time
 import urllib.request
@@ -58,6 +59,11 @@ targets = {"cube": 1.05, "cylinder": 1.20}
 SPEED_MS = 1.5  # matches make_bench_cases.py; Re = 1.5 * 1 m / 1.5e-5 ~ 1e5
 NU = 1.5e-5
 levels = ["coarse", "medium", "fine"]
+shapes = [
+    s.strip()
+    for s in os.environ.get("FOIL_BENCH_SHAPES", "cube,cylinder").split(",")
+    if s.strip() in targets
+] or list(targets)
 results = {}
 
 
@@ -157,7 +163,7 @@ def run(case_id):
     return {"error": f"timeout after {max_wait}s"}
 
 
-for shape in ("cube", "cylinder"):
+for shape in shapes:
     for level in levels:
         case_id = f"bench-{shape}-{level}"
         analysis = run(case_id)
@@ -177,7 +183,8 @@ for shape in ("cube", "cylinder"):
         print(f"  {case_id}: Cd={cd} Cl={cl}")
 
 failed = []
-for shape, target in targets.items():
+for shape in shapes:
+    target = targets[shape]
     cds = {}
     for level in levels:
         value = results.get(f"bench-{shape}-{level}", {}).get("Cd")
@@ -198,6 +205,7 @@ payload = {
     "api": api,
     "free_stream_speed_ms": SPEED_MS,
     "reynolds": SPEED_MS * 1.0 / NU,
+    "shapes": shapes,
     "targets": targets,
     "results": results,
     "failed": failed,

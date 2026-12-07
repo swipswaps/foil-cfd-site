@@ -1,0 +1,35 @@
+{
+  "generated_at": "2026-12-07T03:09:36Z",
+  "api": "http://127.0.0.1:8002",
+  "free_stream_speed_ms": 1.5,
+  "reynolds": 100000.0,
+  "shapes": [
+    "cylinder"
+  ],
+  "targets": {
+    "cube": 1.05,
+    "cylinder": 1.2
+  },
+  "results": {
+    "bench-cylinder-coarse": {
+      "Cd": 0.604127,
+      "Cl": -0.009852408,
+      "source": "openfoam",
+      "note": null
+    },
+    "bench-cylinder-medium": {
+      "Cd": 0.3466669,
+      "Cl": 0.03664887,
+      "source": "openfoam",
+      "note": null
+    },
+    "bench-cylinder-fine": {
+      "error": "simpleFoam failed (rc=124)\n    Cl(r):\t5.63008e-05\t4.94268e-05\t6.87408e-06\t0\n    CmPitch:\t-7.16344e-05\t4.88024e-07\t-7.21224e-05\t0\n    CmRoll:\t-0.000234287\t-0.000272877\t3.85897e-05\t0\n    CmYaw:\t-0.0119929\t-0.0118372\t-0.000155691\t0\n    Cs:\t-2.80648e-05\t-1.55024e-07\t-2.79098e-05\t0\n    Cs(f):\t-0.0120069\t-0.0118373\t-0.000169646\t0\n    Cs(r):\t0.0119789\t0.0118371\t0.000141736\t0\n\n    writing force and moment coefficient files.\n\nTime = 182\n\nsmoothSolver:  Solving for Ux, Initial residual = 0.000295914, Final residual = 1.34613e-05, No Iterations 2\nsmoothSolver:  Solving for Uy, Initial residual = 0.0420713, Final residual = 0.00201691, No Iterations 2\nsmoothSolver:  Solving for Uz, Initial residual = 0.000781612, Final residual = 4.30612e-05, No Iterations 2\nGAMG:  Solving for p, Initial residual = 0.00046876, Final residual = 1.60235e-05, No Iterations 2\nGAMG:  Solving for p, Initial residual = 5.2301e-05, Final residual = 3.3352e-06, No Iterations 2\ntime step continuity errors : sum local = 9.17801e-07, global = 8.88266e-09, cumulative = 8.62219e-06\n\n[timed out after 1500s]"
+    }
+  },
+  "failed": [
+    "cylinder/medium: Cd 0.347 vs target 1.2 (>15%)",
+    "cylinder/fine: no Cd"
+  ],
+  "verdict": "FAIL"
+}

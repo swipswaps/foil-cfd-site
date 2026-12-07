@@ -86,6 +86,42 @@ def cylinder_stl(segments: int = 32, radius: float = 0.5, height: float = 2.0) -
     return _stl("cylinder", triangles)
 
 
+def cylinder_span_stl(
+    segments: int = 128,
+    radius: float = 0.5,
+    length: float = 11.0,
+    center_x: float = 0.5,
+    center_z: float = 3.5,
+) -> str:
+    """A y-axis cylinder that crosses the y = -5..5 symmetry planes.
+
+    The axis is spanwise (y) and perpendicular to the +x flow. With a
+    spanwise-uniform inflow and ``symmetryPlane`` span ends, the solution is
+    two-dimensional, so the published 2D circular-cylinder target applies.
+    """
+    half = length / 2.0
+    low = []
+    high = []
+    for i in range(segments):
+        angle = 2.0 * math.pi * i / segments
+        x = center_x + radius * math.cos(angle)
+        z = center_z + radius * math.sin(angle)
+        low.append((x, -half, z))
+        high.append((x, half, z))
+    triangles = []
+    for i in range(segments):
+        j = (i + 1) % segments
+        triangles.append((low[i], low[j], high[i]))
+        triangles.append((low[j], high[j], high[i]))
+    low_center = (center_x, -half, center_z)
+    high_center = (center_x, half, center_z)
+    for i in range(segments):
+        j = (i + 1) % segments
+        triangles.append((low_center, low[j], low[i]))
+        triangles.append((high_center, high[i], high[j]))
+    return _stl("cylinder_span", triangles)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument("shape", choices=("cube", "cylinder"))
