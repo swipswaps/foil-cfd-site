@@ -7,6 +7,22 @@ solve; the app and /api share one secure origin, so there are no CORS or
 mixed-content problems and solver data stays private.
 
 
+WHAT'S NEW (2026-12-07)
+-----------------------
+
+- Run locally in one command: bash scripts/serve-local.sh (serves the app and
+  proxies /api on one origin; no CORS, mixed content, or local-network prompt).
+- In-app guide: "How to use every tool" (~65 controls and cards across 11 areas)
+  with a filter and two recorded walkthroughs.
+- URANS path: the backend can run pimpleFoam + k-omega SST with time-averaged
+  coefficients. The cylinder's coarse mesh still damps shedding, so its target
+  stays gated.
+- Jobs survive a backend restart (job.json); the lift coefficient reads the
+  correct forceCoeffs column.
+- Demo clips: public/media/foil-cfd-demo-live-solve.mp4 and
+  public/media/foil-cfd-demo-guide.mp4 (also linked from the in-app Guide).
+
+
 HOW IT WORKS
 ------------
 

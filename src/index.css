@@ -2077,6 +2077,8 @@ body.sidebar-locked { overflow: hidden; }
   border-color: #38BDF8;
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
 }
+.guide-demo { margin: 0 0 0.9rem; font-size: 0.9rem; color: #7FB6D4; }
+.guide-demo a { color: #5BC0EB; text-decoration: underline; }
 .guide-chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .guide-chip {
   font-size: 0.75rem;
