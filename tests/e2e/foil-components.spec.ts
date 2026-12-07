@@ -163,7 +163,7 @@ test.describe('CFD lab components', () => {
       () => /Live solver|Backend online|Static demo|Static mode|Backend offline|Backend unavail/i.test(document.body.innerText),
       null, { timeout: 20_000 },
     );
-    const online = (await page.getByText(/Live solver|Backend online/i).count()) > 0;
+    const online = (await page.locator('.backend-badge').getByText(/Live solver|Backend online/i).count()) > 0;
     if (!online) test.skip(true, 'backend offline: online solve needs a build with VITE_BACKEND_URL + a running backend');
     await openLab(page);
     // the solve control lives in the sidebar (onCfdSolve), so open it first

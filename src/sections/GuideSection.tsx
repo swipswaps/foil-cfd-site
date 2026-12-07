@@ -92,7 +92,7 @@ const ITEMS: GuideItem[] = [
     title: 'Solver status pill',
     what: 'Tells you whether a local OpenFOAM backend is reachable and whether the solver is available.',
     how: [
-      '“Live solver ready” means a full solve can run. “Static demo” means you get synthetic previews only.',
+      'When the pill reports the solver ready, a full solve can run. “Static demo” means synthetic previews only.',
       'If it is not ready, press Retry. Open “Technical details” for connection and solver diagnostics.',
     ],
   },
