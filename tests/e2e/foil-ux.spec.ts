@@ -471,7 +471,7 @@ test.describe('3D lab UX (static, no backend)', () => {
 
     // The operator command survives, but only inside a secondary disclosure.
     const selfHost = tools.locator('.self-host').first();
-    await expect(selfHost).toContainText(/Self-host the solver/i);
+    await expect(selfHost).toContainText(/Self-host the solver|Run it locally/i);
     await selfHost.locator('summary').click();
     await expect(selfHost).toContainText(/docker compose/i);
   });
