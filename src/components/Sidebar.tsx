@@ -447,6 +447,7 @@ export function Sidebar({
       <nav className="sidebar-nav">
         <a href="#top" onClick={onClose}>Overview</a>
         <a href="#cfd" onClick={onClose}>CFD Lab</a>
+        <a href="#guide" onClick={onClose}>Guide</a>
         <a href="#readme" onClick={onClose}>README</a>
         <a href="#projects" onClick={onClose}>Projects</a>
       </nav>

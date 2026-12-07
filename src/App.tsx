@@ -4,6 +4,7 @@ import { Sidebar } from './components/Sidebar';
 import { BackendBadge } from './components/BackendBadge';
 import { type DevicePick, type DetectedDevice } from './components/DevicePanel';
 import { Hero } from './sections/Hero';
+import { GuideSection } from './sections/GuideSection';
 import { ReadmeSection } from './sections/ReadmeSection';
 import { ProjectShowcase } from './sections/ProjectShowcase';
 import { useBackendProbe } from './hooks/useBackendProbe';
@@ -540,6 +541,7 @@ export default function App() {
               </Suspense>
             )}
           />
+          <GuideSection />
           <ReadmeSection />
           <ProjectShowcase />
           <footer className="footer">

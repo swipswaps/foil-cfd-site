@@ -172,6 +172,13 @@ export function CfdLab({
           >
             {copied ? 'Copied' : 'Copy link'}
           </button>
+          <a
+            href="#guide"
+            className="upload-btn cfd-share-btn cfd-guide-btn"
+            title="Open the full tool-by-tool guide"
+          >
+            How to use
+          </a>
         </div>
       </header>
       <LabCoachMark />
@@ -363,6 +370,9 @@ export function CfdLab({
           <dt>Export</dt>
           <dd>VTP (VTK PolyData) is the mesh plus fields; CSV (comma-separated values) is the point table; probe JSON adds the free-stream and probe context.</dd>
         </dl>
+        <p className="cfd-glossary-more">
+          Full tool-by-tool instructions: <a href="#guide">open the guide</a>.
+        </p>
       </details>
 
       <p className="cfd-lab-credit">

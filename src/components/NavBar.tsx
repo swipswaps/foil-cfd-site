@@ -24,6 +24,7 @@ export function NavBar({ onToggleSidebar, sidebarOpen }: Props) {
       </div>
       <div className="nav-links">
         <a href="#cfd" className="nav-link">Lab</a>
+        <a href="#guide" className="nav-link">Guide</a>
         <a href="#projects" className="nav-link">Projects</a>
         <a href="#readme" className="nav-link">README</a>
         <a href="https://github.com/swipswaps/foil-cfd-site" target="_blank" rel="noreferrer" className="nav-link">GitHub ↗</a>

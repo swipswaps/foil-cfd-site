@@ -26,6 +26,26 @@ marginal cost near zero, keeps geometry private, and avoids paying for idle
 cloud machines.
 
 
+USING THE APP
+-------------
+
+The in-app guide (nav: Guide) explains every tool and component: the sidebar
+scene and solve controls, the 3D lab camera, probe, exports, and Cp chart, the
+screening and solver cards, the hydro page, keyboard shortcuts, and
+troubleshooting. Open it from the Guide link or the "How to use" button in the
+3D Lab.
+
+Quick start:
+  1. Open the 3D Lab tab to load the scientific viewer.
+  2. Pick a NACA airfoil or upload STL/OBJ in the sidebar; rotate it and set speed.
+  3. Connect the local backend, then press Run live solve for real solver numbers.
+  4. Probe the surface, switch Colour by, and export VTP/CSV/probe JSON.
+  5. Screening cards and the hydro page are estimates, not code-compliant design.
+
+Completed jobs are saved on disk, so their status and analysis survive a
+backend restart and reopen with the ?job=<id> URL parameter.
+
+
 OVERVIEW
 --------
 

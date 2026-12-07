@@ -119,9 +119,11 @@ def snapshot(case_dir: Path, tool: str | None = None) -> dict:
     if rows:
         values = rows[-1].split()
         time = _float(values[0] if values else None)
-        if path is not None and path.name == "coefficient.dat" and len(values) > 2:
+        if path is not None and path.name == "coefficient.dat" and len(values) > 4:
+            # forceCoeffs columns: Time Cd Cd(f) Cd(r) Cl ...; values[2] is the
+            # friction-drag component, so lift is column 4, not column 2.
             cd = _float(values[1])
-            cl = _float(values[2])
+            cl = _float(values[4])
     log_bytes, log_mtime = _log_stats(case_dir, tool)
     return {
         "time": time,
