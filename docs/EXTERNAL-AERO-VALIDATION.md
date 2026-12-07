@@ -26,6 +26,21 @@ Re = U·L/ν = 1.5 × 1 / 1.5e-5 = **1e5**, to match the published targets. Runn
 at 10 m/s puts the cylinder at Re ≈ 6.7e5 (drag crisis, Cd ≈ 0.34–0.42), so the
 1.2 target does not apply there.
 
+### Measured at Re 1e5 (`docs/evidence/external-bench-20261206T224032Z.json`)
+
+| Case | Cd coarse | Cd medium | Cd fine | Verdict |
+|---|---:|---:|---:|---|
+| Cube (target 1.05) | 0.947 | 0.979 | 1.007 | pass — within 15%, mesh change ≤3.4% |
+| Cylinder (target 1.2) | 0.476 | 0.385 | 0.349 | **fail** — −68% at medium; coarse→medium 19.1% |
+
+The cylinder still misses 1.2 at the target Re and does not converge with mesh
+refinement. The cause is the case/target geometry, not speed alone: this is a
+**finite H/D = 2 cylinder with free ends** in a bounded domain, whereas 1.2 is
+for a smooth **2D/infinite** cylinder. To use the 1.2 target, model an infinite
+cylinder (spanwise symmetry/empty or periodic top/bottom) and confirm mesh
+independence; otherwise retarget to a cited finite-cylinder correlation. Generic
+STL validation stays gated until then.
+
 ## Mesh independence
 
 Run each shape at three refinement levels (snappy `level (1 2)`, `(2 3)`, `(3 4)`)
