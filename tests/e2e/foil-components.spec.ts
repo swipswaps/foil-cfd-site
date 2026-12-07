@@ -35,6 +35,7 @@ test.describe('shell components', () => {
     await expect(page.locator('.nav-bar')).toBeVisible();
     await expect(page.locator('.nav-brand')).toContainText(/FOIL/i);
     expect(await page.locator('.nav-links a').count()).toBeGreaterThanOrEqual(3);
+    await expect(page.getByRole('link', { name: 'Guide', exact: true }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /GitHub/i }).first()).toBeVisible();
 
     const burger = page.locator('.nav-burger').first();
@@ -43,6 +44,25 @@ test.describe('shell components', () => {
     const sidebar = page.locator('.app-sidebar').first();
     await expect(sidebar).toHaveClass(/open/, { timeout: 5_000 });
     await expect(burger).toHaveAttribute('aria-label', /close sidebar/i);
+  });
+
+  test('guide explains every tool and filters', async ({ page }) => {
+    await page.goto(HOME, { waitUntil: 'load' });
+    await expect(page.getByRole('heading', { name: /How to use every tool/i }).first()).toBeVisible({ timeout: 15_000 });
+    const guide = page.locator('#guide');
+    expect(await guide.locator('.guide-item').count()).toBeGreaterThan(30);
+    for (const area of [/Sidebar tools/i, /3D Lab tools/i, /Analysis cards/i, /Hydro page/i, /Troubleshooting/i]) {
+      await expect(guide.getByRole('heading', { name: area }).first()).toBeVisible();
+    }
+    for (const entry of [/3D viewer camera/i, /Screening forces/i, /Cavitation envelope/i, /Keyboard shortcuts/i]) {
+      await expect(guide.getByRole('heading', { name: entry }).first()).toBeVisible();
+    }
+    const filter = guide.getByLabel('Filter the guide');
+    await filter.fill('probe');
+    expect(await guide.locator('.guide-item').count()).toBeGreaterThan(0);
+    await expect(guide.getByRole('heading', { name: /Probe the surface/i }).first()).toBeVisible();
+    await filter.fill('zzzz-not-a-tool');
+    await expect(guide.locator('.guide-empty')).toBeVisible();
   });
 
   test('BackendBadge is a live, non-empty status', async ({ page }) => {
