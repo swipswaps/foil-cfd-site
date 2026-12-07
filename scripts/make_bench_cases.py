@@ -8,6 +8,7 @@ scripts/bench-external-aero.sh.
 from __future__ import annotations
 
 import importlib.util
+import os
 import re
 from pathlib import Path
 
@@ -26,6 +27,161 @@ SHAPES = {
 # nu = 1.5e-5 m^2/s, U = 1.5 m/s gives Re = 1e5. The building case keeps its own
 # verified 10 m/s; only the benchmark cases are retuned to the target regime.
 BENCH_SPEED_MS = 1.5
+
+# Unsteady cylinder: several shedding cycles at U = 1.5 m/s, D = 1 m
+# (St ~ 0.2 -> f ~ 0.3 Hz, period ~ 3.3 s). 15 s covers ~4.5 cycles.
+URANS_END_TIME = 15.0
+URANS_DELTA_T = 0.05
+# A small transverse (lift-direction, z) seed breaks the perfectly symmetric
+# initial field so the von Karman shedding instability can grow.
+URANS_SEED_Z = 0.1
+
+SIMPLE_SOLVERS = """solvers
+{
+    p
+    {
+        solver          GAMG;
+        tolerance       1e-06;
+        relTol          0.1;
+        smoother        GaussSeidel;
+    }
+    "(U|k|epsilon)"
+    {
+        solver          smoothSolver;
+        smoother        symGaussSeidel;
+        tolerance       1e-05;
+        relTol          0.1;
+    }
+}"""
+
+URANS_SOLVERS = """solvers
+{
+    p
+    {
+        solver          GAMG;
+        tolerance       1e-06;
+        relTol          0.1;
+        smoother        GaussSeidel;
+    }
+    pFinal
+    {
+        solver          GAMG;
+        tolerance       1e-06;
+        relTol          0;
+        smoother        GaussSeidel;
+    }
+    "(U|k|omega)"
+    {
+        solver          smoothSolver;
+        smoother        symGaussSeidel;
+        tolerance       1e-05;
+        relTol          0.1;
+    }
+    "(U|k|omega)Final"
+    {
+        solver          smoothSolver;
+        smoother        symGaussSeidel;
+        tolerance       1e-05;
+        relTol          0;
+    }
+}"""
+
+OMEGA_FIELD = """FoamFile { version 2.0; format ascii; class volScalarField; object omega; }
+
+dimensions      [0 0 -1 0 0 0 0];
+
+internalField   uniform 16;
+
+boundaryField
+{
+    inlet
+    {
+        type            fixedValue;
+        value           uniform 16;
+    }
+    outlet
+    {
+        type            zeroGradient;
+    }
+    wallYmin
+    {
+        type            symmetryPlane;
+    }
+    wallYmax
+    {
+        type            symmetryPlane;
+    }
+    ground
+    {
+        type            omegaWallFunction;
+        value           uniform 16;
+    }
+    atmosphere
+    {
+        type            zeroGradient;
+    }
+    body
+    {
+        type            omegaWallFunction;
+        value           uniform 16;
+    }
+}
+"""
+
+
+def _make_unsteady(dst: Path) -> None:
+    """Switch a generated cylinder case from steady simpleFoam to URANS.
+
+    pimpleFoam + k-omega SST needs transient ddt schemes, a PIMPLE block, the
+    omega field, and the kOmegaSST turbulence model. The force function objects
+    already write every time step, so coefficient.dat becomes a time history the
+    backend averages.
+    """
+    control = dst / "system" / "controlDict"
+    text = control.read_text(encoding="utf-8")
+    text = text.replace("application     simpleFoam;", "application     pimpleFoam;")
+    text = text.replace("endTime         250;", f"endTime         {URANS_END_TIME:g};")
+    text = text.replace("deltaT          1;", f"deltaT          {URANS_DELTA_T:g};")
+    # Only the global writeControl is unindented; function-object writes stay
+    # every step so the coefficient file is a dense time history.
+    text = re.sub(r"^writeControl\s+timeStep;", "writeControl    runTime;", text, count=1, flags=re.M)
+    text = text.replace("writeInterval   50;", "writeInterval   2;")
+    control.write_text(text, encoding="utf-8")
+
+    schemes = dst / "system" / "fvSchemes"
+    text = schemes.read_text(encoding="utf-8").replace(
+        "default         steadyState;", "default         Euler;"
+    )
+    text = text.replace("div(phi,epsilon) $turbulence;", "div(phi,omega) $turbulence;")
+    schemes.write_text(text, encoding="utf-8")
+
+    solution = dst / "system" / "fvSolution"
+    text = solution.read_text(encoding="utf-8")
+    text = text.replace(SIMPLE_SOLVERS, URANS_SOLVERS)
+    text = text.replace(
+        "SIMPLE\n{\n    nNonOrthogonalCorrectors 1;\n    consistent      yes;\n}",
+        "PIMPLE\n{\n    nOuterCorrectors 1;\n    nCorrectors      2;\n"
+        "    nNonOrthogonalCorrectors 1;\n    consistent      yes;\n}",
+    )
+    solution.write_text(text, encoding="utf-8")
+
+    turbulence = dst / "constant" / "turbulenceProperties"
+    text = turbulence.read_text(encoding="utf-8").replace(
+        "RASModel        kEpsilon;", "RASModel        kOmegaSST;"
+    )
+    turbulence.write_text(text, encoding="utf-8")
+
+    inlet = dst / "0" / "U"
+    text = inlet.read_text(encoding="utf-8").replace(
+        f"internalField   uniform ({BENCH_SPEED_MS:g} 0 0);",
+        f"internalField   uniform ({BENCH_SPEED_MS:g} 0 {URANS_SEED_Z:g});",
+    )
+    inlet.write_text(text, encoding="utf-8")
+
+    (dst / "0" / "omega").write_text(OMEGA_FIELD, encoding="utf-8")
+    epsilon = dst / "0" / "epsilon"
+    if epsilon.is_file():
+        epsilon.unlink()
 
 
 def load_stl():
@@ -50,9 +206,10 @@ def _set_patch_type(text: str, patch: str, patch_type: str) -> str:
     )
 
 
-def build_case(shape: str, level: str, stl) -> Path:
+def build_case(shape: str, level: str, stl, *, urans: bool = False) -> Path:
     cfg = SHAPES[shape]
-    dst = CASES / f"bench-{shape}-{level}"
+    prefix = f"bench-{shape}-urans" if urans else f"bench-{shape}"
+    dst = CASES / f"{prefix}-{level}"
     dst.mkdir(parents=True, exist_ok=True)
     for src in TEMPLATE.rglob("*"):
         if src.is_dir():
@@ -112,11 +269,19 @@ def build_case(shape: str, level: str, stl) -> Path:
                 field_text = _set_patch_type(field_text, patch, "symmetryPlane")
             field_path.write_text(field_text, encoding="utf-8")
 
+    if urans:
+        _make_unsteady(dst)
+
     model = (
         "y-axis infinite-span cylinder (symmetryPlane span ends)"
         if shape == "cylinder"
         else "1 m closed cube"
     )
+    if urans:
+        model += (
+            f"; URANS pimpleFoam + kOmegaSST, {URANS_DELTA_T:g}s steps "
+            f"to {URANS_END_TIME:g}s"
+        )
     (dst / "README.txt").write_text(
         f"Benchmark case: {shape}, mesh level {level} {LEVELS[level]}.\n"
         f"Model: {model}.\n"
@@ -133,6 +298,10 @@ def main() -> int:
     for shape in SHAPES:
         for level in LEVELS:
             path = build_case(shape, level, stl)
+            print(f"wrote {path.relative_to(REPO)}")
+    if os.environ.get("FOIL_CYLINDER_URANS") == "1":
+        for level in LEVELS:
+            path = build_case("cylinder", level, stl, urans=True)
             print(f"wrote {path.relative_to(REPO)}")
     return 0
 

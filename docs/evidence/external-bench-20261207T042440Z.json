@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-12-07T04:44:16Z",
+  "api": "http://127.0.0.1:8002",
+  "free_stream_speed_ms": 1.5,
+  "reynolds": 100000.0,
+  "shapes": [
+    "cylinder"
+  ],
+  "levels": [
+    "coarse"
+  ],
+  "model": "urans",
+  "targets": {
+    "cube": 1.05,
+    "cylinder": 1.2
+  },
+  "results": {
+    "bench-cylinder-urans-coarse": {
+      "Cd": 0.5926231153333336,
+      "Cl": -0.012055303466666662,
+      "source": "openfoam",
+      "note": null
+    }
+  },
+  "failed": [
+    "cylinder/medium: Cd 0.593 vs target 1.2 (>15%)"
+  ],
+  "verdict": "FAIL"
+}

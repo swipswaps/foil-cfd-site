@@ -81,6 +81,16 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _solver_application(case_dir: Path) -> str:
+    """Read the OpenFOAM solver binary from ``controlDict`` (default simpleFoam)."""
+    try:
+        text = (Path(case_dir) / "system" / "controlDict").read_text(encoding="utf-8")
+    except OSError:
+        return "simpleFoam"
+    match = re.search(r"^\s*application\s+([A-Za-z0-9_]+)\s*;", text, re.MULTILINE)
+    return match.group(1) if match else "simpleFoam"
+
+
 def _persist_job(job_id: str) -> None:
     """Write durable metadata so /api/jobs survives a backend restart."""
     state = REGISTRY.get(job_id)
@@ -465,16 +475,22 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
             if rc != 0:
                 failure = tool_failure("checkMesh", rc, out, err)
 
-        if not failure and shutil.which("simpleFoam"):
+        solver = _solver_application(case_dir)
+        if not failure and shutil.which(solver):
             rc, out, err = run_tool(
-                "simpleFoam",
-                ["simpleFoam", "-case", str(case_dir)],
+                solver,
+                [solver, "-case", str(case_dir)],
                 int(_env_number("FOIL_SOLVER_TIMEOUT", 900)),
-                "log.simpleFoam",
+                f"log.{solver}",
             )
-            log.append(f"--- simpleFoam (rc={rc}) ---\n{out[-4000:]}\n{err}")
+            log.append(f"--- {solver} (rc={rc}) ---\n{out[-4000:]}\n{err}")
             if rc != 0:
-                failure = tool_failure("simpleFoam", rc, out, err)
+                failure = tool_failure(solver, rc, out, err)
+        elif not failure:
+            _append_event(job_id, {
+                "kind": "event", "level": "warn",
+                "message": f"{solver} not on PATH; synthetic preview only",
+            })
 
         (case_dir / "case.foam").write_text("FOAM 4.1")
 
