@@ -2019,3 +2019,139 @@ body.sidebar-locked { overflow: hidden; }
   border: 1px solid #132C46;
   border-radius: 8px;
 }
+
+/* =========================================================================
+   GUIDE — how to use every tool
+   ========================================================================= */
+.guide-section {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 4rem 1.5rem 5rem;
+}
+.guide-header { margin-bottom: 2.5rem; }
+.guide-eyebrow {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #38BDF8;
+  font-weight: 700;
+}
+.guide-title {
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: #E2F4FF;
+  margin: 0 0 0.6rem;
+  letter-spacing: -0.02em;
+}
+.guide-intro {
+  max-width: 760px;
+  color: #B8CFDC;
+  font-size: 0.98rem;
+  line-height: 1.7;
+  margin: 0 0 1.25rem;
+}
+.guide-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  max-width: 420px;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #7FB6D4;
+}
+.guide-filter input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  background: #081A2C;
+  border: 1px solid #1E3A4A;
+  border-radius: 8px;
+  color: #E2F4FF;
+  font-size: 0.92rem;
+  font-family: inherit;
+}
+.guide-filter input:focus-visible {
+  outline: none;
+  border-color: #38BDF8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+}
+.guide-chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.guide-chip {
+  font-size: 0.75rem;
+  color: #93C5FD;
+  text-decoration: none;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #1E3A4A;
+  border-radius: 999px;
+  background: #0B1A24;
+}
+.guide-chip:hover,
+.guide-chip:focus-visible { border-color: #38BDF8; color: #E2F4FF; }
+.guide-area { margin: 0 0 2.25rem; scroll-margin-top: 5rem; }
+.guide-area-head {
+  border-bottom: 1px solid #1E3A4A;
+  padding-bottom: 0.6rem;
+  margin-bottom: 1.1rem;
+}
+.guide-area-title { font-size: 1.25rem; font-weight: 700; color: #E2F4FF; margin: 0 0 0.25rem; }
+.guide-area-blurb { margin: 0; color: #7FB6D4; font-size: 0.88rem; }
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1rem;
+}
+.guide-item {
+  background: #081A2C;
+  border: 1px solid #16324F;
+  border-radius: 10px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.guide-item-title { font-size: 1rem; font-weight: 700; color: #E2F4FF; margin: 0; }
+.guide-what { margin: 0; color: #B8CFDC; font-size: 0.9rem; line-height: 1.6; }
+.guide-how-label {
+  margin: 0.2rem 0 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #38BDF8;
+  font-weight: 700;
+}
+.guide-how {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: #A6C7D6;
+  font-size: 0.87rem;
+  line-height: 1.6;
+  display: grid;
+  gap: 0.25rem;
+}
+.guide-note {
+  margin: 0.15rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-left: 2px solid #FACC15;
+  background: rgba(250, 204, 21, 0.08);
+  color: #FDE68A;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  border-radius: 0 6px 6px 0;
+}
+.guide-empty { color: #FCA5A5; font-size: 0.92rem; padding: 1rem 0; }
+.guide-footer {
+  margin: 2rem 0 0;
+  color: #7FB6D4;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  border-top: 1px solid #1E3A4A;
+  padding-top: 1rem;
+}
+.cfd-guide-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.cfd-glossary-more { margin: 0.75rem 0 0; color: #93C5FD; font-size: 0.85rem; }
+.cfd-glossary-more a { color: #5BC0EB; }
+.app-frame.device-phone .guide-section { padding: 2.5rem 1rem 3rem; }
+.app-frame.device-phone .guide-title { font-size: 1.4rem; }
+.app-frame.device-phone .guide-grid { grid-template-columns: 1fr; }
