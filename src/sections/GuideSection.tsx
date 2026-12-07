@@ -746,6 +746,23 @@ export function GuideSection() {
             aria-label="Filter the guide"
           />
         </label>
+        <p className="guide-demo">
+          <a
+            href={`${import.meta.env.BASE_URL}media/foil-cfd-demo-live-solve.mp4`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            ▶ Watch the live-solve walkthrough (95 s)
+          </a>
+          {' · '}
+          <a
+            href={`${import.meta.env.BASE_URL}media/foil-cfd-demo-guide.mp4`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Guide tour (14 s)
+          </a>
+        </p>
         <nav className="guide-chips" aria-label="Guide areas">
           {AREAS.map((area) => (
             <a key={area.id} href={`#guide-${area.id}`} className="guide-chip">

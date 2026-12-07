@@ -47,6 +47,25 @@ verify-external-case.sh
     bash scripts/verify-external-case.sh
     Overrides: FOIL_API, FOIL_CASE, FOIL_MAX_WAIT.
 
+serve-local.sh
+    Recommended local entry point. Serves the built app under /foil-cfd-site/
+    and proxies /api to http://127.0.0.1:8002 on one origin, so the browser uses
+    the solver without CORS, mixed content, or a local-network prompt. Builds
+    dist if missing. Usage: bash scripts/serve-local.sh [--build] [--port N]
+    [--api URL] [--listen HOST:PORT] [--dist DIR]. Env: FOIL_API.
+
+serve_local.py
+    The HTTP server behind serve-local.sh: static files plus an /api reverse
+    proxy, base-path aware, loopback-bound by default. Usage:
+    python3 scripts/serve_local.py --dist dist --base /foil-cfd-site/
+    --api http://127.0.0.1:8002 --listen 127.0.0.1:4399
+
+record-demo.sh
+    Records the Playwright walkthroughs (tests/e2e/demo-use-case.spec.ts) and
+    converts the webm output to public/media/*.mp4 plus poster stills. Needs the
+    same-origin server running and the backend up for the live clip. Usage:
+    bash scripts/serve-local.sh --port 4399 & bash scripts/record-demo.sh
+
 One-shot repairs (not maintained here)
 --------------------------------------
 Repair and migration scripts that depend on machine-local inputs (for example

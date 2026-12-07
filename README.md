@@ -8,6 +8,22 @@ mixed-content problems and solver data stays private. The viewer accepts uploade
 meshes, so the same screening surface is intended for foils, hydrofoils,
 buildings, solar arrays, tents, and vegetation, not only aerofoils.
 
+## Demo
+
+Two recorded walkthroughs (Playwright, 1280×720). Click a still to play the clip:
+
+[![Live solve walkthrough](public/media/foil-cfd-demo-live-solve.png)](public/media/foil-cfd-demo-live-solve.mp4)
+[![Guide tour](public/media/foil-cfd-demo-guide.png)](public/media/foil-cfd-demo-guide.mp4)
+
+- **Live solve (95 s)** — same-origin server, open the 3D Lab, pick the bundled
+  case, run simpleFoam, then read the probe, the solved Cp chart, and the
+  screening card.
+- **Guide tour (14 s)** — the in-app "How to use every tool" guide and its filter.
+
+Recorded with `bash scripts/record-demo.sh` against
+`http://127.0.0.1:4399/foil-cfd-site/`; the clips live in `public/media/` and are
+also linked from the in-app guide.
+
 ## How it works
 
 - **Browser.** A static React/Vite app renders the 3D body and charts
@@ -99,6 +115,21 @@ work to make it a real solver-backed tool, in the order it happened:
 
 ## Where we are now
 
+- **Same-origin local server (`scripts/serve-local.sh`).** Serves the built app
+  and proxies `/api` on one origin, so a local browser can use the solver with
+  no CORS, mixed content, or local-network prompt. Use it for live solves; the
+  Pages site stays static-only.
+- **In-app guide.** "How to use every tool" covers ~65 controls and cards across
+  11 areas (run locally, sidebar, 3D lab, analysis, concepts/units, data truth,
+  backend, hydro, keyboard, troubleshooting), with a live filter and the demo
+  clips.
+- **URANS path.** The backend selects the solver from `controlDict application`.
+  A URANS cylinder case (pimpleFoam + k‑omega SST) and time-averaged coefficients
+  exist; the coarse mesh still damps shedding, so the 1.2 target stays gated.
+- **Restart-safe jobs.** Each job writes `job.json`, so `/api/jobs`, `/analysis`,
+  and the saved surface survive a backend restart.
+- **Lift-coefficient fix.** `forceCoeffs` Cl is read from column 4, not the
+  friction-drag column.
 - **Static mode (default).** Works with no backend: an explicit "Static demo ·
   sample wing" pill, the bundled demo dataset drives the charts, the 3D lab
   renders, and a **Connect local backend** action is offered. The operator
@@ -390,14 +421,18 @@ Open <https://swipswaps.github.io/foil-cfd-site/>. If you loaded it during a
 deploy and see "App failed to load", hard reload once (Ctrl+Shift+R); after the
 self-heal fix this is handled automatically.
 
-### B. Run the local backend (with the real solver)
+### B. Run the app with the real solver (recommended)
 ```bash
 docker compose -f docker-compose.openfoam.yml up -d --build backend
 curl -sS http://127.0.0.1:8002/api/health
 # -> {"status":"online","solver_available":true,...}
+bash scripts/serve-local.sh            # prints http://127.0.0.1:PORT/foil-cfd-site/
 ```
-Then reload the site and click **Connect local backend** (grant the local-network
-prompt). Light backend without the solver: `docker compose up -d --build backend`
+Open the printed URL; the pill should read "Live solver ready". `serve-local.sh`
+serves the built app and proxies `/api` on one origin, so there is no CORS,
+mixed-content, or local-network prompt. If you instead open the GitHub Pages
+site, click **Connect local backend** and grant the local-network prompt.
+Light backend without the solver: `docker compose up -d --build backend`
 (health online, `solver_available:false`).
 
 ### B2. Validate a CAD export before solving
@@ -486,6 +521,13 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:4175/foil-cfd-site \
   npx playwright test tests/e2e/foil-static.spec.ts tests/e2e/foil-ux.spec.ts \
     tests/e2e/foil-offline.spec.ts tests/e2e/foil-components.spec.ts
 ```
+
+Recorded demo clips (needs the same-origin server + backend):
+```bash
+bash scripts/serve-local.sh --port 4399 &
+bash scripts/record-demo.sh          # writes public/media/*.mp4 and stills
+```
+`tests/e2e/demo-use-case.spec.ts` forces video on and is excluded from CI.
 
 Online (needs a running backend + a build that points at it):
 ```bash
