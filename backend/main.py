@@ -81,6 +81,78 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _persist_job(job_id: str) -> None:
+    """Write durable metadata so /api/jobs survives a backend restart."""
+    state = REGISTRY.get(job_id)
+    if state is None:
+        return
+    directory = state.get("directory")
+    if directory is None:
+        return
+    meta = {
+        key: state.get(key)
+        for key in ("id", "status", "case_id", "tool", "started_at", "timeout", "error")
+    }
+    try:
+        (Path(directory) / "job.json").write_text(
+            json.dumps(meta, indent=2) + "\n", encoding="utf-8"
+        )
+    except OSError:
+        pass
+
+
+def _load_registry() -> None:
+    """Rebuild REGISTRY from job.json on startup so saved jobs stay reachable."""
+    for meta_path in sorted(JOBS.glob("*/job.json")):
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        directory = meta_path.parent
+        job_id = str(meta.get("id") or directory.name)
+        if not job_id or job_id in REGISTRY:
+            continue
+        status = meta.get("status") or "unknown"
+        if status in ("queued", "running", "submitting"):
+            # The solver process does not survive a restart; mark it stopped
+            # rather than pretending it is still live.
+            status = "failed"
+            meta["error"] = (
+                meta.get("error")
+                or "Backend restarted while this job was running; run it again."
+            )
+        events = []
+        try:
+            lines = (directory / "telemetry.jsonl").read_text(
+                encoding="utf-8"
+            ).splitlines()
+            for line in lines[-80:]:
+                try:
+                    events.append(json.loads(line))
+                except ValueError:
+                    continue
+        except OSError:
+            pass
+        REGISTRY[job_id] = {
+            "id": job_id,
+            "status": status,
+            "directory": directory,
+            "case_id": meta.get("case_id"),
+            "tool": meta.get("tool"),
+            "progress": None,
+            "system": None,
+            "events": events,
+            "stalled": False,
+            "stall_seconds": 0,
+            "last_progress_at": None,
+            "log_tail": "",
+            "started_at": meta.get("started_at"),
+            "timeout": meta.get("timeout"),
+            "pid": None,
+            "error": meta.get("error"),
+        }
+
+
 def _append_event(job_id: str, event: dict) -> None:
     state = REGISTRY.get(job_id)
     if state is None:
@@ -100,6 +172,8 @@ def _append_event(job_id: str, event: dict) -> None:
         events = state.setdefault("events", [])
         events.append(event)
         state["events"] = events[-80:]
+    if event.get("kind") in ("status", "completed", "failed", "timeout"):
+        _persist_job(job_id)
     if event.get("kind") in ("stall", "failed", "completed", "timeout") or event.get("level") in (
         "warn", "error"
     ):
@@ -125,6 +199,7 @@ def _prune_jobs() -> None:
             REGISTRY.pop(jid, None)
 
 
+_load_registry()
 _prune_jobs()
 
 
@@ -465,6 +540,7 @@ def solve(req: SolveRequest):
         "timeout": None,
         "pid": None,
     }
+    _persist_job(job_id)
     threading.Thread(target=_run_solver, args=(job_id, job_dir), daemon=True).start()
     return {
         "job_id": job_id,
