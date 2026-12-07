@@ -26,6 +26,28 @@ marginal cost near zero, keeps geometry private, and avoids paying for idle
 cloud machines.
 
 
+RUN LOCALLY (RECOMMENDED)
+-------------------------
+
+Serve the built app and the API on one origin so the browser can use the
+solver without Cross-Origin Resource Sharing (CORS), mixed-content, or
+local-network prompts:
+
+    bash scripts/serve-local.sh
+
+It builds the site if needed, checks the backend, serves dist/ at
+http://127.0.0.1:<port>/foil-cfd-site/, and proxies /api to
+http://127.0.0.1:8002. Open the printed URL.
+
+Start the backend first if it is not running:
+
+    docker compose -f docker-compose.openfoam.yml up -d --build
+
+The GitHub Pages deploy is static-only: a public HTTPS page cannot call a
+local http solver. Use the local server (or a same-origin tailnet HTTPS
+proxy) for live solves.
+
+
 USING THE APP
 -------------
 

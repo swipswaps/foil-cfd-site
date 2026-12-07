@@ -22,6 +22,11 @@ const AREAS: GuideArea[] = [
     blurb: 'The two views, the sidebar, and the solver status pill.',
   },
   {
+    id: 'run',
+    title: 'Run it locally',
+    blurb: 'Make the solver reachable from the page in one command.',
+  },
+  {
     id: 'sidebar',
     title: 'Sidebar tools',
     blurb: 'Everything in the slide-out panel: scene, solve controls, telemetry, and CAD.',
@@ -40,6 +45,11 @@ const AREAS: GuideArea[] = [
     id: 'data',
     title: 'Data and truth',
     blurb: 'What is live, what is synthetic, and what a number actually means.',
+  },
+  {
+    id: 'concepts',
+    title: 'Concepts and units',
+    blurb: 'What Cd, Cl, Re, q∞, Cp, St, URANS, and y+ mean.',
   },
   {
     id: 'backend',
@@ -234,8 +244,8 @@ const ITEMS: GuideItem[] = [
     title: 'Self-host the solver',
     what: 'Instructions for running the OpenFOAM backend on your own machine.',
     how: [
-      'On the host with Docker, run docker compose up --build -d, then press Connect again.',
-      'Allow local-network access if the browser asks.',
+      'On the host with Docker, run docker compose up --build -d, then bash scripts/serve-local.sh and open its URL.',
+      'If you open the app another way, press Connect again and allow local-network access when the browser asks.',
     ],
   },
   {
@@ -421,7 +431,10 @@ const ITEMS: GuideItem[] = [
     area: 'backend',
     title: 'Connect a local backend',
     what: 'Turns on live solving by reaching the local OpenFOAM service.',
-    how: ['Press Connect local backend and allow local-network access if prompted. The pill turns green when /api/health answers.'],
+    how: [
+      'Recommended: on the host run bash scripts/serve-local.sh and open its http://127.0.0.1 URL (same origin, no CORS).',
+      'Otherwise press Connect local backend and allow local-network access if prompted. The pill turns green when /api/health answers.',
+    ],
   },
   {
     id: 'restart',
@@ -536,6 +549,155 @@ const ITEMS: GuideItem[] = [
     title: 'A saved job link says it is unavailable',
     what: 'The job was pruned or predates persistence.',
     how: ['Run a new solve. Completed jobs are now reloaded after a restart, but old ones are still pruned by count and age.'],
+  },
+
+  // Start here — page chrome
+  {
+    id: 'navbar',
+    area: 'start',
+    title: 'Top navigation',
+    what: 'The persistent bar with the menu (☰), the brand, and links to Lab, Guide, Projects, README, and GitHub.',
+    how: ['Use it to jump between sections. On any screen the ☰ opens the sidebar.'],
+  },
+  {
+    id: 'hero-tabs',
+    area: 'start',
+    title: 'Overview and 3D Lab',
+    what: 'The two home views: a light 3D scene and the full scientific lab.',
+    how: ['Switch with the tabs or the “Open 3D CFD Lab” link. The Lab loads on first use, then stays warm.'],
+  },
+  {
+    id: 'footer',
+    area: 'start',
+    title: 'Footer and support',
+    what: 'The GitHub link and the voluntary support links (Cash App, PayPal).',
+    how: ['Open GitHub for source and issues. Support links are donations, not a purchase or a support contract.'],
+  },
+  {
+    id: 'readme-projects',
+    area: 'start',
+    title: 'README and project showcase',
+    what: 'The in-app README (the same text as README.txt) and the related CFD/3D project cards.',
+    how: ['Read the README for citations and limits; the project cards link to sibling repositories and live demos.'],
+  },
+
+  // Run it locally
+  {
+    id: 'serve-local',
+    area: 'run',
+    title: 'Start the local server (recommended)',
+    what: 'Serves the built app and proxies /api on one origin, so the solver works without CORS, mixed content, or a local-network prompt.',
+    how: [
+      'On the host with the solver running, run: bash scripts/serve-local.sh',
+      'Open the printed URL (http://127.0.0.1:PORT/foil-cfd-site/). The status pill should turn green.',
+      'Use --build to rebuild, --port to choose a port, and --api to point at another backend.',
+    ],
+    note: 'GitHub Pages is static-only; a public HTTPS page cannot call a local http solver. Use this server or a tailnet HTTPS proxy.',
+  },
+  {
+    id: 'same-origin',
+    area: 'run',
+    title: 'Why same origin matters',
+    what: 'A page and its API on the same scheme, host, and port avoid cross-origin restrictions.',
+    how: [
+      'If the page is https and the API is http loopback, the browser blocks it (mixed content) and may require local-network permission.',
+      'serve-local.sh removes both problems by serving the page and /api from the same http origin.',
+    ],
+  },
+  {
+    id: 'backend-statuses',
+    area: 'run',
+    title: 'Reading the status pill',
+    what: 'The pill reports probing, online, or offline, and whether the full solver is available.',
+    how: [
+      'Ready/green means /api/health answered with the foil/OpenFOAM shape.',
+      'Open “Technical details” under the pill for the connection state and the probe reason.',
+      'Retry re-probes; “Connect local backend” is offered on a public page.',
+    ],
+  },
+  {
+    id: 'ports',
+    area: 'run',
+    title: 'Ports and backends',
+    what: 'The OpenFOAM backend listens on 8002; the light FastAPI backend uses 8000.',
+    how: [
+      'The page probes 8000 and 8002, then its own origin.',
+      'Override the proxy target with --api http://HOST:PORT.',
+    ],
+  },
+
+  // Concepts and units
+  {
+    id: 'cd',
+    area: 'concepts',
+    title: 'Cd — drag coefficient',
+    what: 'Drag force divided by dynamic pressure and a reference area: Cd = Fd / (q∞·A).',
+    how: ['Compare Cd only when the reference area matches. Lower is better for a given shape.'],
+  },
+  {
+    id: 'cl',
+    area: 'concepts',
+    title: 'Cl — lift coefficient',
+    what: 'Lift force divided by dynamic pressure and the reference area.',
+    how: ['The sign depends on the lift axis. In this lab lift is vertical (z).'],
+  },
+  {
+    id: 're',
+    area: 'concepts',
+    title: 'Re — Reynolds number',
+    what: 'The ratio of inertial to viscous forces: Re = U·L/ν.',
+    how: ['It sets the flow regime. The cylinder target is Re≈1e5; the building case runs at 10 m/s.'],
+  },
+  {
+    id: 'q',
+    area: 'concepts',
+    title: 'q∞ — dynamic pressure',
+    what: 'The kinetic pressure of the free stream: q∞ = ½·ρ·U².',
+    how: ['Forces scale with q∞; doubling the speed quadruples the force.'],
+  },
+  {
+    id: 'cp',
+    area: 'concepts',
+    title: 'Cp — pressure coefficient',
+    what: 'A dimensionless surface pressure: Cp = (p − p∞) / q∞.',
+    how: ['Negative Cp is suction (uplift); positive Cp is inward pressure.'],
+  },
+  {
+    id: 'st',
+    area: 'concepts',
+    title: 'St — Strouhal number',
+    what: 'The dimensionless shedding frequency: St = f·D/U (about 0.2 for a cylinder).',
+    how: ['It tells you how many wake cycles a URANS run must cover to time-average Cd.'],
+  },
+  {
+    id: 'urans',
+    area: 'concepts',
+    title: 'URANS, DES, and LES',
+    what: 'Unsteady RANS (URANS) averages turbulence but resolves the large unsteady wake; DES and LES resolve more of the eddies.',
+    how: ['URANS is the first step for a shedding body; the cylinder path now runs it (pimpleFoam + k-omega SST).'],
+  },
+  {
+    id: 'yplus',
+    area: 'concepts',
+    title: 'y+ — wall distance',
+    what: 'A dimensionless distance from the wall that decides whether wall functions or a resolved boundary layer are valid.',
+    how: ['For wall-function RANS, keep y+ in the log-law range; a wall-resolved run needs y+ ≈ 1.'],
+  },
+
+  // 3D Lab — chrome
+  {
+    id: 'coach',
+    area: 'lab',
+    title: 'First-run getting-started card',
+    what: 'The dismissible card at the top of the lab that names the three core actions.',
+    how: ['Read Orbit, Probe, and Field; press “Got it” to hide it. Dismissal is remembered per browser.'],
+  },
+  {
+    id: 'lab-status',
+    area: 'lab',
+    title: 'Lab solver status',
+    what: 'The status shown in the lab header, separate from the global pill.',
+    how: ['It mirrors the connection: solver ready, preview only, or offline. Check it before starting a solve.'],
   },
 ];
 
