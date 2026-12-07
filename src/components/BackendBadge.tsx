@@ -42,7 +42,8 @@ export function BackendBadge({
         </dl>
         {reason && <p className="backend-reason">{reason}</p>}
         <p className="backend-reason">
-          Self-hosting instructions are in the sidebar under “Self-host the solver”.
+          Recommended: <code>bash scripts/serve-local.sh</code> serves the app and
+          proxies /api on one origin. More in Guide → “Run it locally”.
         </p>
       </details>
     </div>

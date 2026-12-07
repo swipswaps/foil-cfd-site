@@ -27,7 +27,9 @@ const SAME_ORIGIN_TIMEOUT_MS = 10_000;
 const PERMISSION_DENIED =
   'Local network access is blocked — allow this site in your browser settings';
 const PUBLIC_OFFLINE =
-  'No local solver detected — showing the static sample';
+  'This public page cannot reach a local solver. On the host run ' +
+  'bash scripts/serve-local.sh and open http://127.0.0.1:PORT/foil-cfd-site/, ' +
+  'or allow local network access.';
 
 type LoopbackPermission = PermissionState | 'unknown';
 type HostClass = 'loopback' | 'private' | 'public';
@@ -142,7 +144,7 @@ async function probeUrl(base: string, timeoutMs: number): Promise<ProbeResult> {
 function offlineReason(needsConsent: boolean, blocked: boolean): string {
   if (blocked) return PERMISSION_DENIED;
   if (needsConsent) return PUBLIC_OFFLINE;
-  return 'No local solver reachable — showing the static sample';
+  return 'No local solver reachable. Start the backend, then run bash scripts/serve-local.sh.';
 }
 
 function actionLabelFor(needsConsent: boolean): string {

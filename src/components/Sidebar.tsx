@@ -390,11 +390,16 @@ export function Sidebar({
               Connect local backend
             </button>
             <details className="self-host">
-              <summary>Self-host the solver</summary>
+              <summary>Run it locally</summary>
               <p>
-                On the machine with the solver, run{' '}
-                <code>docker compose up --build -d</code>, then connect again. The
-                browser may ask for local network access.
+                On the host with the solver, run{' '}
+                <code>bash scripts/serve-local.sh</code> and open its URL. It serves
+                the app and /api on one origin, so there is no CORS or local-network
+                prompt.
+              </p>
+              <p>
+                Start the backend first:{' '}
+                <code>docker compose -f docker-compose.openfoam.yml up -d --build</code>.
               </p>
             </details>
           </div>

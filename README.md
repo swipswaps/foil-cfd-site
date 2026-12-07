@@ -12,9 +12,10 @@ buildings, solar arrays, tents, and vegetation, not only aerofoils.
 
 - **Browser.** A static React/Vite app renders the 3D body and charts
   (`src/App.tsx`, `src/sections/CfdLab.tsx`).
-- **Secure origin.** The app and `/api` are served from one HTTPS origin by the
-  local proxy plus Tailscale Serve (`src/hooks/useBackendProbe.ts` and the
-  host-side `serve-same-origin.py`).
+- **Secure origin.** For local use, `scripts/serve-local.sh` serves the app and
+  proxies `/api` on one http origin (no CORS, mixed content, or local-network
+  prompt). For remote use, a local proxy plus Tailscale Serve provides one
+  HTTPS origin (`src/hooks/useBackendProbe.ts`).
 - **Local backend.** FastAPI receives a job, copies the case, runs OpenFOAM
   `blockMesh` and `simpleFoam`, and exports the surface and summary
   (`backend/main.py`, `backend/cfd_analysis.py`,
