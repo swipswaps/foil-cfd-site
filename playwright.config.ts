@@ -5,6 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 // (ENOENT). Gate mode disables the recorders; the gate also writes artifacts to
 // /tmp via --output. CI and local runs keep the diagnostic artifacts.
 const gate = process.env.PLAYWRIGHT_GATE === '1';
+const chromePath = process.env.PLAYWRIGHT_CHROME_PATH?.trim() || undefined;
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -18,6 +19,7 @@ export default defineConfig({
     screenshot: gate ? 'off' : 'only-on-failure',
     video: gate ? 'off' : 'retain-on-failure',
     launchOptions: {
+      executablePath: chromePath,
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     },
   },

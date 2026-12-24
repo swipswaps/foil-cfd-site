@@ -34,5 +34,19 @@ test.describe('accessibility (axe)', () => {
 
     const lab = await new AxeBuilder({ page }).analyze();
     expect(seriousOrCritical(lab.violations, page.url())).toEqual([]);
+
+    await page.locator('#nav-burger').click();
+    await expect(page.locator('#app-sidebar')).toHaveClass(/open/);
+    const sidebar = await new AxeBuilder({ page }).analyze();
+    expect(seriousOrCritical(sidebar.violations, page.url())).toEqual([]);
+  });
+
+  test('hydro page has no serious or critical violations', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(BASE + '/hydro.html', { waitUntil: 'load' });
+    await expect(page.getByRole('heading', { name: /Cavitation-Safe Hydrofoil/i })).toBeVisible({ timeout: 20_000 });
+    const hydro = await new AxeBuilder({ page }).analyze();
+    expect(seriousOrCritical(hydro.violations, page.url())).toEqual([]);
   });
 });
