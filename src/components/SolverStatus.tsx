@@ -31,7 +31,7 @@ export function SolverStatus({
     <span className={classes} role="status" aria-live="polite">
       <span className={`solver-dot solver-dot-${status}`} aria-hidden="true" />
       <span className="solver-label">{solverStatusLabel(status, solverAvailable, variant)}</span>
-      {onRetry && status !== 'online' && (
+      {onRetry && status === 'offline' && (
         <button type="button" className="backend-retry" onClick={onRetry}>
           {actionLabel}
         </button>

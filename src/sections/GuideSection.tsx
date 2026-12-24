@@ -81,7 +81,7 @@ const ITEMS: GuideItem[] = [
     title: 'Overview and 3D Lab tabs',
     what: 'Two views of the same model. Overview is the lightweight scene; 3D Lab is the scientific viewer with VTK, probing, charts, and exports.',
     how: [
-      'Use the Overview / 3D Lab tabs at the top to switch. The Lab loads on first use, then stays warm.',
+      'Use the Overview / 3D Lab tabs at the top, or the “Open 3D CFD Lab” link, to switch. The Lab loads on first use, then stays warm.',
       'On small screens open the sidebar (☰) to reach the scene controls.',
     ],
     note: 'NACA and uploaded models in Overview are previews, not solver output.',
@@ -103,7 +103,7 @@ const ITEMS: GuideItem[] = [
     what: 'Tells you whether a local OpenFOAM backend is reachable and whether the solver is available.',
     how: [
       'When the pill reports the solver ready, a full solve can run. “Static demo” means synthetic previews only.',
-      'If it is not ready, press Retry. Open “Technical details” for connection and solver diagnostics.',
+      'If it is not ready, press the status action (“Connect local backend” on a public page, “Retry” locally). Open “Technical details” for connection and solver diagnostics.',
     ],
   },
 
@@ -177,8 +177,8 @@ const ITEMS: GuideItem[] = [
     title: 'Run live solve / Preview field',
     what: 'Starts a real OpenFOAM solve when the solver is available; otherwise renders a synthetic field preview.',
     how: [
-      'Press the button. A live solve queues, meshes, solves, then post-processes.',
-      'Watch the job steps and telemetry below the button while it runs.',
+      'On a public static page the sidebar shows “Connect local backend” first. After connecting, press “Run live solve” (solver available) or “Preview field” (synthetic preview).',
+      'A live solve queues, meshes, solves, then post-processes. Watch the job steps and telemetry below the button while it runs.',
     ],
     note: 'External bluff-body cases use snappyHexMesh and take several minutes; the 2D channel case is about 30 seconds.',
   },
@@ -558,13 +558,6 @@ const ITEMS: GuideItem[] = [
     title: 'Top navigation',
     what: 'The persistent bar with the menu (☰), the brand, and links to Lab, Guide, Projects, README, and GitHub.',
     how: ['Use it to jump between sections. On any screen the ☰ opens the sidebar.'],
-  },
-  {
-    id: 'hero-tabs',
-    area: 'start',
-    title: 'Overview and 3D Lab',
-    what: 'The two home views: a light 3D scene and the full scientific lab.',
-    how: ['Switch with the tabs or the “Open 3D CFD Lab” link. The Lab loads on first use, then stays warm.'],
   },
   {
     id: 'footer',

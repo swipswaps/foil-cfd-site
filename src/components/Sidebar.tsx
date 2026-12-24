@@ -108,7 +108,7 @@ export function Sidebar({
       : cfdJobStatus === 'running'
       ? 1
       : cfdJobStatus === 'completed'
-      ? 2
+      ? STEPS.length
       : -1;
   const externalCase = cfdCase?.external_aero === true;
   const caseLabel = cfdCase?.label ?? 'Bundled 2D channel case';
@@ -151,20 +151,20 @@ export function Sidebar({
           <button type="button" className="sidebar-reset" onClick={onRotationReset}>Reset</button>
         </div>
         <div className="rot-slider">
-          <label>Pitch (Z)</label>
-          <input type="range" min={-180} max={180} step={1} value={rotationZ}
+          <label htmlFor="rot-pitch">Pitch (Z)</label>
+          <input id="rot-pitch" type="range" min={-180} max={180} step={1} value={rotationZ}
             onChange={(e) => onRotationChange('z', Number(e.target.value))} />
           <span>{rotationZ.toFixed(0)}°</span>
         </div>
         <div className="rot-slider">
-          <label>Yaw (Y)</label>
-          <input type="range" min={-180} max={180} step={1} value={rotationY}
+          <label htmlFor="rot-yaw">Yaw (Y)</label>
+          <input id="rot-yaw" type="range" min={-180} max={180} step={1} value={rotationY}
             onChange={(e) => onRotationChange('y', Number(e.target.value))} />
           <span>{rotationY.toFixed(0)}°</span>
         </div>
         <div className="rot-slider">
-          <label>Roll (X)</label>
-          <input type="range" min={-180} max={180} step={1} value={rotationX}
+          <label htmlFor="rot-roll">Roll (X)</label>
+          <input id="rot-roll" type="range" min={-180} max={180} step={1} value={rotationX}
             onChange={(e) => onRotationChange('x', Number(e.target.value))} />
           <span>{rotationX.toFixed(0)}°</span>
         </div>
@@ -437,7 +437,7 @@ export function Sidebar({
           <span className="cad-status">Checking local editor…</span>
         ) : (
           <div className="cad-offline">
-            <span className="cad-status">Local CAD editor not detected.</span>
+            <span className="cad-status">Optional local CAD editor (SketchForge-3D) not detected.</span>
             <button type="button" className="upload-btn" onClick={onCadRetry}>Retry</button>
             <details className="self-host">
               <summary>Self-host the editor</summary>
@@ -449,7 +449,7 @@ export function Sidebar({
         )}
       </div>
 
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" aria-label="Sidebar sections">
         <a href="#top" onClick={onClose}>Overview</a>
         <a href="#cfd" onClick={onClose}>CFD Lab</a>
         <a href="#guide" onClick={onClose}>Guide</a>

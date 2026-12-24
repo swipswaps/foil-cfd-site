@@ -112,8 +112,8 @@ function fitIso(renderer: RendererLike) {
   const cam = renderer.getActiveCamera();
   const offset = size * 0.8;
   cam.setFocalPoint(cx, cy, cz);
-  cam.setPosition(cx + offset, cy - offset, cz + offset);
-  cam.setViewUp(0, 0, 1);
+  cam.setPosition(cx + offset, cy + offset * 0.7, cz + offset);
+  cam.setViewUp(0, 1, 0);
   renderer.resetCameraClippingRange();
 }
 
@@ -123,7 +123,7 @@ function fitOrtho(renderer: RendererLike, mode: 'top' | 'side') {
   cam.setFocalPoint(cx, cy, cz);
   if (mode === 'top') {
     cam.setPosition(cx, cy + size, cz);
-    cam.setViewUp(0, 0, -1);
+    cam.setViewUp(1, 0, 0);
   } else {
     cam.setPosition(cx + size, cy, cz);
     cam.setViewUp(0, 1, 0);
@@ -281,11 +281,7 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
     const actor = vtkActor.newInstance();
     actor.setMapper(mapper);
     actor.getProperty().setLineWidth(2);
-    actor.setOrientation(
-      (rotationX * 180) / Math.PI,
-      (rotationY * 180) / Math.PI,
-      (rotationZ * 180) / Math.PI,
-    );
+    actor.setOrientation(rotationX, rotationY, rotationZ);
     vtk.view.getRenderer().addActor(actor);
     glyphRef.current = { actor, mapper, ctf };
     setVectorScale({ lo: 0, hi: maxU });
@@ -490,7 +486,10 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
         const data = vtk.reader.getOutputData(0);
         if (!data) throw new Error('VTK dataset empty');
         const pd = data.getPointData();
-        const arrays = pd.getArrays().filter((a: VtkArrayLike) => !/(^Umag$|_mag$)/.test(a.getName()));
+        const arrays = pd.getArrays().filter((a: VtkArrayLike) => {
+          const name = a.getName();
+          return !/(^Umag$|_mag$)/.test(name) && !/^vtk/i.test(name);
+        });
         const available: FieldInfo[] = orderFields(
           arrays.map((a: VtkArrayLike) => {
             const comps = typeof a.getNumberOfComponents === 'function' ? a.getNumberOfComponents() : 1;
@@ -580,16 +579,8 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
   useEffect(() => {
     const vtk = vtkRef.current;
     if (!vtk) return;
-    vtk.actor.setOrientation(
-      (rotationX * 180) / Math.PI,
-      (rotationY * 180) / Math.PI,
-      (rotationZ * 180) / Math.PI,
-    );
-    glyphRef.current?.actor.setOrientation(
-      (rotationX * 180) / Math.PI,
-      (rotationY * 180) / Math.PI,
-      (rotationZ * 180) / Math.PI,
-    );
+    vtk.actor.setOrientation(rotationX, rotationY, rotationZ);
+    glyphRef.current?.actor.setOrientation(rotationX, rotationY, rotationZ);
     vtk.view.getRenderWindow().render();
     projectProbe();
   }, [rotationX, rotationY, rotationZ]);
@@ -653,21 +644,27 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
     if (!data) return;
     const pts = data.getPoints().getData();
     const pd = data.getPointData();
-    const fields = fieldsRef.current;
+    const entries = fieldsRef.current
+      .map((f) => {
+        const arr = pd.getArrayByName(f.name);
+        if (!arr) return null;
+        const comps = typeof arr.getNumberOfComponents === 'function'
+          ? arr.getNumberOfComponents()
+          : f.kind === 'vector' ? 3 : 1;
+        return { f, arr, comps };
+      })
+      .filter((entry): entry is { f: FieldInfo; arr: VtkArrayLike; comps: number } => Boolean(entry));
     const suffixes = ['x', 'y', 'z'];
     const columns = ['x', 'y', 'z'];
-    for (const f of fields) {
-      const arr = pd.getArrayByName(f.name);
-      if (!arr) continue;
+    for (const { f, comps } of entries) {
       if (f.kind === 'vector') {
-        const comps = typeof arr.getNumberOfComponents === 'function' ? arr.getNumberOfComponents() : 3;
         for (let c = 0; c < comps; c += 1) columns.push(`${f.name}${suffixes[c] ?? c}`);
       } else {
         columns.push(f.name);
       }
     }
-    const cell = (arr: VtkArrayLike | null, tuple: number, component: number) => {
-      const v = arr ? arr.getComponent(tuple, component) : Number.NaN;
+    const cell = (arr: VtkArrayLike, tuple: number, component: number) => {
+      const v = arr.getComponent(tuple, component);
       return Number.isFinite(v) ? String(v) : 'na';
     };
     const rows: string[] = [];
@@ -683,11 +680,8 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
         String(pts[i * 3 + 1]),
         String(pts[i * 3 + 2]),
       ];
-      for (const f of fields) {
-        const arr = pd.getArrayByName(f.name);
-        if (!arr) continue;
+      for (const { f, arr, comps } of entries) {
         if (f.kind === 'vector') {
-          const comps = typeof arr.getNumberOfComponents === 'function' ? arr.getNumberOfComponents() : 3;
           for (let c = 0; c < comps; c += 1) values.push(cell(arr, i, c));
         } else {
           values.push(cell(arr, i, 0));
@@ -921,7 +915,7 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
       </span>
       <div
         className="cfd-vtk-canvas"
-        role="img"
+        role="group"
         aria-label={`3D CFD surface, colour by ${field}. Click the surface to probe the available fields.`}
         tabIndex={0}
         onKeyDown={onKeyDown}

@@ -101,6 +101,7 @@ export interface JobEvent {
 export interface JobTelemetry {
   status?: string;
   tool?: string | null;
+  synthetic?: boolean;
   progress?: JobProgress | null;
   system?: JobSystem | null;
   stalled?: boolean;
