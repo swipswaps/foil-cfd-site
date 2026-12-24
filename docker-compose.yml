@@ -5,6 +5,10 @@ services:
       dockerfile: Dockerfile
     image: foil-cfd-site-backend:light
     container_name: foil-cfd-site-backend
+    environment:
+      FOIL_MAX_JOBS: "${FOIL_MAX_JOBS:-32}"
+      FOIL_JOB_TTL_DAYS: "${FOIL_JOB_TTL_DAYS:-7}"
+      FOIL_MAX_CONCURRENT_SOLVES: "${FOIL_MAX_CONCURRENT_SOLVES:-1}"
     restart: unless-stopped
     ports:
       - "127.0.0.1:8002:8000"
