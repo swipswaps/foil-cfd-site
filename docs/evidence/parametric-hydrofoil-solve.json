@@ -1,0 +1,32 @@
+{
+  "job_id": "5f2dc39d-a743-4e9a-b5a4-f5a712d3edeb",
+  "measured_at": "2026-12-25T19:31:15Z",
+  "host": "192.168.4.24",
+  "case_id": "hydrofoil",
+  "source": "OpenFOAM v2312 simpleFoam + snappyHexMesh",
+  "parametric": true,
+  "requested_spec": {
+    "span_m": 0.92,
+    "chord_m": 0.14,
+    "aoa_deg": 4.5,
+    "speed_ms": 10.29,
+    "depth_m": 0.65,
+    "water_temp_c": 18,
+    "salinity_psu": 35,
+    "mesh_level": 2,
+    "iterations": 60
+  },
+  "generated_area_m2": 0.1288,
+  "mesh_cells": 64160,
+  "mesh_points": 72592,
+  "mesh_ok": true,
+  "solver_iterations": 60,
+  "coefficient_file_Cd": 0.05170666333333333,
+  "coefficient_file_Cl": 0.38356746666666675,
+  "last_force_row_Cd": 0.05189832958242263,
+  "last_force_row_Cl": 0.38341480517904225,
+  "forces_drag_n": 363.06597,
+  "forces_lift_n": 2682.261053,
+  "surface_vtp_bytes": 742841,
+  "note": "Real OpenFOAM run of a generated parametric NACA 0012 case (0.92 m span x 0.14 m chord, 4.5 deg, 10.29 m/s). 60 iterations only; not a converged design study. Analysis source=openfoam and force coefficients match the case Aref 0.1288 m^2."
+}

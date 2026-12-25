@@ -19,7 +19,7 @@ test.use({ video: { mode: 'on', size: { width: 1280, height: 800 } } });
 
 test.describe('CI computer-use UX audit', () => {
   test('guided hydrofoil deliverable, lab handoff, a11y and responsive layout', async ({ page }, testInfo) => {
-    test.setTimeout(180_000);
+    test.setTimeout(420_000);
     const dir = testInfo.outputPath('ux-audit');
     mkdirSync(dir, { recursive: true });
     const errors: string[] = [];
@@ -42,7 +42,7 @@ test.describe('CI computer-use UX audit', () => {
     await intentGuide.getByRole('radio', { name: /^Maximize cruise efficiency/ }).check();
     await expect(intentGuide.locator('[role="status"]')).toContainText(/Best non-cavitating L\/D/i);
     await intentGuide.getByRole('radio', { name: /^Produce a solver-ready 3D case/ }).check();
-    await expect(intentGuide.locator('[role="status"]')).toContainText(/Study geometry differs from the fixed verified 3D case/i);
+    await expect(intentGuide.locator('[role="status"]')).toContainText(/Live solve generates a parametric NACA 0012 case from these inputs/i);
     await intentGuide.getByRole('radio', { name: /^e-Foil Cruiser/ }).check();
     await expect(workbench.getByRole('heading', { name: /Design study: e-Foil Cruiser/i })).toBeVisible();
     await intentGuide.getByRole('radio', { name: /^Clear lift, drag and cavitation/ }).check();
@@ -81,10 +81,50 @@ test.describe('CI computer-use UX audit', () => {
     expect(manifestData.intent.deliverableLabel).toBe('Screening report + envelope');
     await page.screenshot({ path: join(dir, '04-preflight-report.png'), fullPage: false });
 
+    const gciPanel = workbench.locator('.hydro-gci-panel');
+    await gciPanel.getByRole('button', { name: 'Run GCI (3 meshes)' }).click();
+    await expect(gciPanel).toContainText(/GCI COMPLETE|GCI INCONCLUSIVE/i, { timeout: 20_000 });
+    await expect(gciPanel).toContainText(/SYNTHETIC PREVIEW/i);
+    expect(await gciPanel.locator('tbody tr').count()).toBe(3);
+    await gciPanel.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(dir, '07-gci-panel.png'), fullPage: false });
+
+    await workbench.getByLabel('Trade-study candidate name').fill('Baseline e-foil');
+    await workbench.getByRole('button', { name: 'Save design to trade study' }).click();
+    await expect(workbench).toContainText(/1 candidate saved · GCI attached/i);
+    await workbench.getByRole('button', { name: 'Geometry', exact: true }).click();
+    await workbench.getByRole('spinbutton', { name: /Mean chord/ }).fill('0.16');
+    await workbench.getByRole('button', { name: 'Solver & report' }).click();
+    await workbench.getByLabel('Trade-study candidate name').fill('Larger chord');
+    await workbench.getByRole('button', { name: 'Save design to trade study' }).click();
+    await expect(workbench).toContainText(/2 candidates saved/i);
+
+    const trade = page.locator('.hydro-trade-study');
+    await expect(trade.getByRole('table', { name: 'Trade-study comparison table' })).toBeVisible();
+    expect(await trade.locator('tbody tr').count()).toBe(2);
+    await expect(trade).toContainText('Baseline e-foil');
+    await expect(trade).toContainText('Larger chord');
+    await expect(trade).toContainText('best');
+    await expect(trade.getByRole('img', { name: 'Best L/D by candidate' })).toBeVisible();
+    const comparisonCsv = page.waitForEvent('download');
+    await trade.getByRole('button', { name: 'Export comparison CSV' }).click();
+    const comparisonCsvText = readFileSync((await (await comparisonCsv).path())!, 'utf8');
+    expect(comparisonCsvText).toContain('Baseline e-foil');
+    expect(comparisonCsvText).toContain('Larger chord');
+    const comparisonHtml = page.waitForEvent('download');
+    await trade.getByRole('button', { name: 'Export comparison HTML' }).click();
+    const comparisonHtmlText = readFileSync((await (await comparisonHtml).path())!, 'utf8');
+    expect(comparisonHtmlText).toContain('Hydrofoil Trade Study Comparison');
+    await trade.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(dir, '08-trade-study.png'), fullPage: false });
+
     const hydroAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(hydroAxe.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([]);
 
-    await workbench.getByRole('link', { name: /Open 3D Lab with study inputs/i }).click();
+    await Promise.all([
+      page.waitForURL(/index\.html/, { timeout: 20_000 }),
+      workbench.getByRole('link', { name: /Open 3D Lab with study inputs/i }).click(),
+    ]);
     const banner = page.locator('.cfd-study-banner');
     await expect(banner).toBeVisible({ timeout: 30_000 });
     await expect(banner).toContainText('Study inputs received: e-Foil Cruiser');

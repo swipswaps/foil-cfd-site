@@ -46,9 +46,9 @@ export function StudyDeliverable({ brief, fromUrl, dismissed, onDismiss, solverR
           <p>
             Your study: {brief.spanMeters.toFixed(2)} m span × {brief.chordMeters.toFixed(2)} m chord,
             {brief.aoaDeg.toFixed(1)}° alpha, {brief.speedKnotsMin}–{brief.speedKnotsMax} kt,
-            {brief.depthMeters.toFixed(2)} m depth. The live 3D case is fixed at
-            {SOLVER_CASE_FACT.spanM} m × {SOLVER_CASE_FACT.chordM} m, {SOLVER_CASE_FACT.aoaDeg}°,
-            {(SOLVER_CASE_FACT.speedMs / 0.514444).toFixed(1)} kt; those numbers do not transfer automatically.
+            {brief.depthMeters.toFixed(2)} m depth. Live solve generates a parametric NACA 0012 case from these inputs.
+            The verified reference case is {SOLVER_CASE_FACT.spanM} m × {SOLVER_CASE_FACT.chordM} m, {SOLVER_CASE_FACT.aoaDeg}°,
+            {(SOLVER_CASE_FACT.speedMs / 0.514444).toFixed(1)} kt; its coefficients do not transfer automatically.
           </p>
           <ul>
             {compatibility.deltas.map((d) => (

@@ -16,7 +16,7 @@ import { buildLabSearch, parseLabUrl } from './lib/labUrl';
 import type { ProbeSample } from './lib/probe';
 import type { JobAnalysis, JobTelemetry } from './lib/analysis';
 import { fetchCases, type CaseInfo } from './lib/cases';
-import { STUDY_USE_CASES, normalizeStudyBrief, type SolverRunSummary, type StudyBrief } from './lib/study';
+import { STUDY_USE_CASES, normalizeStudyBrief, specFromBrief, type SolverRunSummary, type StudyBrief } from './lib/study';
 
 export type CfdField = string;
 
@@ -383,10 +383,13 @@ export default function App() {
     const caseId = cfdCaseId || (backend.solverAvailable ? 'hydrofoil' : 'naca0012');
     setCfdJobCaseId(caseId);
     try {
+      const requestBody = caseId === 'hydrofoil'
+        ? { case_id: caseId, hydrofoil: specFromBrief(studyBrief, 300) }
+        : { case_id: caseId };
       const res = await backendFetch(`${backend.backendOrigin}/api/solve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ case_id: caseId }),
+        body: JSON.stringify(requestBody),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -439,23 +442,21 @@ export default function App() {
   const cfdJobCase = cfdCases.find((c) => c.case_id === cfdJobCaseId) ?? null;
   const externalJob = Boolean(cfdJobCase?.external_aero);
   const studyFromUrl = Boolean(initialUrl.useCase || initialUrl.span || initialUrl.chord || initialUrl.aoa);
-  const studyBrief = useMemo<StudyBrief>(() => {
-    const base = STUDY_USE_CASES[initialUrl.useCase ?? 'e-foil'];
-    return normalizeStudyBrief({
-      ...base,
-      craftMassKg: initialUrl.mass ?? base.craftMassKg,
-      speedKnotsMin: initialUrl.sMin ?? base.speedKnotsMin,
-      speedKnotsMax: initialUrl.sMax ?? Math.max(base.speedKnotsMax, (initialUrl.sMin ?? base.speedKnotsMin) + 1),
-      depthMeters: initialUrl.depth ?? base.depthMeters,
-      waterTempC: initialUrl.temp ?? base.waterTempC,
-      salinityPsu: initialUrl.salinity ?? base.salinityPsu,
-      spanMeters: initialUrl.span ?? base.spanMeters,
-      chordMeters: initialUrl.chord ?? base.chordMeters,
-      aoaDeg: initialUrl.aoa ?? base.aoaDeg,
-      intentDecision: initialUrl.decision ?? base.intentDecision,
-      intentDeliverable: initialUrl.deliverable ?? base.intentDeliverable,
-    });
-  }, [initialUrl]);
+  const baseStudy = STUDY_USE_CASES[initialUrl.useCase ?? 'e-foil'];
+  const studyBrief: StudyBrief = normalizeStudyBrief({
+    ...baseStudy,
+    craftMassKg: initialUrl.mass ?? baseStudy.craftMassKg,
+    speedKnotsMin: initialUrl.sMin ?? baseStudy.speedKnotsMin,
+    speedKnotsMax: initialUrl.sMax ?? Math.max(baseStudy.speedKnotsMax, (initialUrl.sMin ?? baseStudy.speedKnotsMin) + 1),
+    depthMeters: initialUrl.depth ?? baseStudy.depthMeters,
+    waterTempC: initialUrl.temp ?? baseStudy.waterTempC,
+    salinityPsu: initialUrl.salinity ?? baseStudy.salinityPsu,
+    spanMeters: initialUrl.span ?? baseStudy.spanMeters,
+    chordMeters: initialUrl.chord ?? baseStudy.chordMeters,
+    aoaDeg: initialUrl.aoa ?? baseStudy.aoaDeg,
+    intentDecision: initialUrl.decision ?? baseStudy.intentDecision,
+    intentDeliverable: initialUrl.deliverable ?? baseStudy.intentDeliverable,
+  });
   const solverRun = useMemo<SolverRunSummary | null>(() => {
     if (cfdJobStatus !== 'completed' || !cfdJobId || !cfdAnalysis) return null;
     return {

@@ -509,6 +509,29 @@ const ITEMS: GuideItem[] = [
     note: 'Deduction is screening guidance only; it does not remove the simulation and certification limits.',
   },
   {
+    id: 'hydro-gci',
+    area: 'hydro',
+    title: 'Mesh convergence (GCI)',
+    what: 'Runs three nested meshes for the current geometry and reports order p, GCI fine %, extrapolated Cd, and asymptotic ratio, or an honest inconclusive warning.',
+    how: [
+      'Open Solver & report and press Run GCI (3 meshes).',
+      'On the light/preview backend the result is labelled Synthetic preview · not OpenFOAM; on the host it runs blockMesh, snappyHexMesh, checkMesh and simpleFoam on levels 1-3.',
+      'Read warnings; change geometry or iteration count and rerun if the asymptotic range check fails.',
+    ],
+    note: 'GCI checks discretization sensitivity only; it does not validate turbulence, cavitation, or geometry.',
+  },
+  {
+    id: 'hydro-trade',
+    area: 'hydro',
+    title: 'Trade-study comparison (2C)',
+    what: 'Compares saved design candidates across envelope clearance, best L/D, max safe speed, lift target, and GCI.',
+    how: [
+      'In Solver & report name the design and press Save design to trade study, then vary span, chord, pitch, or use-case and save another.',
+      'Open Trade-study comparison (2C) for best markers, the best-L/D chart, Load/Remove actions, and Export comparison CSV/HTML/JSON.',
+    ],
+    note: 'Saved candidates are screening designs; solver coefficients are attached only by a completed GCI/job run.',
+  },
+  {
     id: 'hydro-presets',
     area: 'hydro',
     title: 'Hydro presets',

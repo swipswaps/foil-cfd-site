@@ -216,7 +216,7 @@ export const SOLVER_CASE_FACT: SolverCaseFact = {
   note: 'Steady RANS screening evidence only; not cavitation, structural, or class certification.',
 };
 
-const KNOT_TO_MS = 0.514444;
+export const KNOT_TO_MS = 0.514444;
 const GRAVITY = 9.80665;
 
 export function waterDensity(tempC: number, salinityPsu: number): number {
@@ -293,9 +293,9 @@ export function caseCompatibility(brief: StudyBrief, fact: SolverCaseFact = SOLV
     within: Math.abs(c.study - c.solver) <= Math.max(c.tol, Math.abs(c.solver) * c.tol),
   }));
   const caveats = [
-    'The live 3D case uses a fixed NACA 0012 wing, not the study geometry.',
-    'The live case has no free surface, ventilation, cavitation model, or strut/tail.',
-    'Submergence depth changes the cavitation screening number but not the solved mesh.',
+    'Live solve generates a parametric NACA 0012 case from the study span, chord, pitch, speed, and water properties; it is a new case, not the verified reference.',
+    'The verified reference remains NACA 0012 at 1 m chord, 2 m span, 4 degrees, 11.3 m/s; do not transfer its coefficients automatically.',
+    'Submergence depth changes the cavitation screening number; the RANS mesh has no free surface or ventilation.',
     'No structural, material, or class-rule check is included.',
   ];
   return {
@@ -341,8 +341,8 @@ export function deduceIntent(brief: StudyBrief): DeducedIntent {
       : `No screened point clears cavitation; highest raw L/D is ${bestLd.ldRatio.toFixed(1)} but the envelope needs revision.`;
   } else if (brief.intentDecision === 'solver-ready') {
     summary = compatibility.withinVerifiedEnvelope
-      ? 'Study geometry is within the verified 3D NACA 0012 envelope; the fixed solver case is a fair screening reference.'
-      : 'Study geometry differs from the fixed verified 3D case; do not transfer its coefficients to this design.';
+      ? 'Study geometry matches the verified 3D reference; the live solve still generates and runs its own parametric case.'
+      : 'Live solve generates a parametric NACA 0012 case from these inputs; verified reference coefficients are not transferred.';
   } else {
     summary = `${safe.length}/${envelope.length} envelope points clear cavitation and ${liftMet}/${envelope.length} meet the ${requiredLiftN(brief).toFixed(0)} N lift target.`;
   }
@@ -353,11 +353,11 @@ export function deduceIntent(brief: StudyBrief): DeducedIntent {
     brief.intentDeliverable === 'report'
       ? 'Export the envelope CSV, HTML screening report and JSON manifest.'
       : brief.intentDeliverable === 'solver'
-        ? 'Review the preflight, export the report, then run the verified 3D case in the Lab.'
-        : 'Compute the envelope, export the screening report, then open the 3D Lab with these inputs.';
+        ? 'Review the preflight, run the GCI mesh study, then solve the generated parametric case in the Lab.'
+        : 'Compute the envelope, export the screening report, then run GCI and the parametric 3D case.';
   const caveat =
     brief.intentDecision === 'solver-ready' && !compatibility.withinVerifiedEnvelope
-      ? 'The fixed 3D case differs from this study geometry; parametric case generation is still outstanding.'
+      ? 'Parametric case generation is available; mesh convergence, experiment, and class checks remain outstanding.'
       : 'Screening only: no cavitation extent, structural, or class-rule certification is implied.';
   return {
     decisionLabel: decision.label,
@@ -594,4 +594,238 @@ export function downloadBlob(content: string, filename: string, mime: string): v
 
 export function slugify(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+export interface HydrofoilApiSpec {
+  span_m: number;
+  chord_m: number;
+  aoa_deg: number;
+  speed_ms: number;
+  depth_m: number;
+  water_temp_c: number;
+  salinity_psu: number;
+  mesh_level: number;
+  iterations: number;
+}
+
+export function specFromBrief(brief: StudyBrief, iterations = 300): HydrofoilApiSpec {
+  const designSpeedKnots = (brief.speedKnotsMin + brief.speedKnotsMax) / 2;
+  return {
+    span_m: brief.spanMeters,
+    chord_m: brief.chordMeters,
+    aoa_deg: brief.aoaDeg,
+    speed_ms: Number((designSpeedKnots * KNOT_TO_MS).toFixed(3)),
+    depth_m: brief.depthMeters,
+    water_temp_c: brief.waterTempC,
+    salinity_psu: brief.salinityPsu,
+    mesh_level: 2,
+    iterations,
+  };
+}
+
+export interface GciLevel {
+  level: number;
+  cells: number;
+  h_m?: number;
+  cd: number;
+  cl: number;
+  mesh_ok: boolean;
+  iterations?: number;
+  elapsed_s?: number;
+  synthetic?: boolean;
+}
+
+export interface GciField {
+  status: string;
+  field?: string;
+  fine?: number;
+  medium?: number;
+  coarse?: number;
+  r21?: number;
+  r32?: number;
+  order?: number;
+  extrapolated?: number;
+  gci_fine_percent?: number;
+  gci_medium_percent?: number;
+  asymptotic_ratio?: number | null;
+  monotonic?: boolean;
+  converged?: boolean;
+  warning?: string | null;
+}
+
+export interface GciResult {
+  status: string;
+  synthetic?: boolean;
+  method?: string;
+  note?: string;
+  geometry?: Partial<HydrofoilApiSpec>;
+  iterations?: number;
+  levels: GciLevel[];
+  gci?: { cd?: GciField; cl?: GciField };
+  limitations?: string[];
+  root?: string;
+}
+
+export interface TradeMetrics {
+  totalPoints: number;
+  safePoints: number;
+  liftMet: number;
+  maxSafeKnots: number | null;
+  bestLd: number;
+  bestLdKnots: number;
+  bestLdAoa: number;
+  requiredLiftN: number;
+  areaM2: number;
+  aspectRatio: number;
+  deducedDecision: string;
+  deducedDeliverable: string;
+  deducedSummary: string;
+  gciCdPercent: number | null;
+  gciOrder: number | null;
+  gciStatus: string | null;
+  gciSynthetic: boolean | null;
+}
+
+export interface TradeStudyCandidate {
+  id: string;
+  name: string;
+  createdAt: string;
+  brief: StudyBrief;
+  verdictLevel: 'pass' | 'caution' | 'fail';
+  verdictText: string;
+  metrics: TradeMetrics;
+}
+
+export function gciFieldLabel(level: string): string {
+  if (level === 'pass' || level === 'ok' || level === 'completed') return 'PASS';
+  if (level === 'caution' || level === 'inconclusive') return 'CAUTION';
+  return 'FAIL';
+}
+
+export function makeTradeCandidate(
+  brief: StudyBrief,
+  name: string,
+  gci: GciResult | null = null,
+  existing?: { id?: string; createdAt?: string },
+): TradeStudyCandidate {
+  const normalized = normalizeStudyBrief(brief);
+  const envelope = buildOperatingEnvelope(normalized);
+  const compatibility = caseCompatibility(normalized);
+  const verdict = studyVerdict(normalized, envelope, compatibility);
+  const deduced = deduceIntent(normalized);
+  const safe = envelope.filter((p) => !p.cavitating);
+  const pool = safe.length ? safe : envelope;
+  const bestLd = pool.reduce((best, p) => (p.ldRatio > best.ldRatio ? p : best), pool[0]);
+  const bestSafe = safe.reduce((best, p) => (p.speedKnots > best.speedKnots ? p : best), safe[0] ?? envelope[0]);
+  const m = computeHydroMetrics({
+    speedKnots: (normalized.speedKnotsMin + normalized.speedKnotsMax) / 2,
+    aoaDeg: normalized.aoaDeg,
+    depthMeters: normalized.depthMeters,
+    spanMeters: normalized.spanMeters,
+    chordMeters: normalized.chordMeters,
+    waterTempC: normalized.waterTempC,
+    salinityPsu: normalized.salinityPsu,
+  });
+  const cdGci = gci?.gci?.cd;
+  return {
+    id: existing?.id ?? `design-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    name: name.trim().slice(0, 60) || normalized.label,
+    createdAt: existing?.createdAt ?? new Date().toISOString(),
+    brief: normalized,
+    verdictLevel: verdict.level,
+    verdictText: verdict.text,
+    metrics: {
+      totalPoints: envelope.length,
+      safePoints: safe.length,
+      liftMet: envelope.filter((p) => p.meetsLiftTarget).length,
+      maxSafeKnots: safe.length ? bestSafe.speedKnots : null,
+      bestLd: bestLd.ldRatio,
+      bestLdKnots: bestLd.speedKnots,
+      bestLdAoa: bestLd.aoaDeg,
+      requiredLiftN: requiredLiftN(normalized),
+      areaM2: m.area,
+      aspectRatio: m.aspectRatio,
+      deducedDecision: deduced.decisionLabel,
+      deducedDeliverable: deduced.deliverableLabel,
+      deducedSummary: deduced.summary,
+      gciCdPercent: typeof cdGci?.gci_fine_percent === 'number' ? cdGci.gci_fine_percent : null,
+      gciOrder: typeof cdGci?.order === 'number' ? cdGci.order : null,
+      gciStatus: gci ? gci.status : null,
+      gciSynthetic: gci ? Boolean(gci.synthetic) : null,
+    },
+  };
+}
+
+export function normalizeTradeCandidates(raw: unknown): TradeStudyCandidate[] {
+  if (!Array.isArray(raw)) return [];
+  const out: TradeStudyCandidate[] = [];
+  for (const item of raw.slice(0, 24)) {
+    if (!item || typeof item !== 'object') continue;
+    const record = item as Partial<TradeStudyCandidate>;
+    if (!record.brief || typeof record.brief !== 'object') continue;
+    const name = typeof record.name === 'string' && record.name.trim() ? record.name : 'Design';
+    const candidate = makeTradeCandidate(record.brief as StudyBrief, name, null, {
+      id: typeof record.id === 'string' ? record.id : undefined,
+      createdAt: typeof record.createdAt === 'string' ? record.createdAt : undefined,
+    });
+    const saved = record.metrics;
+    if (saved && typeof saved === 'object') {
+      candidate.metrics.gciCdPercent = typeof saved.gciCdPercent === 'number' ? saved.gciCdPercent : null;
+      candidate.metrics.gciOrder = typeof saved.gciOrder === 'number' ? saved.gciOrder : null;
+      candidate.metrics.gciStatus = typeof saved.gciStatus === 'string' ? saved.gciStatus : null;
+      candidate.metrics.gciSynthetic = typeof saved.gciSynthetic === 'boolean' ? saved.gciSynthetic : null;
+    }
+    out.push(candidate);
+  }
+  return out;
+}
+
+export function tradeCandidatesCsv(candidates: TradeStudyCandidate[]): string {
+  const header = [
+    'name', 'created_at', 'use_case', 'verdict', 'safe_points', 'total_points', 'lift_met',
+    'max_safe_kt', 'best_ld', 'best_ld_kt', 'best_ld_aoa_deg', 'required_lift_n', 'area_m2',
+    'aspect_ratio', 'gci_cd_percent', 'gci_order', 'gci_status', 'gci_synthetic',
+    'span_m', 'chord_m', 'aoa_deg', 'speed_min_kt', 'speed_max_kt', 'depth_m',
+    'water_temp_c', 'salinity_psu', 'craft_mass_kg',
+  ];
+  const rows = candidates.map((c) => {
+    const v = [
+      c.name, c.createdAt, c.brief.useCase, c.verdictLevel, c.metrics.safePoints, c.metrics.totalPoints,
+      c.metrics.liftMet, c.metrics.maxSafeKnots, c.metrics.bestLd, c.metrics.bestLdKnots,
+      c.metrics.bestLdAoa, c.metrics.requiredLiftN, c.metrics.areaM2, c.metrics.aspectRatio,
+      c.metrics.gciCdPercent, c.metrics.gciOrder, c.metrics.gciStatus, c.metrics.gciSynthetic,
+      c.brief.spanMeters, c.brief.chordMeters, c.brief.aoaDeg, c.brief.speedKnotsMin,
+      c.brief.speedKnotsMax, c.brief.depthMeters, c.brief.waterTempC, c.brief.salinityPsu,
+      c.brief.craftMassKg,
+    ];
+    return v.map((value) => {
+      if (typeof value === 'number') return value.toFixed(4).replace(/\.?0+$/, '');
+      if (value === null || value === undefined) return '';
+      return `"${String(value).replace(/"/g, '""')}"`;
+    }).join(',');
+  });
+  return `${header.join(',')}\n${rows.join('\n')}\n`;
+}
+
+export function tradeCandidatesHtml(candidates: TradeStudyCandidate[]): string {
+  const rows = candidates.map((c) => `<tr>
+<td>${esc(c.name)}</td><td>${esc(c.brief.useCase)}</td>
+<td>${c.brief.spanMeters.toFixed(2)} × ${c.brief.chordMeters.toFixed(2)} m</td>
+<td>${c.brief.aoaDeg.toFixed(1)}°</td><td>${esc(c.verdictLevel)}</td>
+<td>${c.metrics.safePoints}/${c.metrics.totalPoints}</td>
+<td>${c.metrics.maxSafeKnots !== null ? c.metrics.maxSafeKnots.toFixed(1) : '—'}</td>
+<td>${c.metrics.bestLd.toFixed(1)} @ ${c.metrics.bestLdKnots.toFixed(1)} kt</td>
+<td>${c.metrics.gciCdPercent !== null ? c.metrics.gciCdPercent.toFixed(2) + '%' : '—'}</td>
+<td>${c.metrics.gciOrder !== null ? c.metrics.gciOrder.toFixed(2) : '—'}</td>
+</tr>`).join('\n');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hydrofoil Trade Study Comparison</title>
+<style>body{margin:0;background:#061320;color:#E2F4FF;font:14px/1.55 Inter,system-ui,sans-serif}main{max-width:1080px;margin:0 auto;padding:32px 24px}
+h1{color:#F0F9FF}h2{color:#38BDF8;font-size:1.05rem}table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left;padding:8px;border-bottom:1px solid #16324F}th{color:#7DD3FC}
+p{color:#B8D8E6}footer{margin-top:28px;border-top:1px solid #16324F;padding-top:14px;color:#7FB6D4;font-size:.8rem}</style></head>
+<body><main><h1>Hydrofoil Trade Study Comparison</h1>
+<p>Generated ${esc(new Date().toISOString())} · FOIL.CFD · ${candidates.length} candidate design(s) · screening evidence only, not a design or class certification.</p>
+<table><thead><tr><th>Candidate</th><th>Use case</th><th>Span × chord</th><th>α</th><th>Verdict</th><th>Safe pts</th><th>Max safe kt</th><th>Best L/D</th><th>GCI Cd</th><th>Order p</th></tr></thead>
+<tbody>${rows}</tbody></table>
+<footer>Sources: MIT OCW 2.23 Hydrofoils and Propellers; ASME V&amp;V 20; ITTC 7.5-03-01-01 uncertainty guidance; HISWA 2024 Foil Design JIP. Screening only; verify with mesh convergence, experiment, structural and class checks.</footer>
+</main></body></html>`;
 }
