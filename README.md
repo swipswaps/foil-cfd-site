@@ -141,9 +141,12 @@ work to make it a real solver-backed tool, in the order it happened:
     skill from 4.5.2 to 4.13.20 (project and user installs), all npm packages to
     current versions (Vite 8.4.6, vtk.js 38.3.3, Playwright 1.66.1, oxlint 1.99.0,
     TypeScript 7.1.2, three 0.188.0), and the Python backend requirements (FastAPI
-    0.162.5, PyVista 0.49.3, VTK 9.7.3, NumPy 2.2.6, uvicorn 0.54.0, pydantic
-    2.14.4). Re-recorded `scripts/bundle-budget.json` for the vtk.js gzip increase,
-    and wired `UX-AUDIT-001` into CI with committed screenshots and video.
+    0.162.5, uvicorn 0.54.0, pydantic 2.14.4). The native C-extension trio
+    (PyVista 0.43.5, VTK 9.3.1, NumPy 1.26.4) is deliberately pinned to the
+    known-good combination: PyVista 0.49.3 + VTK 9.7.3 + NumPy 2.2.6 crashed the
+    light backend under CI synthetic-job churn with `malloc(): unaligned tcache
+    chunk detected`. Re-recorded `scripts/bundle-budget.json` for the vtk.js gzip
+    increase, and wired `UX-AUDIT-001` into CI with committed screenshots and video.
 
 ## Where we are now
 
@@ -713,6 +716,7 @@ Push to `main`; CI builds, runs e2e, and deploys Pages.
 | `Wrong token type - expected word ... ';'` at `blockMeshDict/blocks` | v1012 list syntax | `scale 1;`, remove `;` after the `hex ... grading` entry |
 | `Entry 'div((nuEff*dev2(T(grad(U)))))' not found` | missing kEpsilon term | add `div((nuEff*dev2(T(grad(U))))) Gauss linear;` |
 | `App failed to load: Failed to fetch dynamically imported module` | stale cached `index`/`main` | self-heals (reload once); otherwise hard reload |
+| `malloc(): unaligned tcache chunk detected` in backend | Native heap corruption from newer VTK/NumPy/PyVista under job churn | Keep `backend/requirements.txt` on the pinned PyVista 0.43.5 / VTK 9.3.1 / NumPy 1.26.4 trio; upgrade only pure-Python packages |
 | `Found another Vite preview process for this project` | Vite 8 command lock survives when the CI `npx` wrapper is killed | Both `vite preview` steps in `.github/workflows/deploy.yml` pass `--bypass-lock` |
 | solve fails | case/solver output | read `backend/jobs/<job-id>/log.blockMesh` and `log.simpleFoam` |
 
