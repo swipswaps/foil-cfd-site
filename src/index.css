@@ -1440,6 +1440,7 @@ html[data-sidebar='closed'] .app-sidebar:not(.open) {
 }
 .cfd-study-banner p,
 .cfd-study-report p { margin: 0.45rem 0; }
+.cfd-study-intent { color: #B8D8E6; font-size: 0.82rem; line-height: 1.55; }
 .cfd-study-banner ul,
 .cfd-study-assumptions {
   margin: 0.45rem 0 0.6rem 1.1rem;

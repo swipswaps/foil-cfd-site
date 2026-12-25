@@ -497,6 +497,18 @@ const ITEMS: GuideItem[] = [
 
   // Hydro page
   {
+    id: 'hydro-intent',
+    area: 'hydro',
+    title: 'Intent guide (multiple choice)',
+    what: 'Three clarification questions deduce the template, the decision the study must settle, and the next deliverable.',
+    how: [
+      'Answer: what you are designing, what decision the study must settle, and what deliverable you need.',
+      'Read the Deduced intent panel: it picks the highest cavitation-safe speed, best non-cavitating L/D, whole-envelope clearance, or solver geometry fit.',
+      'Press the recommended action (Compute envelope or Open preflight & 3D Lab); change any radio button to re-deduce.',
+    ],
+    note: 'Deduction is screening guidance only; it does not remove the simulation and certification limits.',
+  },
+  {
     id: 'hydro-presets',
     area: 'hydro',
     title: 'Hydro presets',

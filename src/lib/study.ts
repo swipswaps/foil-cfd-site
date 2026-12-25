@@ -1,4 +1,6 @@
 export type StudyUseCase = 'e-foil' | 'racing' | 'auv';
+export type IntentDecision = 'balanced' | 'speed' | 'efficiency' | 'solver-ready';
+export type IntentDeliverable = 'report' | 'solver' | 'both';
 
 export interface StudyBrief {
   useCase: StudyUseCase;
@@ -12,7 +14,28 @@ export interface StudyBrief {
   spanMeters: number;
   chordMeters: number;
   aoaDeg: number;
+  intentDecision: IntentDecision;
+  intentDeliverable: IntentDeliverable;
 }
+
+export interface IntentOption<T extends string> {
+  id: T;
+  label: string;
+  detail: string;
+}
+
+export const INTENT_DECISIONS: IntentOption<IntentDecision>[] = [
+  { id: 'balanced', label: 'Clear lift, drag and cavitation', detail: 'Compare the whole-envelope verdict, cavitation limits and target lift across speeds.' },
+  { id: 'speed', label: 'Find the highest cavitation-safe speed', detail: 'Maximize speed subject to no cavitation inception (-Cp,min below sigma).' },
+  { id: 'efficiency', label: 'Maximize cruise efficiency (L/D)', detail: 'Find the best non-cavitating lift-to-drag point before spending solver time.' },
+  { id: 'solver-ready', label: 'Produce a solver-ready 3D case', detail: 'Check geometry against the verified 3D NACA 0012 case and decide what to verify.' },
+];
+
+export const INTENT_DELIVERABLES: IntentOption<IntentDeliverable>[] = [
+  { id: 'report', label: 'Screening report + envelope', detail: 'Envelope CSV, HTML report, JSON manifest and assumptions ledger.' },
+  { id: 'solver', label: '3D solver verification', detail: 'Preflight review and handoff to the local OpenFOAM 3D Lab.' },
+  { id: 'both', label: 'Screen first, then verify', detail: 'Review geometry, export the screening report, then open the solver preflight.' },
+];
 
 export interface HydroInputs {
   speedKnots: number;
@@ -131,6 +154,8 @@ export const STUDY_USE_CASES: Record<StudyUseCase, StudyBrief> = {
     spanMeters: 0.92,
     chordMeters: 0.14,
     aoaDeg: 4.5,
+    intentDecision: 'balanced',
+    intentDeliverable: 'both',
   },
   racing: {
     useCase: 'racing',
@@ -144,6 +169,8 @@ export const STUDY_USE_CASES: Record<StudyUseCase, StudyBrief> = {
     spanMeters: 1.65,
     chordMeters: 0.16,
     aoaDeg: 2.6,
+    intentDecision: 'speed',
+    intentDeliverable: 'both',
   },
   auv: {
     useCase: 'auv',
@@ -157,6 +184,8 @@ export const STUDY_USE_CASES: Record<StudyUseCase, StudyBrief> = {
     spanMeters: 0.65,
     chordMeters: 0.12,
     aoaDeg: 5.5,
+    intentDecision: 'efficiency',
+    intentDeliverable: 'both',
   },
 };
 
@@ -281,6 +310,102 @@ export function requiredLiftN(brief: StudyBrief): number {
   return brief.craftMassKg * GRAVITY;
 }
 
+export interface DeducedIntent {
+  decisionLabel: string;
+  deliverableLabel: string;
+  summary: string;
+  recommendation: string;
+  nextStep: 'geometry' | 'envelope' | 'solver';
+  nextLabel: string;
+  caveat: string;
+}
+
+export function deduceIntent(brief: StudyBrief): DeducedIntent {
+  const envelope = buildOperatingEnvelope(brief);
+  const compatibility = caseCompatibility(brief);
+  const safe = envelope.filter((p) => !p.cavitating);
+  const liftMet = envelope.filter((p) => p.meetsLiftTarget).length;
+  const maxSafeKnots = safe.reduce((max, p) => Math.max(max, p.speedKnots), 0);
+  const pool = safe.length ? safe : envelope;
+  const bestLd = pool.reduce((best, p) => (p.ldRatio > best.ldRatio ? p : best), pool[0]);
+  const decision = INTENT_DECISIONS.find((d) => d.id === brief.intentDecision) ?? INTENT_DECISIONS[0];
+  const deliverable = INTENT_DELIVERABLES.find((d) => d.id === brief.intentDeliverable) ?? INTENT_DELIVERABLES[0];
+  let summary: string;
+  if (brief.intentDecision === 'speed') {
+    summary = safe.length
+      ? `Highest screened cavitation-safe speed is ${maxSafeKnots.toFixed(1)} kt at the current angle of attack.`
+      : 'No screened point is cavitation-free; reduce speed or angle of attack, or increase submergence depth.';
+  } else if (brief.intentDecision === 'efficiency') {
+    summary = safe.length
+      ? `Best non-cavitating L/D is ${bestLd.ldRatio.toFixed(1)} at ${bestLd.speedKnots.toFixed(1)} kt / ${bestLd.aoaDeg.toFixed(1)}° (${bestLd.liftN.toFixed(0)} N lift).`
+      : `No screened point clears cavitation; highest raw L/D is ${bestLd.ldRatio.toFixed(1)} but the envelope needs revision.`;
+  } else if (brief.intentDecision === 'solver-ready') {
+    summary = compatibility.withinVerifiedEnvelope
+      ? 'Study geometry is within the verified 3D NACA 0012 envelope; the fixed solver case is a fair screening reference.'
+      : 'Study geometry differs from the fixed verified 3D case; do not transfer its coefficients to this design.';
+  } else {
+    summary = `${safe.length}/${envelope.length} envelope points clear cavitation and ${liftMet}/${envelope.length} meet the ${requiredLiftN(brief).toFixed(0)} N lift target.`;
+  }
+  const solverFirst = brief.intentDeliverable === 'solver' || brief.intentDecision === 'solver-ready';
+  const nextStep: DeducedIntent['nextStep'] = solverFirst ? 'solver' : 'envelope';
+  const nextLabel = solverFirst ? 'Open 3D Lab with study inputs' : 'Compute envelope';
+  const recommendation =
+    brief.intentDeliverable === 'report'
+      ? 'Export the envelope CSV, HTML screening report and JSON manifest.'
+      : brief.intentDeliverable === 'solver'
+        ? 'Review the preflight, export the report, then run the verified 3D case in the Lab.'
+        : 'Compute the envelope, export the screening report, then open the 3D Lab with these inputs.';
+  const caveat =
+    brief.intentDecision === 'solver-ready' && !compatibility.withinVerifiedEnvelope
+      ? 'The fixed 3D case differs from this study geometry; parametric case generation is still outstanding.'
+      : 'Screening only: no cavitation extent, structural, or class-rule certification is implied.';
+  return {
+    decisionLabel: decision.label,
+    deliverableLabel: deliverable.label,
+    summary,
+    recommendation,
+    nextStep,
+    nextLabel,
+    caveat,
+  };
+}
+
+export function normalizeStudyBrief(raw: unknown): StudyBrief {
+  const fallback = STUDY_USE_CASES['e-foil'];
+  if (!raw || typeof raw !== 'object') return { ...fallback };
+  const value = raw as Partial<StudyBrief>;
+  const useCase = typeof value.useCase === 'string' && value.useCase in STUDY_USE_CASES
+    ? value.useCase as StudyUseCase
+    : 'e-foil';
+  const template = STUDY_USE_CASES[useCase];
+  const number = (input: unknown, base: number, min: number, max: number): number =>
+    typeof input === 'number' && Number.isFinite(input) ? Math.min(max, Math.max(min, input)) : base;
+  const decision = INTENT_DECISIONS.some((d) => d.id === value.intentDecision)
+    ? value.intentDecision as IntentDecision
+    : template.intentDecision;
+  const deliverable = INTENT_DELIVERABLES.some((d) => d.id === value.intentDeliverable)
+    ? value.intentDeliverable as IntentDeliverable
+    : template.intentDeliverable;
+  const speedMin = number(value.speedKnotsMin, template.speedKnotsMin, 4, 47);
+  const speedMax = Math.max(speedMin + 1, number(value.speedKnotsMax, template.speedKnotsMax, 5, 48));
+  return {
+    ...template,
+    useCase,
+    label: template.label,
+    craftMassKg: number(value.craftMassKg, template.craftMassKg, 1, 5000),
+    speedKnotsMin: speedMin,
+    speedKnotsMax: Math.min(48, speedMax),
+    depthMeters: number(value.depthMeters, template.depthMeters, 0.15, 20),
+    waterTempC: number(value.waterTempC, template.waterTempC, 0, 40),
+    salinityPsu: number(value.salinityPsu, template.salinityPsu, 0, 45),
+    spanMeters: number(value.spanMeters, template.spanMeters, 0.4, 2.2),
+    chordMeters: number(value.chordMeters, template.chordMeters, 0.08, 0.35),
+    aoaDeg: number(value.aoaDeg, template.aoaDeg, -2, 12),
+    intentDecision: decision,
+    intentDeliverable: deliverable,
+  };
+}
+
 export function buildOperatingEnvelope(brief: StudyBrief): OperatingPoint[] {
   const targetLift = requiredLiftN(brief);
   const speeds = [brief.speedKnotsMin, (brief.speedKnotsMin + brief.speedKnotsMax) / 2, brief.speedKnotsMax];
@@ -365,6 +490,7 @@ export function buildReportHtml(
     waterTempC: brief.waterTempC, salinityPsu: brief.salinityPsu,
   });
   const target = requiredLiftN(brief);
+  const intent = deduceIntent(brief);
   const now = new Date().toISOString();
   const envelopeRows = points.map((p) => `<tr>
     <td>${p.speedKnots.toFixed(1)}</td><td>${p.aoaDeg.toFixed(1)}</td>
@@ -401,6 +527,7 @@ ul{margin:8px 0 0 20px;color:#B8D8E6}li{margin:4px 0}footer{margin-top:40px;bord
 <h1>${esc(brief.label)} — Hydrofoil Screening Deliverable</h1>
 <p class="meta">Generated ${esc(now)} · FOIL.CFD · Study provenance: screening model + verified 3D reference case · Not a design certification</p>
 <p><span class="badge ${verdict.level}">${verdict.level.toUpperCase()}</span> ${esc(verdict.text)}</p>
+<p class="meta"><strong>Deduced intent:</strong> ${esc(intent.decisionLabel)} · ${esc(intent.deliverableLabel)} — ${esc(intent.summary)} ${esc(intent.recommendation)}</p>
 <h2>1. Study inputs and derived quantities</h2>
 <table><tbody>
 <tr><th>Use case</th><td>${esc(brief.useCase)}</td><th>Craft mass</th><td>${brief.craftMassKg} kg (reference lift ${target.toFixed(0)} N)</td></tr>
@@ -440,6 +567,7 @@ export function buildReportManifest(
     generatedAt: new Date().toISOString(),
     product: 'FOIL.CFD',
     verdict: studyVerdict(brief, points, compat),
+    intent: deduceIntent(brief),
     brief,
     requiredLiftN: requiredLiftN(brief),
     assumptions: assumptionsLedger(brief),

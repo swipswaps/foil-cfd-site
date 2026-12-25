@@ -34,6 +34,23 @@ test.describe('CI computer-use UX audit', () => {
     await expect(page.locator('header button').first()).toHaveText(/Checking local solver|Live solver|Backend|Static/i);
     await page.screenshot({ path: join(dir, '01-hydro-mission.png'), fullPage: false });
 
+    const intentGuide = page.locator('.hydro-intent-guide');
+    await expect(intentGuide.getByRole('heading', { name: /Intent guide: clarify before you compute/i })).toBeVisible();
+    await intentGuide.getByRole('radio', { name: /^High-Speed Racing T-Foil/ }).check();
+    await expect(workbench.getByRole('heading', { name: /Design study: High-Speed Racing T-Foil/i })).toBeVisible();
+    await expect(intentGuide.locator('[role="status"]')).toContainText(/Highest screened cavitation-safe speed/i);
+    await intentGuide.getByRole('radio', { name: /^Maximize cruise efficiency/ }).check();
+    await expect(intentGuide.locator('[role="status"]')).toContainText(/Best non-cavitating L\/D/i);
+    await intentGuide.getByRole('radio', { name: /^Produce a solver-ready 3D case/ }).check();
+    await expect(intentGuide.locator('[role="status"]')).toContainText(/Study geometry differs from the fixed verified 3D case/i);
+    await intentGuide.getByRole('radio', { name: /^e-Foil Cruiser/ }).check();
+    await expect(workbench.getByRole('heading', { name: /Design study: e-Foil Cruiser/i })).toBeVisible();
+    await intentGuide.getByRole('radio', { name: /^Clear lift, drag and cavitation/ }).check();
+    await intentGuide.getByRole('radio', { name: /^Screening report \+ envelope/ }).check();
+    await expect(intentGuide.locator('[role="status"]')).toContainText(/Export the envelope CSV, HTML screening report and JSON manifest/i);
+    await intentGuide.getByRole('button', { name: /Compute envelope/i }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(dir, '00-intent-guide.png'), fullPage: false });
+
     await workbench.getByRole('button', { name: 'Review geometry' }).click();
     await expect(workbench.getByText(/Verified 3D case/i).first()).toBeVisible();
     await page.screenshot({ path: join(dir, '02-geometry-delta.png'), fullPage: false });
@@ -54,11 +71,14 @@ test.describe('CI computer-use UX audit', () => {
     const reportText = readFileSync((await (await report).path())!, 'utf8');
     expect(reportText).toContain('Hydrofoil Screening Deliverable');
     expect(reportText).toContain('Assumptions ledger');
+    expect(reportText).toContain('Deduced intent:');
     const manifest = page.waitForEvent('download');
     await workbench.getByRole('button', { name: 'Download manifest (JSON)' }).click();
     const manifestData = JSON.parse(readFileSync((await (await manifest).path())!, 'utf8'));
     expect(manifestData.notCodeCompliant).toBe(true);
     expect(manifestData.compatibility.depthModelled).toBe(false);
+    expect(manifestData.intent.decisionLabel).toBe('Clear lift, drag and cavitation');
+    expect(manifestData.intent.deliverableLabel).toBe('Screening report + envelope');
     await page.screenshot({ path: join(dir, '04-preflight-report.png'), fullPage: false });
 
     const hydroAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -70,6 +90,7 @@ test.describe('CI computer-use UX audit', () => {
     await expect(banner).toContainText('Study inputs received: e-Foil Cruiser');
     await page.locator('.cfd-study-report summary').click();
     await expect(page.getByRole('button', { name: 'Download report (HTML)' })).toBeVisible();
+    await expect(page.locator('.cfd-study-intent')).toContainText('Deduced intent:');
     await page.screenshot({ path: join(dir, '05-lab-handoff.png'), fullPage: false });
 
     const labAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
