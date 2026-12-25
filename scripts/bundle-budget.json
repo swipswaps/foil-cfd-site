@@ -1,10 +1,10 @@
 {
-  "recorded": "2026-12-24",
-  "reason": "The lab is lazy-loaded; its initial JavaScript is the VTK viewer plus the lab shell. The geometry-only VTK profile and local OrbitControls cut the baseline (largest gzip ~358 kB, lab initial gzip ~371 kB, total JS gzip ~822 kB). These limits are about 10% over that baseline to catch regressions without forcing a risky split of the vtk.js vendor bundle. Gzip is the transfer metric; raw is the bundler-warning metric.",
+  "recorded": "2026-12-25",
+  "reason": "Dependency refresh: @kitware/vtk.js 38.1.0 -> 38.3.3 raised the geometry-only VTK viewer chunk from ~358 kB to ~401 kB gzip (largest raw ~1.50 MB). The lab stays lazy-loaded; these limits keep ~10% headroom over the new baseline (largest gzip 401 kB, lab initial gzip 416 kB, total JS gzip 877 kB) to catch regressions without forcing a risky vendor split. Gzip is the transfer metric; raw is the bundler-warning metric.",
   "limits": {
-    "largestChunkGzipBytes": 400000,
-    "largestChunkRawBytes": 1500000,
-    "labInitialGzipBytes": 415000,
-    "totalJsGzipBytes": 910000
+    "largestChunkGzipBytes": 445000,
+    "largestChunkRawBytes": 1650000,
+    "labInitialGzipBytes": 460000,
+    "totalJsGzipBytes": 965000
   }
 }

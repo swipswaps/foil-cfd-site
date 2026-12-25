@@ -1,0 +1,90 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const BASE = (process.env.PLAYWRIGHT_BASE_URL || 'https://swipswaps.github.io/foil-cfd-site').replace(/\/$/, '');
+const HYDRO = BASE + '/hydro.html';
+
+const BENIGN = new RegExp([
+  /favicon/i, /manifest/i, /ResizeObserver/i,
+  /net::ERR/i, /ERR_BLOCKED/i,
+  /loopback address space/i,
+  /blocked by CORS policy/i,
+  /Failed to load resource/i, /Failed to fetch/i,
+  /WebGL/i,
+].map((r) => r.source).join('|'));
+
+test.use({ video: { mode: 'on', size: { width: 1280, height: 800 } } });
+
+test.describe('CI computer-use UX audit', () => {
+  test('guided hydrofoil deliverable, lab handoff, a11y and responsive layout', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    const dir = testInfo.outputPath('ux-audit');
+    mkdirSync(dir, { recursive: true });
+    const errors: string[] = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(HYDRO, { waitUntil: 'load' });
+    const workbench = page.locator('.hydro-workbench');
+    await expect(page.getByRole('heading', { name: /Cavitation-Safe Hydrofoil/i })).toBeVisible();
+    await expect(workbench.getByRole('heading', { name: /Design study: e-Foil Cruiser/i })).toBeVisible();
+    await expect(page.locator('header button').first()).toHaveText(/Checking local solver|Live solver|Backend|Static/i);
+    await page.screenshot({ path: join(dir, '01-hydro-mission.png'), fullPage: false });
+
+    await workbench.getByRole('button', { name: 'Review geometry' }).click();
+    await expect(workbench.getByText(/Verified 3D case/i).first()).toBeVisible();
+    await page.screenshot({ path: join(dir, '02-geometry-delta.png'), fullPage: false });
+
+    await workbench.getByRole('button', { name: 'Compute envelope' }).click();
+    expect(await workbench.locator('tbody tr').count()).toBe(9);
+    const csv = page.waitForEvent('download');
+    await workbench.getByRole('button', { name: 'Export envelope CSV' }).click();
+    const csvPath = await (await csv).path();
+    expect(csvPath).toBeTruthy();
+    expect(readFileSync(csvPath!, 'utf8').split('\n')[0]).toContain('speed_kt,aoa_deg');
+    await page.screenshot({ path: join(dir, '03-operating-envelope.png'), fullPage: false });
+
+    await workbench.getByRole('button', { name: 'Prepare solver & report' }).click();
+    await expect(workbench.getByText(/Preflight to the live 3D solver/i)).toBeVisible();
+    const report = page.waitForEvent('download');
+    await workbench.getByRole('button', { name: 'Download report (HTML)' }).click();
+    const reportText = readFileSync((await (await report).path())!, 'utf8');
+    expect(reportText).toContain('Hydrofoil Screening Deliverable');
+    expect(reportText).toContain('Assumptions ledger');
+    const manifest = page.waitForEvent('download');
+    await workbench.getByRole('button', { name: 'Download manifest (JSON)' }).click();
+    const manifestData = JSON.parse(readFileSync((await (await manifest).path())!, 'utf8'));
+    expect(manifestData.notCodeCompliant).toBe(true);
+    expect(manifestData.compatibility.depthModelled).toBe(false);
+    await page.screenshot({ path: join(dir, '04-preflight-report.png'), fullPage: false });
+
+    const hydroAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(hydroAxe.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([]);
+
+    await workbench.getByRole('link', { name: /Open 3D Lab with study inputs/i }).click();
+    const banner = page.locator('.cfd-study-banner');
+    await expect(banner).toBeVisible({ timeout: 30_000 });
+    await expect(banner).toContainText('Study inputs received: e-Foil Cruiser');
+    await page.locator('.cfd-study-report summary').click();
+    await expect(page.getByRole('button', { name: 'Download report (HTML)' })).toBeVisible();
+    await page.screenshot({ path: join(dir, '05-lab-handoff.png'), fullPage: false });
+
+    const labAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(labAxe.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([]);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(2);
+    await page.locator('#nav-burger').click();
+    await expect(page.locator('.app-sidebar')).toHaveClass(/open/);
+    await page.screenshot({ path: join(dir, '06-phone-sidebar.png'), fullPage: false });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.app-sidebar')).not.toHaveClass(/open/);
+
+    expect(errors.filter((e) => !BENIGN.test(e))).toEqual([]);
+  });
+});
