@@ -90,7 +90,7 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:4173/foil-cfd-site
           FOIL_API: http://127.0.0.1:8002
         run: |
-          npx vite preview --port 4173 --strictPort --host 127.0.0.1 > /tmp/preview.log 2>&1 &
+          npx vite preview --port 4173 --strictPort --host 127.0.0.1 --bypass-lock > /tmp/preview.log 2>&1 &
           PREVIEW_PID=$!
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4173/foil-cfd-site/ > /dev/null; then break; fi
@@ -113,7 +113,7 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:4175/foil-cfd-site
         run: |
           npm run build
-          npx vite preview --port 4175 --strictPort --host 127.0.0.1 > /tmp/preview-static.log 2>&1 &
+          npx vite preview --port 4175 --strictPort --host 127.0.0.1 --bypass-lock > /tmp/preview-static.log 2>&1 &
           PREVIEW_PID=$!
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4175/foil-cfd-site/ > /dev/null; then break; fi

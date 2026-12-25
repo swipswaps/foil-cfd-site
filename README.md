@@ -712,6 +712,7 @@ Push to `main`; CI builds, runs e2e, and deploys Pages.
 | `Wrong token type - expected word ... ';'` at `blockMeshDict/blocks` | v1012 list syntax | `scale 1;`, remove `;` after the `hex ... grading` entry |
 | `Entry 'div((nuEff*dev2(T(grad(U)))))' not found` | missing kEpsilon term | add `div((nuEff*dev2(T(grad(U))))) Gauss linear;` |
 | `App failed to load: Failed to fetch dynamically imported module` | stale cached `index`/`main` | self-heals (reload once); otherwise hard reload |
+| `Found another Vite preview process for this project` | Vite 8 command lock survives when the CI `npx` wrapper is killed | Both `vite preview` steps in `.github/workflows/deploy.yml` pass `--bypass-lock` |
 | solve fails | case/solver output | read `backend/jobs/<job-id>/log.blockMesh` and `log.simpleFoam` |
 
 ## Repo layout
