@@ -5,6 +5,15 @@ const HOME = BASE + '/';
 const HYDRO = BASE + '/hydro.html';
 
 test.describe('audit fixes', () => {
+  test('local root serves the app directly instead of redirecting', async ({ page }) => {
+    const rootUrl = process.env.PLAYWRIGHT_ROOT_URL?.trim();
+    test.skip(!rootUrl, 'set PLAYWRIGHT_ROOT_URL to verify serve_local root serving');
+    const response = await page.goto(rootUrl!, { waitUntil: 'load' });
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveTitle(/FOIL\.CFD/);
+    await expect(page.locator('.hero-section canvas').first()).toBeVisible({ timeout: 20_000 });
+  });
+
   test('hero canvas lets the wheel scroll the page instead of trapping it', async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1280, height: 800 });

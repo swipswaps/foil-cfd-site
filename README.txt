@@ -52,8 +52,8 @@ local-network prompts:
     bash scripts/serve-local.sh
 
 It builds the site if needed, checks the backend, serves dist/ at
-http://127.0.0.1:<port>/foil-cfd-site/, and proxies /api to
-http://127.0.0.1:8002. Open the printed URL.
+http://127.0.0.1:<port>/ and /foil-cfd-site/, and proxies /api to
+http://127.0.0.1:8002. Open either URL.
 
 Start the backend first if it is not running:
 

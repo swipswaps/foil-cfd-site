@@ -33,7 +33,7 @@ async function probe(timeoutMs = 1500): Promise<boolean> {
   }
 }
 
-export function useSketchForgeProbe() {
+export function useSketchForgeProbe(enabled = true) {
   const [status, setStatus] = useState<SketchForgeStatus>(() => canProbeEditor() ? 'probing' : 'offline');
   const [url] = useState(EDITOR_URL);
 
@@ -49,12 +49,13 @@ export function useSketchForgeProbe() {
   }, [runProbe]);
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     runProbe().then((next) => {
       if (active) setStatus(next);
     });
     return () => { active = false; };
-  }, [runProbe]);
+  }, [enabled, runProbe]);
 
   return { status, url, probe: run };
 }

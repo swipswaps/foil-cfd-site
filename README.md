@@ -428,12 +428,15 @@ curl -sS http://127.0.0.1:8002/api/health
 # -> {"status":"online","solver_available":true,...}
 bash scripts/serve-local.sh            # prints http://127.0.0.1:PORT/foil-cfd-site/
 ```
-Open the printed URL; the pill should read "Live solver ready". `serve-local.sh`
-serves the built app and proxies `/api` on one origin, so there is no CORS,
+Open `http://127.0.0.1:PORT/` or the printed `/foil-cfd-site/` URL; the pill
+should read "Live solver ready". `serve-local.sh` serves the built app at both
+the root and base path and proxies `/api` on one origin, so there is no CORS,
 mixed-content, or local-network prompt. If you instead open the GitHub Pages
 site, click **Connect local backend** and grant the local-network prompt.
 Light backend without the solver: `docker compose up -d --build backend`
-(health online, `solver_available:false`).
+(health online, `solver_available:false`). Solver concurrency defaults to one
+job; set `FOIL_MAX_CONCURRENT_SOLVES` to allow more (and `FOIL_MAX_JOBS` /
+`FOIL_JOB_TTL_DAYS` to adjust retention).
 
 ### B2. Validate a CAD export before solving
 

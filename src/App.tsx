@@ -90,7 +90,6 @@ function CfdLabSkeleton() {
 
 export default function App() {
   const backend = useBackendProbe();
-  const cad = useSketchForgeProbe();
 
   const initialUrl = useMemo(
     () => parseLabUrl(typeof window === 'undefined' ? '' : window.location.search),
@@ -100,6 +99,7 @@ export default function App() {
   const [devicePick, setDevicePick] = useState<DevicePick>(() => detectDevice());
   const [detectedDevice, setDetectedDevice] = useState<DetectedDevice>(detectDevice);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const cad = useSketchForgeProbe(sidebarOpen);
   const [heroTab, setHeroTab] = useState<'overview' | 'lab'>(() =>
     typeof window !== 'undefined' && window.location.hash === '#cfd' ? 'lab' : 'overview',
   );

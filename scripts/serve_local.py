@@ -78,12 +78,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0].split("#", 1)[0]
         base = self.server.base
         if path == "/":
-            self._send(302, b"", "text/plain", {"Location": base})
-            return
-        if not path.startswith(base):
-            self._send(404, b"Not found. Try " + base.encode(), "text/plain")
-            return
-        rel = path[len(base):] or "index.html"
+            rel = "index.html"
+        else:
+            if not path.startswith(base):
+                self._send(404, b"Not found. Try " + base.encode(), "text/plain")
+                return
+            rel = path[len(base):] or "index.html"
         root = self.server.dist.resolve()
         fp = (root / rel).resolve()
         if root not in fp.parents and fp != root:

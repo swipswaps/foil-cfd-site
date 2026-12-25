@@ -170,7 +170,8 @@ export function useBackendProbe() {
     const isHttps =
       typeof window !== 'undefined' && window.location.protocol === 'https:';
     const needsConsent = pageNeedsConsent();
-    const preferSameOrigin = pageHostClass() === 'private';
+    const hostClass = pageHostClass();
+    const preferSameOrigin = hostClass === 'private' || hostClass === 'loopback';
     const actionLabel = actionLabelFor(needsConsent);
     const timeoutMs = needsConsent ? CONSENT_TIMEOUT_MS : LOCAL_TIMEOUT_MS;
 
