@@ -32,4 +32,4 @@ fi
 MP4="$OUT/foil-cfd-ux-audit.mp4"
 ffmpeg -loglevel error -y -i "$WEBM" -c:v libopenh264 -preset medium -crf 23 -pix_fmt yuv420p -movflags +faststart "$MP4" || exit 1
 ffmpeg -loglevel error -y -ss 1 -i "$WEBM" -frames:v 1 -q:v 2 "${MP4%.mp4}.png" || exit 1
-printf '%s\n' "wrote $MP4 ($(stat -c%s "$MP4") bytes) and $(ls "$SHOTS"/ux-audit-*.png 2>/dev/null | wc -l) renamed screenshots"
+printf '%s\n' "wrote $MP4 ($(stat -c%s "$MP4") bytes) and $(ls "$SHOTS"/ux-audit-*.png | wc -l) screenshots"
