@@ -61,7 +61,7 @@ test.describe('hydrofoil design study deliverable', () => {
     await expect(banner).toBeVisible({ timeout: 20_000 });
     await expect(banner).toContainText('Study inputs received: e-Foil Cruiser');
     await expect(banner).toContainText('0.92 m span');
-    await expect(banner).toContainText('fixed at');
+    await expect(banner).toContainText('Live solve generates a parametric NACA 0012 case');
     const report = page.locator('.cfd-study-report');
     await expect(report).toBeVisible();
     await report.locator('summary').click();

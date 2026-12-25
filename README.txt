@@ -74,14 +74,22 @@ troubleshooting. Open it from the Guide link or the "How to use" button in the
 3D Lab.
 
 Quick start:
-  1. Open hydro.html, pick a preset, and work through the four-step Design study
-     (Mission, Geometry, Envelope, Solver & report) to export an operating
-     envelope CSV, a self-contained HTML report, and a JSON manifest.
-  2. Press "Open 3D Lab with study inputs" to see the delta against the fixed
-     verified 3D NACA 0012 case and attach a completed solve to the report.
-  3. Connect the local backend, then press Run live solve for real solver numbers.
-  4. Probe the surface, switch Colour by, and export VTP/CSV/probe JSON.
-  5. Screening cards and the hydro page are estimates, not code-compliant design.
+  1. Open hydro.html, answer the three multiple-choice Intent guide questions, pick a
+     preset, and work through the four-step Design study (Mission, Geometry,
+     Envelope, Solver & report) to export an operating envelope CSV, a
+     self-contained HTML report, and a JSON manifest.
+  2. In Solver & report press Run GCI (3 meshes). The light backend shows a labelled
+     synthetic preview; the OpenFOAM host runs three nested meshes and reports the
+     Grid Convergence Index (GCI) or an honest inconclusive warning.
+  3. Name and Save design to trade study, vary span/chord/pitch/use-case, save at
+     least two candidates, then compare best L/D, max safe speed, lift target, GCI
+     and export the comparison CSV/HTML/JSON.
+  4. Press "Open 3D Lab with study inputs". Live solve generates a parametric NACA
+     0012 case from the study geometry and water properties, then attaches the
+     completed job to the Deliverable panel.
+  5. Probe the surface, switch Colour by, and export VTP/CSV/probe JSON.
+  6. Screening cards, GCI and the hydro page are estimates/verification aids, not
+     code-compliant design or class certification.
 
 Completed jobs are saved on disk, so their status and analysis survive a
 backend restart and reopen with the ?job=<id> URL parameter.

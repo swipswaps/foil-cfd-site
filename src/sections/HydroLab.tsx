@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { useBackendProbe } from '../hooks/useBackendProbe';
 import { solverStatusLabel } from '../lib/solverStatus';
 import { buildLabSearch } from '../lib/labUrl';
+import { backendFetch } from '../lib/backendFetch';
 import {
   INTENT_DECISIONS,
   INTENT_DELIVERABLES,
@@ -18,16 +19,23 @@ import {
   computeHydroMetrics,
   deduceIntent,
   downloadBlob,
+  makeTradeCandidate,
   normalizeStudyBrief,
+  normalizeTradeCandidates,
   requiredLiftN,
   slugify,
+  specFromBrief,
   studyVerdict,
+  tradeCandidatesCsv,
+  tradeCandidatesHtml,
   type CpStation,
+  type GciResult,
   type HydroInputs,
   type IntentDecision,
   type IntentDeliverable,
   type StudyBrief,
   type StudyUseCase,
+  type TradeStudyCandidate,
 } from '../lib/study';
 
 type HydroParams = HydroInputs;
@@ -197,11 +205,34 @@ export function HydroApp() {
   });
   const [step, setStep] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [candidateName, setCandidateName] = useState('Design 1');
+  const [tradeCandidates, setTradeCandidates] = useState<TradeStudyCandidate[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('foil.tradeStudy');
+      return raw ? normalizeTradeCandidates(JSON.parse(raw)) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [gciResult, setGciResult] = useState<GciResult | null>(() => {
+    try {
+      const raw = window.localStorage.getItem('foil.gciResult');
+      return raw ? JSON.parse(raw) as GciResult : null;
+    } catch {
+      return null;
+    }
+  });
+  const [gciLoading, setGciLoading] = useState(false);
+  const [gciError, setGciError] = useState<string | null>(null);
   const backend = useBackendProbe();
 
   useEffect(() => {
     try { window.localStorage.setItem('foil.studyBrief', JSON.stringify(brief)); } catch { return; }
   }, [brief]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem('foil.tradeStudy', JSON.stringify(tradeCandidates)); } catch { return; }
+  }, [tradeCandidates]);
 
   const params: HydroParams = useMemo(() => ({
     speedKnots: (brief.speedKnotsMin + brief.speedKnotsMax) / 2,
@@ -236,6 +267,65 @@ export function HydroApp() {
   });
   const labHref = `./index.html${studySearch}#cfd`;
   const fileBase = `foil-${slugify(brief.label)}`;
+  const gciSpec = useMemo(() => specFromBrief(brief, 200), [brief]);
+  const gciMatches = Boolean(gciResult?.geometry && (
+    ['span_m', 'chord_m', 'aoa_deg', 'speed_ms', 'depth_m', 'water_temp_c', 'salinity_psu'] as const
+  ).every((key) => {
+    const a = gciResult?.geometry?.[key];
+    const b = gciSpec[key];
+    return typeof a === 'number' && Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * 0.01);
+  }));
+  const cdGci = gciResult?.gci?.cd;
+  const clGci = gciResult?.gci?.cl;
+  const candidateCount = tradeCandidates.length;
+  const bestLdOverall = tradeCandidates.length
+    ? Math.max(...tradeCandidates.map((c) => c.metrics.bestLd))
+    : 0;
+  const bestSafeOverall = tradeCandidates.reduce<number | null>((best, c) => {
+    const v = c.metrics.maxSafeKnots;
+    return v !== null && (best === null || v > best) ? v : best;
+  }, null);
+  const lowestGciOverall = tradeCandidates.reduce<number | null>((best, c) => {
+    const v = c.metrics.gciCdPercent;
+    return v !== null && (best === null || v < best) ? v : best;
+  }, null);
+
+  const saveCandidate = () => {
+    const candidate = makeTradeCandidate(brief, candidateName || brief.label, gciMatches ? gciResult : null);
+    setTradeCandidates((prev) => [...prev, candidate].slice(-8));
+    setCandidateName(`Design ${Math.min(8, tradeCandidates.length + 2)}`);
+  };
+
+  const loadCandidate = (candidate: TradeStudyCandidate) => {
+    setBrief(normalizeStudyBrief(candidate.brief));
+    setGciResult(null);
+    setGciError(null);
+    setStep(0);
+  };
+
+  const runGci = async () => {
+    if (!backend.backendOrigin) {
+      setGciError('Connect a local or remote backend before running a GCI study.');
+      return;
+    }
+    setGciLoading(true);
+    setGciError(null);
+    try {
+      const res = await backendFetch(`${backend.backendOrigin}/api/hydrofoil/gci`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(gciSpec),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      setGciResult(data as GciResult);
+      try { window.localStorage.setItem('foil.gciResult', JSON.stringify(data)); } catch { setGciError('GCI result could not be saved locally.'); }
+    } catch (err) {
+      setGciError(err instanceof Error ? err.message : 'GCI study failed.');
+    } finally {
+      setGciLoading(false);
+    }
+  };
 
   const copyLink = async () => {
     const url = new URL(labHref, window.location.href).toString();
@@ -465,11 +555,100 @@ export function HydroApp() {
               <div style={{ background: '#061320', border: '1px solid #16324F', borderRadius: '8px', padding: '0.9rem 1rem' }}>
                 <h3 style={{ margin: '0 0 0.5rem', fontSize: '0.98rem', color: '#7DD3FC' }}>Preflight to the live 3D solver</h3>
                 <p style={{ margin: 0, fontSize: '0.86rem', color: '#B8D8E6' }}>
-                  Case <code>{SOLVER_CASE_FACT.case_id}</code> · {SOLVER_CASE_FACT.solver} · {SOLVER_CASE_FACT.turbulenceModel} · {SOLVER_CASE_FACT.endTime} iterations · {SOLVER_CASE_FACT.meshCells} cells · checkMesh OK · Cd {SOLVER_CASE_FACT.cd.toFixed(5)}, Cl {SOLVER_CASE_FACT.cl.toFixed(5)} (Aref {SOLVER_CASE_FACT.referenceAreaM2} m²) · about 7 minutes on the local host.
+                  Case <code>hydrofoil</code> · live solve generates a parametric NACA 0012 case from this brief
+                  ({brief.spanMeters.toFixed(2)} m span, {brief.chordMeters.toFixed(2)} m chord, {brief.aoaDeg.toFixed(1)}° pitch,
+                  {((brief.speedKnotsMin + brief.speedKnotsMax) / 2).toFixed(1)} kt) with OpenFOAM v2312 simpleFoam + snappyHexMesh,
+                  300 iterations · about 7 minutes · verified reference: {SOLVER_CASE_FACT.meshCells.toLocaleString()} cells,
+                  checkMesh OK, Cd {SOLVER_CASE_FACT.cd.toFixed(5)}, Cl {SOLVER_CASE_FACT.cl.toFixed(5)} at 1 m × 2 m × 4°, 11.3 m/s.
                 </p>
                 <ul style={{ margin: '0.6rem 0 0 1.1rem', padding: 0, fontSize: '0.84rem', color: '#CBD5E1' }}>
                   {compatibility.caveats.map((c) => <li key={c}>{c}</li>)}
                 </ul>
+              </div>
+              <div className="hydro-gci-panel" style={{ background: '#061320', border: '1px solid #16324F', borderRadius: '8px', padding: '0.9rem 1rem', display: 'grid', gap: '0.65rem' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0.75rem', alignItems: 'center' }}>
+                  <div>
+                    <h3 style={{ margin: '0 0 0.3rem', fontSize: '0.98rem', color: '#7DD3FC' }}>Mesh convergence (GCI)</h3>
+                    <p style={{ margin: 0, fontSize: '0.84rem', color: '#B8D8E6' }}>
+                      Run three nested meshes (coarse, medium, fine) for this geometry and compute apparent order p,
+                      Grid Convergence Index (GCI) on Cd/Cl, and the asymptotic-range ratio.
+                    </p>
+                  </div>
+                  <button type="button" onClick={runGci} disabled={gciLoading || backend.status === 'offline'}
+                    style={{ padding: '0.5rem 0.95rem', borderRadius: '6px', background: gciLoading || backend.status === 'offline' ? '#1E4976' : '#0EA5E9', color: gciLoading || backend.status === 'offline' ? '#94A3B8' : '#04101D', border: 'none', font: 'inherit', fontWeight: 600, cursor: gciLoading || backend.status === 'offline' ? 'not-allowed' : 'pointer', fontSize: '0.86rem' }}>
+                    {gciLoading ? 'Running 3-mesh GCI…' : 'Run GCI (3 meshes)'}
+                  </button>
+                </div>
+                {!backend.solverAvailable && (
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: '#FDE047' }}>
+                    Light/preview backend: this returns a labelled synthetic GCI preview, not OpenFOAM mesh-convergence evidence.
+                  </p>
+                )}
+                {gciError && <p role="alert" style={{ margin: 0, fontSize: '0.84rem', color: '#FDBA74' }}>{gciError}</p>}
+                {gciResult && (
+                  <div style={{ display: 'grid', gap: '0.55rem', fontSize: '0.82rem', color: '#B8D8E6' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+                      <span style={{ display: 'inline-block', padding: '0.2rem 0.65rem', borderRadius: '999px', border: `1px solid ${gciResult.status === 'completed' ? '#059669' : '#CA8A04'}`, background: gciResult.status === 'completed' ? 'rgba(16,185,129,0.14)' : 'rgba(250,204,21,0.14)', color: gciResult.status === 'completed' ? '#6EE7B7' : '#FDE047', fontWeight: 600 }}>
+                        {gciResult.status === 'completed' ? 'GCI COMPLETE' : 'GCI INCONCLUSIVE'}
+                      </span>
+                      <span style={{ color: gciResult.synthetic ? '#FDE047' : '#7DD3FC' }}>
+                        {gciResult.synthetic ? 'SYNTHETIC PREVIEW · not OpenFOAM' : 'OpenFOAM 3-mesh'}
+                      </span>
+                      <span style={{ color: gciMatches ? '#6EE7B7' : '#FDBA74' }}>
+                        {gciMatches ? 'matches current inputs' : 'stale: rerun for current inputs'}
+                      </span>
+                    </div>
+                    {gciResult.note && <p style={{ margin: 0 }}>{gciResult.note}</p>}
+                    {gciResult.levels.length > 0 && (
+                      <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                          <thead><tr>{['Level', 'Cells', 'h (m)', 'Cd', 'Cl', 'Mesh', 'Elapsed'].map((h) => (
+                            <th key={h} style={{ textAlign: 'left', color: '#7DD3FC', padding: '0.3rem' }}>{h}</th>
+                          ))}</tr></thead>
+                          <tbody>{gciResult.levels.map((level) => (
+                            <tr key={level.level}>
+                              <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F' }}>{level.level}</td>
+                              <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F' }}>{level.cells.toLocaleString()}</td>
+                              <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F' }}>{level.h_m ? level.h_m.toFixed(4) : '—'}</td>
+                              <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F' }}>{level.cd.toFixed(5)}</td>
+                              <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F' }}>{level.cl.toFixed(5)}</td>
+                              <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F', color: level.mesh_ok ? '#6EE7B7' : '#FDBA74' }}>{level.mesh_ok ? 'OK' : 'Fail'}</td>
+                              <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F' }}>{level.elapsed_s ? `${level.elapsed_s.toFixed(1)} s` : '—'}</td>
+                            </tr>
+                          ))}</tbody>
+                        </table>
+                      </div>
+                    )}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.55rem' }}>
+                      <div style={{ background: '#081A2C', border: '1px solid #16324F', borderRadius: '6px', padding: '0.55rem' }}>
+                        <div style={{ color: '#7FB6D4', fontSize: '0.72rem' }}>Cd GCI fine</div>
+                        <strong style={{ fontSize: '1rem', color: '#E0F2FE' }}>{typeof cdGci?.gci_fine_percent === 'number' ? `${cdGci.gci_fine_percent.toFixed(2)}%` : '—'}</strong>
+                      </div>
+                      <div style={{ background: '#081A2C', border: '1px solid #16324F', borderRadius: '6px', padding: '0.55rem' }}>
+                        <div style={{ color: '#7FB6D4', fontSize: '0.72rem' }}>Apparent order p</div>
+                        <strong style={{ fontSize: '1rem', color: '#E0F2FE' }}>{typeof cdGci?.order === 'number' ? cdGci.order.toFixed(2) : '—'}</strong>
+                      </div>
+                      <div style={{ background: '#081A2C', border: '1px solid #16324F', borderRadius: '6px', padding: '0.55rem' }}>
+                        <div style={{ color: '#7FB6D4', fontSize: '0.72rem' }}>Extrapolated Cd</div>
+                        <strong style={{ fontSize: '1rem', color: '#E0F2FE' }}>{typeof cdGci?.extrapolated === 'number' ? cdGci.extrapolated.toFixed(5) : '—'}</strong>
+                      </div>
+                      <div style={{ background: '#081A2C', border: '1px solid #16324F', borderRadius: '6px', padding: '0.55rem' }}>
+                        <div style={{ color: '#7FB6D4', fontSize: '0.72rem' }}>Asymptotic ratio</div>
+                        <strong style={{ fontSize: '1rem', color: '#E0F2FE' }}>{typeof cdGci?.asymptotic_ratio === 'number' ? cdGci.asymptotic_ratio.toFixed(2) : '—'}</strong>
+                      </div>
+                    </div>
+                    {cdGci?.warning && <p style={{ margin: 0, color: '#FDE047' }}>{cdGci.warning}</p>}
+                    {clGci?.warning && clGci.warning !== cdGci?.warning && <p style={{ margin: 0, color: '#FDE047' }}>Cl: {clGci.warning}</p>}
+                    {gciResult.limitations && gciResult.limitations.length > 0 && (
+                      <details>
+                        <summary style={{ cursor: 'pointer', color: '#38BDF8' }}>GCI limits and what is not proven</summary>
+                        <ul style={{ margin: '0.4rem 0 0 1.1rem', padding: 0 }}>
+                          {gciResult.limitations.map((item) => <li key={item}>{item}</li>)}
+                        </ul>
+                      </details>
+                    )}
+                  </div>
+                )}
               </div>
               <details style={{ background: '#061320', border: '1px solid #16324F', borderRadius: '8px', padding: '0.75rem 1rem', fontSize: '0.84rem' }}>
                 <summary style={{ cursor: 'pointer', color: '#38BDF8', fontWeight: 600 }}>Assumptions ledger</summary>
@@ -486,6 +665,89 @@ export function HydroApp() {
                 <button type="button" onClick={copyLink} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer', fontSize: '0.86rem' }}>{copied ? 'Link copied' : 'Copy study link'}</button>
                 <button type="button" onClick={() => { setBrief({ ...STUDY_USE_CASES['e-foil'] }); setStep(0); }} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: 'transparent', color: '#94A3B8', border: '1px solid #334155', font: 'inherit', cursor: 'pointer', fontSize: '0.86rem' }}>Reset study</button>
               </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'end' }}>
+                <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8rem', color: '#B8D8E6' }}>
+                  <span>Trade-study candidate name</span>
+                  <input value={candidateName} onChange={(e) => setCandidateName(e.target.value)} aria-label="Trade-study candidate name" maxLength={60}
+                    style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem 0.55rem', font: 'inherit', minWidth: '220px' }} />
+                </label>
+                <button type="button" onClick={saveCandidate} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #38BDF8', font: 'inherit', fontWeight: 600, cursor: 'pointer', fontSize: '0.86rem' }}>Save design to trade study</button>
+                <span style={{ paddingBottom: '0.5rem', fontSize: '0.8rem', color: '#7FB6D4' }}>{candidateCount} candidate{candidateCount === 1 ? '' : 's'} saved{gciMatches ? ' · GCI attached' : ''}</span>
+              </div>
+            </div>
+          )}
+        </section>
+        <section className="hydro-trade-study" aria-labelledby="hydro-trade-title" style={{ background: '#081A2C', border: '1px solid #1E4976', borderRadius: '10px', padding: '1.25rem', marginBottom: '2.5rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0.75rem', alignItems: 'flex-start', marginBottom: '0.8rem' }}>
+            <div>
+              <h2 id="hydro-trade-title" style={{ fontSize: '1.25rem', margin: 0, color: '#F0F9FF' }}>Trade-study comparison (2C)</h2>
+              <p style={{ margin: '0.25rem 0 0', fontSize: '0.84rem', color: '#7FB6D4' }}>
+                Compare saved design candidates side by side across cavitation clearance, best non-cavitating L/D, max safe speed, lift target, and GCI. Saved locally; no solver coefficients are fabricated.
+              </p>
+            </div>
+            {tradeCandidates.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <button type="button" onClick={() => downloadBlob(tradeCandidatesCsv(tradeCandidates), 'foil-trade-study.csv', 'text/csv')} style={{ padding: '0.4rem 0.8rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}>Export comparison CSV</button>
+                <button type="button" onClick={() => downloadBlob(tradeCandidatesHtml(tradeCandidates), 'foil-trade-study.html', 'text/html')} style={{ padding: '0.4rem 0.8rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}>Export comparison HTML</button>
+                <button type="button" onClick={() => downloadBlob(JSON.stringify({ schemaVersion: 'foil-trade-study/1', generatedAt: new Date().toISOString(), candidates: tradeCandidates }, null, 2) + '\n', 'foil-trade-study.json', 'application/json')} style={{ padding: '0.4rem 0.8rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}>Export comparison JSON</button>
+                <button type="button" onClick={() => setTradeCandidates([])} style={{ padding: '0.4rem 0.8rem', borderRadius: '6px', background: 'transparent', color: '#94A3B8', border: '1px solid #334155', font: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}>Clear trade study</button>
+              </div>
+            )}
+          </div>
+          {tradeCandidates.length === 0 ? (
+            <p style={{ margin: 0, fontSize: '0.86rem', color: '#B8D8E6' }}>
+              No saved candidates yet. Open <strong>Solver &amp; report</strong>, name the design, and press <strong>Save design to trade study</strong>; change span, chord, pitch, or use-case to add alternatives.
+            </p>
+          ) : (
+            <div style={{ display: 'grid', gap: '0.9rem' }}>
+              <div style={{ overflowX: 'auto' }}>
+                <table aria-label="Trade-study comparison table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                  <thead><tr>{['Candidate', 'Span × chord', 'Alpha', 'Envelope', 'Max safe kt', 'Best L/D', 'Best L/D point', 'Lift target', 'GCI Cd', 'Actions'].map((h) => (
+                    <th key={h} style={{ textAlign: 'left', color: '#7DD3FC', padding: '0.4rem', whiteSpace: 'nowrap' }}>{h}</th>
+                  ))}</tr></thead>
+                  <tbody>{tradeCandidates.map((candidate) => {
+                    const isBestLd = tradeCandidates.length > 1 && candidate.metrics.bestLd === bestLdOverall;
+                    const isBestSafe = tradeCandidates.length > 1 && candidate.metrics.maxSafeKnots !== null && candidate.metrics.maxSafeKnots === bestSafeOverall;
+                    const isLowestGci = tradeCandidates.length > 1 && candidate.metrics.gciCdPercent !== null && candidate.metrics.gciCdPercent === lowestGciOverall;
+                    return (
+                      <tr key={candidate.id}>
+                        <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F', color: '#E0F2FE', fontWeight: 600 }}>{candidate.name}</td>
+                        <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{candidate.brief.spanMeters.toFixed(2)} × {candidate.brief.chordMeters.toFixed(2)} m</td>
+                        <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{candidate.brief.aoaDeg.toFixed(1)}°</td>
+                        <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F', color: candidate.verdictLevel === 'pass' ? '#6EE7B7' : candidate.verdictLevel === 'caution' ? '#FDE047' : '#FDBA74' }}>{candidate.verdictLevel} · {candidate.metrics.safePoints}/{candidate.metrics.totalPoints} safe</td>
+                        <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F', color: isBestSafe ? '#6EE7B7' : '#E2F4FF' }}>{candidate.metrics.maxSafeKnots !== null ? `${candidate.metrics.maxSafeKnots.toFixed(1)} kt${isBestSafe ? ' · best' : ''}` : 'none'}</td>
+                        <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F', color: isBestLd ? '#6EE7B7' : '#E2F4FF' }}>{candidate.metrics.bestLd.toFixed(1)}{isBestLd ? ' · best' : ''}</td>
+                        <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{candidate.metrics.bestLdKnots.toFixed(1)} kt / {candidate.metrics.bestLdAoa.toFixed(1)}°</td>
+                        <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{candidate.metrics.liftMet}/{candidate.metrics.totalPoints} met ({candidate.metrics.requiredLiftN.toFixed(0)} N)</td>
+                        <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F', color: isLowestGci ? '#6EE7B7' : '#E2F4FF' }}>
+                          {candidate.metrics.gciCdPercent !== null && candidate.metrics.gciOrder !== null
+                            ? `${candidate.metrics.gciCdPercent.toFixed(2)}% · p=${candidate.metrics.gciOrder.toFixed(2)}${candidate.metrics.gciSynthetic ? ' preview' : ''}${isLowestGci ? ' · best' : ''}`
+                            : 'not run'}
+                        </td>
+                        <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F', whiteSpace: 'nowrap' }}>
+                          <button type="button" onClick={() => loadCandidate(candidate)} aria-label={`Load ${candidate.name}`} style={{ padding: '0.25rem 0.55rem', borderRadius: '5px', background: '#0F2942', color: '#7DD3FC', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer', fontSize: '0.76rem', marginRight: '0.35rem' }}>Load</button>
+                          <button type="button" onClick={() => setTradeCandidates((prev) => prev.filter((item) => item.id !== candidate.id))} aria-label={`Remove ${candidate.name}`} style={{ padding: '0.25rem 0.55rem', borderRadius: '5px', background: 'transparent', color: '#94A3B8', border: '1px solid #334155', font: 'inherit', cursor: 'pointer', fontSize: '0.76rem' }}>Remove</button>
+                        </td>
+                      </tr>
+                    );
+                  })}</tbody>
+                </table>
+              </div>
+              <svg role="img" aria-label="Best L/D by candidate" viewBox={`0 0 680 ${40 + tradeCandidates.length * 34}`} style={{ width: '100%', maxWidth: '760px', height: 'auto', background: '#061320', borderRadius: '8px', border: '1px solid #16324F' }}>
+                <title>Best L/D by candidate</title>
+                <text x={16} y={22} fill="#7DD3FC" fontSize="13" fontWeight="600">Best non-cavitating L/D by candidate</text>
+                {tradeCandidates.map((candidate, index) => {
+                  const y = 42 + index * 34;
+                  const width = Math.max(4, (candidate.metrics.bestLd / Math.max(1, bestLdOverall)) * 420);
+                  return (
+                    <g key={candidate.id}>
+                      <text x={16} y={y + 14} fill="#CBD5E1" fontSize="12">{candidate.name.slice(0, 28)}</text>
+                      <rect x={190} y={y} width={width} height={20} rx={4} fill={candidate.metrics.bestLd === bestLdOverall && tradeCandidates.length > 1 ? '#34D399' : '#38BDF8'} />
+                      <text x={200 + width} y={y + 14} fill="#E2F4FF" fontSize="12">{candidate.metrics.bestLd.toFixed(1)}</text>
+                    </g>
+                  );
+                })}
+              </svg>
             </div>
           )}
         </section>

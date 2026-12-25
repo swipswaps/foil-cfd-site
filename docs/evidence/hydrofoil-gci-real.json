@@ -1,0 +1,41 @@
+{
+  "measured_at": "2026-12-25T19:43:28Z",
+  "host": "192.168.4.24",
+  "api": "POST /api/hydrofoil/gci",
+  "source": "OpenFOAM v2312 blockMesh + snappyHexMesh + checkMesh + simpleFoam",
+  "synthetic": false,
+  "status": "inconclusive",
+  "geometry": {
+    "span_m": 0.92,
+    "chord_m": 0.14,
+    "aoa_deg": 4.5,
+    "speed_ms": 10.29,
+    "depth_m": 0.65,
+    "water_temp_c": 18.0,
+    "salinity_psu": 35.0
+  },
+  "iterations_per_level": 150,
+  "wall_time_s": 928.343605,
+  "levels": [
+    { "level": 1, "cells": 25205, "h_m": 0.03475796779349153, "cd": 0.0549636696, "cl": 0.35180277466666665, "mesh_ok": true, "elapsed_s": 137.0 },
+    { "level": 2, "cells": 46706, "h_m": 0.028298215663484654, "cd": 0.039136441466666685, "cl": 0.262403848, "mesh_ok": true, "elapsed_s": 278.3 },
+    { "level": 3, "cells": 93138, "h_m": 0.02248231220514321, "cd": 0.03801870786666666, "cl": 0.38219872666666677, "mesh_ok": true, "elapsed_s": 512.7 }
+  ],
+  "gci": {
+    "cd": {
+      "status": "inconclusive",
+      "warning": "could not bracket a physical apparent order",
+      "monotonic": true,
+      "r21": 1.2586879590174431,
+      "r32": 1.228274185440688
+    },
+    "cl": {
+      "status": "inconclusive",
+      "warning": "oscillatory convergence; apparent order cannot be trusted",
+      "monotonic": false,
+      "r21": 1.2586879590174431,
+      "r32": 1.228274185440688
+    }
+  },
+  "note": "Honest inconclusive result on the first real three-mesh run: all three meshes passed checkMesh but 150 iterations are not converged enough for an asymptotic GCI on Cd/Cl. The endpoint reports inconclusive with warnings instead of fabricating an order or GCI percentage. The UI also supports a clearly labelled synthetic preview when OpenFOAM tools are absent (CI light backend)."
+}
