@@ -56,16 +56,26 @@ function pageNeedsConsent(): boolean {
   return pageHostClass() === 'public';
 }
 
-function candidateBases(isHttps: boolean, preferSameOrigin: boolean): string[] {
+function candidateBases(
+  isHttps: boolean,
+  preferSameOrigin: boolean,
+  explicitEnvFirst: boolean,
+): string[] {
   const env = import.meta.env?.VITE_BACKEND_URL as string | undefined;
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const envBase = env && env.trim() ? env.trim().replace(/\/+$/, '') : '';
   // A public page uses the build-time backend only; a private/tailnet page
   // must try its own origin first, or a baked tailnet-IP URL breaks the moment
   // the app is opened through a different address (for example HTTPS Serve).
-  if (!preferSameOrigin && env && env.trim()) return [env.trim().replace(/\/+$/, '')];
+  if (!preferSameOrigin && envBase) return [envBase];
   const list: string[] = [];
-  if (preferSameOrigin && origin) list.push(origin);
-  if (env && env.trim()) list.push(env.trim().replace(/\/+$/, ''));
+  if (explicitEnvFirst) {
+    if (envBase) list.push(envBase);
+    if (origin) list.push(origin);
+  } else {
+    if (preferSameOrigin && origin) list.push(origin);
+    if (envBase) list.push(envBase);
+  }
   list.push(...(isHttps ? HTTPS_BACKENDS : DEV_BACKENDS));
   if (origin) list.push(origin);
   return Array.from(new Set(list));
@@ -191,8 +201,9 @@ export function useBackendProbe() {
     }
 
     const sameOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+    const explicitEnvFirst = hostClass === 'loopback';
     let blocked = false;
-    for (const base of candidateBases(isHttps, preferSameOrigin)) {
+    for (const base of candidateBases(isHttps, preferSameOrigin, explicitEnvFirst)) {
       const perBaseTimeout =
         preferSameOrigin && base === sameOrigin ? SAME_ORIGIN_TIMEOUT_MS : timeoutMs;
       const result = await probeUrl(base, perBaseTimeout);
