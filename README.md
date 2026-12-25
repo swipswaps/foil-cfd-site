@@ -17,8 +17,8 @@ Four recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still t
 [![Live solve walkthrough](public/media/foil-cfd-demo-live-solve.png)](public/media/foil-cfd-demo-live-solve.mp4)
 [![Guide tour](public/media/foil-cfd-demo-guide.png)](public/media/foil-cfd-demo-guide.mp4)
 
-- **CI UX audit (73 s)** — the exact `UX-AUDIT-001` test: mission, geometry deltas, envelope, report/manifest downloads, axe accessibility, lab handoff, and phone sidebar.
-- **Hydrofoil study (29 s)** — configure an e-foil mission, review geometry deltas, export an operating envelope and screening report, then hand off to the 3D Lab.
+- **CI UX audit (85 s)** — the exact `UX-AUDIT-001` test: intent guide, mission, geometry deltas, envelope, report/manifest downloads, axe accessibility, lab handoff, and phone sidebar.
+- **Hydrofoil study (34 s)** — clarify intent with the multiple-choice guide, configure an e-foil mission, review geometry deltas, export an operating envelope and screening report, then hand off to the 3D Lab.
 - **Live solve (95 s)** — same-origin server, open the 3D Lab, pick the bundled
   case, run simpleFoam, then read the probe, the solved Cp chart, and the
   screening card.
@@ -141,12 +141,17 @@ work to make it a real solver-backed tool, in the order it happened:
     skill from 4.5.2 to 4.13.20 (project and user installs), all npm packages to
     current versions (Vite 8.4.6, vtk.js 38.3.3, Playwright 1.66.1, oxlint 1.99.0,
     TypeScript 7.1.2, three 0.188.0), and the Python backend requirements (FastAPI
-    0.162.5, uvicorn 0.54.0, pydantic 2.14.4). The native C-extension trio
-    (PyVista 0.43.5, VTK 9.3.1, NumPy 1.26.4) is deliberately pinned to the
-    known-good combination: PyVista 0.49.3 + VTK 9.7.3 + NumPy 2.2.6 crashed the
-    light backend under CI synthetic-job churn with `malloc(): unaligned tcache
-    chunk detected`. Re-recorded `scripts/bundle-budget.json` for the vtk.js gzip
-    increase, and wired `UX-AUDIT-001` into CI with committed screenshots and video.
+    0.162.5, uvicorn 0.54.0, pydantic 2.14.4). The native PyVista/VTK/NumPy trio was
+    pinned back to 0.43.5 / 9.3.1 / 1.26.4 after CI captured
+    `malloc(): unaligned tcache chunk detected` under job churn. Re-recorded
+    `scripts/bundle-budget.json` for the vtk.js gzip increase, and wired
+    `UX-AUDIT-001` into CI with committed screenshots and video.
+11. **Intent guide + upgraded UX audit (2026-12-25).** Added three multiple-choice
+    questions that deduce the template, decision (safe speed, efficiency,
+    whole-envelope clearance, solver fit) and deliverable, with a live Deduced
+    intent panel and action; report and manifest now record the deduced intent.
+    Upgraded `UX-AUDIT-001` to drive every choice, assert report/manifest intent
+    fields, and record seven screenshots plus video.
 
 ## Where we are now
 
@@ -202,13 +207,7 @@ work to make it a real solver-backed tool, in the order it happened:
   The backend parses the output into newtons and Cd/Cl; the catalog marks the
   case verified, and the UI still calls it screening (not ASCE/SEI 7-22).
   See `docs/EXTERNAL-AERO-PLAN-2026-12-05.md`.
-- **Guided hydrofoil design study (`hydro.html`).** Four steps (Mission, Geometry,
-  Envelope, Solver & report) turn a craft brief into a reproducible screening
-  deliverable: water properties, Reynolds and cavitation numbers, assumption
-  ledger, nine-point operating envelope CSV, self-contained HTML report, and JSON
-  manifest. The draft is saved locally; "Open 3D Lab with study inputs" carries
-  the brief into the 3D Lab, shows the delta against the fixed verified 3D case,
-  and attaches a completed solver job to the report.
+- **Guided hydrofoil design study (`hydro.html`).** Three multiple-choice **Intent guide** questions (design, decision, deliverable) deduce the template, the highest cavitation-safe speed, best non-cavitating L/D, geometry fit, or export recommendation, with a live Deduced intent panel and next action. Four steps (Mission, Geometry, Envelope, Solver & report) then turn a craft brief into a reproducible screening deliverable: water properties, Reynolds and cavitation numbers, assumption ledger, nine-point operating envelope CSV, self-contained HTML report, and JSON manifest. The draft is saved locally; "Open 3D Lab with study inputs" carries the brief into the 3D Lab, shows the delta against the fixed verified 3D case, and attaches a completed solver job to the report.
 - **Current dependencies.** `npm outdated` is empty; Python backend requirements
   were upgraded and verified against `/api/health` and a saved hydrofoil analysis
   (Cd/Cl unchanged). JS transfer budget is re-recorded at 2026-12-25 in
@@ -238,10 +237,15 @@ green when the OpenFOAM backend answers.
 
 ### Deliverable: e-foil concept screening
 
-1. Open `hydro.html`, pick **Preset: e-Foil Cruiser (20 kt)**, and set craft mass,
-   speed range, depth, water temperature, and salinity in **Mission**. The page
-   derives density, viscosity, dynamic pressure, Reynolds number, cavitation
-   number, and reference lift (`docs/evidence/screenshots/study-mission.png`).
+1. Open `hydro.html` and answer the three multiple-choice **Intent guide** questions
+   (design, decision, deliverable). The Deduced intent panel updates live and its
+   action jumps to `Compute envelope` or `Open 3D Lab with study inputs`
+   (`docs/evidence/screenshots/ux-audit-00-intent-guide.png`). Pick a preset or
+   then set craft mass, speed range, depth, water temperature, and salinity in
+   **Mission**. The page derives density, viscosity, dynamic pressure, Reynolds
+   number, cavitation number, and reference lift (`docs/evidence/screenshots/study-mission.png`).
+
+   ![Intent guide](docs/evidence/screenshots/ux-audit-00-intent-guide.png)
 
    ![Study mission inputs](docs/evidence/screenshots/study-mission.png)
 
@@ -306,8 +310,8 @@ the six `docs/evidence/screenshots/ux-audit-*.png` frames from the CI audit test
 
 [`UX-AUDIT-001`](docs/UX-AUDIT-TEST-CASE.md) is wired into `.github/workflows/deploy.yml`
 (`Run advanced e2e`) and runs `tests/e2e/foil-ux-audit.spec.ts` in real Chrome on
-every push and pull request. It checks the full guided deliverable path, verifies
-CSV/HTML/JSON download contents, runs axe-core WCAG (Web Content Accessibility
+every push and pull request. It checks the multiple-choice Intent guide, the full guided deliverable path, verifies
+CSV/HTML/JSON download contents (including deduced-intent labels), runs axe-core WCAG (Web Content Accessibility
 Guidelines) 2 A/AA on both pages, checks 390 px phone overflow and sidebar focus,
 asserts zero non-benign console errors, and always records screenshots plus a video
 in `test-results`, uploaded by `Upload CI UX audit artifacts` before the offline
@@ -315,6 +319,7 @@ suite starts.
 
 [![CI UX audit walkthrough](public/media/foil-cfd-ux-audit.png)](public/media/foil-cfd-ux-audit.mp4)
 
+![Intent guide](docs/evidence/screenshots/ux-audit-00-intent-guide.png)
 ![Mission inputs](docs/evidence/screenshots/ux-audit-01-hydro-mission.png)
 ![Geometry delta](docs/evidence/screenshots/ux-audit-02-geometry-delta.png)
 ![Operating envelope](docs/evidence/screenshots/ux-audit-03-operating-envelope.png)
