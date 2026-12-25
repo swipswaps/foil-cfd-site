@@ -138,7 +138,8 @@ work to make it a real solver-backed tool, in the order it happened:
 - **Online mode.** With a local backend the pill becomes "Live solver ready" (or
   "Live solver connected · preview mode" when the CFD solver is absent) and the
   lab header shows "Solver ready". The sidebar exposes the solve control with an
-  honest note ("Bundled 2D channel case · simpleFoam · about 30 seconds"), a
+  honest note ("3D NACA 0012 hydrofoil · snappyHexMesh + simpleFoam · several
+  minutes"), a
   three-step progress indicator, elapsed seconds, a copyable job ID, a
   "Stop watching" action that leaves the host job alone, and retry. A job goes to
   `/api/solve`, is polled with bounded retries, and its analysis plus
@@ -148,10 +149,17 @@ work to make it a real solver-backed tool, in the order it happened:
   pressure instead of the synthetic preview curve. The lab view (field, NACA
   code, speed, flow toggle, rotations, and job id) is mirrored into the URL, and
   **Copy link** reproduces it in another tab.
-- **Bundled case is a 2D channel placeholder** (`backend/cases/naca0012/`), named
-  for API compatibility but not a NACA airfoil mesh. It exists so the image can
-  run a real, fast `simpleFoam` solve end to end.
-- **External-aero case (verified 2026-12-05, screening).**
+- **Bundled hydrofoil is the default 3D solver case** (`backend/cases/hydrofoil/`):
+  NACA 0012 wing, 1 m chord, 2 m span, pitched 4° nose-up, solved with
+  `blockMesh` + `snappyHexMesh` + `simpleFoam` in seawater. A host run on
+  2026-12-25 measured **Cd 0.0405, Cl 0.2256** at 11.3 m/s with a 2 m² planform
+  area (job `3c9e1382`); `force.dat` and `coefficient.dat` agree, `checkMesh` is
+  OK, and the run is recorded in `docs/evidence/external-case-hydrofoil.json`.
+  Screening evidence only; not a cavitation or structural certification.
+- **Fast channel placeholder** (`backend/cases/naca0012/`), named for API
+  compatibility but not a NACA airfoil mesh. It remains for the light backend and
+  short checks so the solver path can run without `snappyHexMesh`.
+- **External-aero building case (verified 2026-12-05, screening).**
   `backend/cases/building/` adds a `blockMesh` + `snappyHexMesh` template over a
   closed body, with the OpenFOAM `forces` and `forceCoeffs` function objects.
   A host run measured **Cd 1.148, Cl -0.0187** at 10 m/s with a 2 m² reference
@@ -400,9 +408,10 @@ link is for people who want the free work to continue.
 
 **Current state.** The static site, same-origin HTTPS app, local solver path,
 screening cards, standards boundary, and browser tests are working. The live
-solver still uses a bundled 2D channel case; the next gate is real external
-geometry and one paid pilot. The unresolved gaps are technical (real geometry),
-commercial (no paying customer yet), and capital (one round to first revenue).
+solver defaults to a bundled 3D NACA 0012 hydrofoil case, with verified building
+and benchmark paths alongside it; the next gate is broader validated geometry and
+one paid pilot. The unresolved gaps are technical (general geometry), commercial
+(no paying customer yet), and capital (one round to first revenue).
 
 **Sources.** NASA Glenn lift and drag equations; ASCE/SEI 7-22 (ISBN
 978-0-7844-1578-8); Taniguchi (1942), DOI 10.3130/aijsaxxxx.26.0_73; Ishizaki
@@ -461,13 +470,15 @@ this layer yet.
 
 ### B3. Verify the external-aero case (host, OpenFOAM)
 
-The building case was verified on a host on 2026-12-05 (Cd 1.148, Cl -0.0187).
-Re-run this proof after changing the body geometry, mesh, or numerics; a
-verified external case must keep `docs/evidence/external-case-building.json`
-consistent with the run:
+The hydrofoil case was verified on a host on 2026-12-25 (Cd 0.0405, Cl 0.2256);
+the building case was verified on 2026-12-05 (Cd 1.148, Cl -0.0187). Re-run this
+proof after changing the body geometry, mesh, or numerics; a verified external
+case must keep `docs/evidence/external-case-<case_id>.json` consistent with the
+run:
 
 ```bash
-bash scripts/verify-external-case.sh
+bash scripts/verify-external-case.sh                 # hydrofoil (default)
+FOIL_CASE=building bash scripts/verify-external-case.sh
 ```
 
 For a fast check that the function objects load without waiting for the full
@@ -485,7 +496,8 @@ and last data row, or `SMOKE FAIL` with the exact OpenFOAM warning and the
 `postProcessing` tree.
 
 The full run builds the backend, checks `/api/health` and `/api/cases`, runs
-`case_id=building`, polls to completion, and accepts either force output. It
+`case_id=hydrofoil` by default (or `FOIL_CASE=building`), polls to completion,
+and accepts either force output. It
 prints `PASS: job … produced force output (Cd=…, Cl=…)` only when Cd/Cl were
 computed with the catalog reference area. It also stops early if the log
 contains `Unknown function type`, which is what happens when a function object
@@ -560,6 +572,6 @@ Push to `main`; CI builds, runs e2e, and deploys Pages.
 - `src/components/` — NavBar, Sidebar, BackendBadge, CpDistributionChart, CfdVtkViewer, ...
 - `src/hooks/useBackendProbe.ts` — online/offline detection (reads `VITE_BACKEND_URL`)
 - `src/lib/backendFetch.ts` — LNA `targetAddressSpace` helper
-- `backend/` — FastAPI app, `cfd_analysis.py`, `job_retention.py`, `geometry_adapter.py`, `case_catalog.py`, `forces_reader.py`, `fixtures/`, `cases/naca0012/`, `cases/building/`
+- `backend/` — FastAPI app, `cfd_analysis.py`, `job_retention.py`, `geometry_adapter.py`, `case_catalog.py`, `forces_reader.py`, `fixtures/`, `cases/hydrofoil/`, `cases/building/`, `cases/naca0012/`
 - `docker-compose.openfoam.yml` — solver image (OpenFOAM 2312 + uvicorn)
 - `tests/e2e/` — static, offline, advanced (online), components

@@ -33,6 +33,28 @@ CASE_CATALOG: dict[str, dict] = {
             "solver path runs end to end; do not read it as an airfoil result."
         ),
     },
+    "hydrofoil": {
+        "case_id": "hydrofoil",
+        "label": "3D NACA 0012 hydrofoil (1 m chord, 2 m span)",
+        "kind": "foil",
+        "mesh": "blockMesh+snappyHexMesh",
+        "solver": "simpleFoam",
+        "external_aero": True,
+        "verified": True,
+        "verified_at": "2026-12-25",
+        "reference_area_basis": "planform area (chord x span)",
+        "reference_area_m2": 2.0,
+        "free_stream_speed_ms": 11.3,
+        "fluid_density_kg_m3": 1025.0,
+        "drag_axis": "x",
+        "lift_axis": "z",
+        "note": (
+            "Verified on an OpenFOAM host 2026-12-25: 3D NACA 0012 wing "
+            "(1 m chord, 2 m span, 4 degrees nose-up) at 11.3 m/s in seawater; "
+            "Cd 0.0405, Cl 0.2256 with a 2 m^2 planform area (job 3c9e1382). "
+            "Screening evidence only, not a cavitation or structural design."
+        ),
+    },
     "building": {
         "case_id": "building",
         "label": "External bluff body (building screening)",

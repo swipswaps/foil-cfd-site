@@ -213,7 +213,7 @@ export function HydroApp() {
         <section style={{ marginBottom: '2rem' }}>
           <h1 style={{ fontSize: 'clamp(1.55rem, 5vw, 2.1rem)', margin: '0 0 0.6rem', color: '#F0F9FF' }}>Cavitation-Safe Hydrofoil &amp; Subsea Wing Engineering</h1>
           <p style={{ maxWidth: '780px', color: '#94C3DF', lineHeight: 1.6, margin: '0 0 1.25rem' }}>
-            Screen e-foil wings, America&apos;s Cup T-foils, and AUV hydroplanes before cutting carbon or CNC tooling. Inspect 3D flow geometry, lift-to-drag estimates, and cavitation inception margins in your browser. This page is a screening preview: the live solver, when you run it locally, currently solves the bundled 2D channel case, not a full 3D hydrofoil mesh.
+            Screen e-foil wings, America&apos;s Cup T-foils, and AUV hydroplanes before cutting carbon or CNC tooling. Inspect 3D flow geometry, lift-to-drag estimates, and cavitation inception margins in your browser. This page is a screening preview; the local OpenFOAM live solver runs the bundled 3D NACA 0012 hydrofoil case (1 m chord, 2 m span, 4° pitch) in seawater, while the sliders remain a fast estimate.
           </p>
           <details style={{ maxWidth: '780px', margin: '0 0 1.25rem', background: '#081A2C', border: '1px solid #16324F', borderRadius: '8px', padding: '0.75rem 1rem', color: '#B8D8E6', fontSize: '0.88rem', lineHeight: 1.6 }}>
             <summary style={{ cursor: 'pointer', color: '#38BDF8', fontWeight: 600 }}>How to use this page</summary>
@@ -221,7 +221,7 @@ export function HydroApp() {
               <li>Start from a preset, or drag the speed, angle of attack, submergence depth, span, and chord sliders.</li>
               <li>Read the cavitation badge first: green is cavitation-free with a margin, orange means inception. Reduce speed or angle, or increase depth, to recover margin.</li>
               <li>Use the tiles for lift (N and kgf), drag with L/D, cavitation number σ, and peak suction; the chart shows Cp against the cavitation limit.</li>
-              <li>The header status button checks the local backend. This page is a screening model; the live solver runs the 2D channel case, not a 3D hydrofoil mesh.</li>
+              <li>The header status button checks the local backend. This page is a screening model; the 3D Lab live solver can run the bundled 3D NACA 0012 hydrofoil case.</li>
             </ol>
           </details>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>

@@ -111,7 +111,7 @@ export function Sidebar({
       ? STEPS.length
       : -1;
   const externalCase = cfdCase?.external_aero === true;
-  const caseLabel = cfdCase?.label ?? 'Bundled 2D channel case';
+  const caseLabel = cfdCase?.label ?? 'Bundled solver case';
 
   const copyJobId = async () => {
     if (!cfdJobId) return;

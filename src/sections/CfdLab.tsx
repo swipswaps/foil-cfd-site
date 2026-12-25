@@ -365,7 +365,7 @@ export function CfdLab({
           <dt>Cp distribution</dt>
           <dd>Pressure coefficient (Cp) against chord position (x/c). A completed live job derives it from the solved surface pressure; previews use synthetic data.</dd>
           <dt>Live solve vs preview</dt>
-          <dd>Live solve runs simpleFoam on the bundled 2D channel case. NACA and uploaded models are synthetic previews, not solver results.</dd>
+          <dd>Live solve runs simpleFoam on the selected bundled case (the default is the 3D NACA 0012 hydrofoil). NACA and uploaded models in the sidebar are synthetic previews, not solver results.</dd>
           <dt>Screening forces</dt>
           <dd>Quick drag/lift estimate (q = ½ρV²) for foils, buildings, solar arrays, tents, and vegetation. Building and solar results are screening only, not code-compliant; vegetation uses an empirical sail-area model.</dd>
           <dt>Surface pressure</dt>
