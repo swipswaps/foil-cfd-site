@@ -180,7 +180,7 @@ const ITEMS: GuideItem[] = [
       'On a public static page the sidebar shows “Connect local backend” first. After connecting, press “Run live solve” (solver available) or “Preview field” (synthetic preview).',
       'A live solve queues, meshes, solves, then post-processes. Watch the job steps and telemetry below the button while it runs.',
     ],
-    note: 'External bluff-body cases use snappyHexMesh and take several minutes; the 2D channel case is about 30 seconds.',
+    note: 'External bluff-body and hydrofoil cases use snappyHexMesh and take several minutes; the 2D channel case is about 30 seconds.',
   },
   {
     id: 'job-controls',
@@ -490,7 +490,7 @@ const ITEMS: GuideItem[] = [
     title: 'Lift, drag, L/D, σ, peak suction',
     what: 'The headline hydro numbers.',
     how: ['Use the tiles for lift (N and kgf), drag with L/D, cavitation number, and peak suction.'],
-    note: 'Screening preview only; the live solver currently runs the bundled 2D channel case, not a 3D hydrofoil mesh.',
+    note: 'Screening preview only; the live OpenFOAM solver runs the bundled 3D NACA 0012 hydrofoil case (1 m chord, 2 m span, 4° pitch) by default.',
   },
   {
     id: 'hydro-chart',

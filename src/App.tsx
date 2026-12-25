@@ -338,8 +338,8 @@ export default function App() {
   }, [cfdJobStatus, cfdJobId, backend.backendOrigin]);
 
   // Load the bundled case catalog. On the full OpenFOAM backend the verified
-  // external case is the default; on the light/preview backend the 2D channel
-  // is the only case that can run without snappyHexMesh.
+  // 3D hydrofoil case is the default; on the light/preview backend the 2D
+  // channel is the only case that can run without snappyHexMesh.
   useEffect(() => {
     const origin = backend.backendOrigin;
     if (!origin || backend.status !== 'online') return;
@@ -352,7 +352,8 @@ export default function App() {
         setCfdCaseId((prev) => {
           if (prev && cases.some((c) => c.case_id === prev)) return prev;
           const preferred = backend.solverAvailable
-            ? cases.find((c) => c.external_aero && c.verified)?.case_id
+            ? (cases.find((c) => c.case_id === 'hydrofoil')?.case_id
+              ?? cases.find((c) => c.external_aero && c.verified)?.case_id)
             : cases.find((c) => !c.external_aero)?.case_id;
           return preferred ?? cases[0]?.case_id ?? prev;
         });
@@ -377,7 +378,7 @@ export default function App() {
     setCfdStartedAt(started);
     setCfdElapsed(0);
     setCfdJobId(null);
-    const caseId = cfdCaseId || 'naca0012';
+    const caseId = cfdCaseId || (backend.solverAvailable ? 'hydrofoil' : 'naca0012');
     setCfdJobCaseId(caseId);
     try {
       const res = await backendFetch(`${backend.backendOrigin}/api/solve`, {

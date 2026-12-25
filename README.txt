@@ -114,10 +114,12 @@ To run the OpenFOAM image with a real simpleFoam solve:
 
     docker compose -f docker-compose.openfoam.yml up -d --build
 
-The bundled case (backend/cases/naca0012) is a 2D channel mesh, not an
-airfoil. Replace it with snappyHexMesh plus a NACA0012 STL for a real
-airfoil RANS case. The light backend runs synthetic previews; the OpenFOAM
-backend runs blockMesh and simpleFoam and exports the solved surface.
+The default live case (backend/cases/hydrofoil) is a 3D NACA 0012 wing solved
+with snappyHexMesh plus simpleFoam in seawater (1 m chord, 2 m span, 4 degrees
+pitch). The fast channel placeholder (backend/cases/naca0012) remains for the
+light backend and short checks; it is a rectangular channel, not an airfoil.
+The light backend runs synthetic previews; the OpenFOAM backend runs blockMesh,
+snappyHexMesh, and simpleFoam and exports the solved surface.
 
 
 DEPLOYMENT

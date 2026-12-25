@@ -10,11 +10,21 @@ class CaseCatalogTest(unittest.TestCase):
     def test_lists_base_and_benchmark_cases(self):
         cases = list_cases()
         ids = {info["case_id"] for info in cases}
-        self.assertTrue({"naca0012", "building"} <= ids)
+        self.assertTrue({"naca0012", "hydrofoil", "building"} <= ids)
         benchmarks = [info for info in cases if info.get("benchmark")]
         self.assertEqual(len(benchmarks), 6)
         self.assertTrue(all(info["external_aero"] for info in benchmarks))
         self.assertTrue(all(not info["verified"] for info in benchmarks))
+
+    def test_hydrofoil_is_external_verified_and_screening(self):
+        info = get_case("hydrofoil")
+        self.assertTrue(info["external_aero"])
+        self.assertTrue(info["verified"])
+        self.assertEqual(info["kind"], "foil")
+        self.assertEqual(info["reference_area_m2"], 2.0)
+        self.assertEqual(info["free_stream_speed_ms"], 11.3)
+        self.assertEqual(info["fluid_density_kg_m3"], 1025.0)
+        self.assertIn("screening", info["note"].lower())
 
     def test_building_is_external_verified_and_screening(self):
         info = get_case("building")

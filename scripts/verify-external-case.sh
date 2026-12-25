@@ -5,7 +5,8 @@
 # Usage:
 #   bash scripts/verify-external-case.sh            # full API solve + analysis
 #   bash scripts/verify-external-case.sh --smoke    # 2-iteration function-object check
-#   FOIL_API=http://127.0.0.1:8002 FOIL_CASE=building bash scripts/verify-external-case.sh
+#   FOIL_API=http://127.0.0.1:8002 FOIL_CASE=hydrofoil bash scripts/verify-external-case.sh
+#   FOIL_CASE=building bash scripts/verify-external-case.sh
 #
 # This is the host step. It cannot run in a sandbox without Docker/OpenFOAM; it
 # exits 2 when a prerequisite is missing and says which binary is absent.
@@ -13,7 +14,7 @@ set -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BASE="${FOIL_API:-http://127.0.0.1:8002}"
-CASE_ID="${FOIL_CASE:-building}"
+CASE_ID="${FOIL_CASE:-hydrofoil}"
 MAX_WAIT="${FOIL_MAX_WAIT:-900}"
 TMP_DIR="$(mktemp -d)"
 
@@ -45,11 +46,12 @@ json_field() {
 # forces" failure in about a minute instead of after the full 300-step solve.
 run_smoke() {
     log "SMOKE: running a 2-iteration copy inside the backend container"
-    docker compose -f "$REPO_ROOT/docker-compose.openfoam.yml" exec -T backend bash -s <<'SMOKE'
+    docker compose -f "$REPO_ROOT/docker-compose.openfoam.yml" exec -T \
+        -e CASE_ID="$CASE_ID" backend bash -s <<'SMOKE'
 set -o pipefail
 . /openfoam/profile.rc ""
 SMOKE_DIR="$(mktemp -d /tmp/foil-smoke.XXXXXX)"
-cp -r /app/cases/building/. "$SMOKE_DIR/"
+cp -r "/app/cases/${CASE_ID:-hydrofoil}/." "$SMOKE_DIR/"
 cd "$SMOKE_DIR"
 foamDictionary -entry endTime -set 2 system/controlDict
 blockMesh > log.smoke.blockMesh
