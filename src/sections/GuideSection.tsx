@@ -106,6 +106,42 @@ const ITEMS: GuideItem[] = [
       'If it is not ready, press the status action (“Connect local backend” on a public page, “Retry” locally). Open “Technical details” for connection and solver diagnostics.',
     ],
   },
+  {
+    id: 'deliverable-e-foil',
+    area: 'start',
+    title: 'Deliverable: e-foil concept screen',
+    what: 'A four-step path from a craft brief to a reproducible screening report.',
+    how: [
+      'Open hydro.html and choose the e-Foil Cruiser template. Set craft mass, speed range, depth, water temperature, salinity, span, chord, and angle of attack.',
+      'Review the operating envelope table and export its CSV. Open the Solver & report step to download the HTML report and JSON manifest.',
+      'Press Open 3D Lab with study inputs to see the delta against the fixed verified 3D case, then run the live solve if the local OpenFOAM backend is ready.',
+    ],
+    note: 'Screening evidence only; the fixed solver case does not inherit your geometry. Structural and cavitation checks are out of scope.',
+  },
+  {
+    id: 'deliverable-racing',
+    area: 'start',
+    title: 'Deliverable: racing foil trade study',
+    what: 'Compare high-speed lift, drag, and cavitation margin before committing to a foil.',
+    how: [
+      'Choose the High-Speed Racing T-Foil template, then set a speed range and AoA sweep.',
+      'Export the operating envelope CSV and screening report; mark points where cavitation inception appears or lift is below target.',
+      'Use the confirmed points as candidates for a high-fidelity solver and model-test correlation.',
+    ],
+    note: 'The steady screening model cannot predict unsteady cavity dynamics, ventilation, or control stability.',
+  },
+  {
+    id: 'deliverable-auv',
+    area: 'start',
+    title: 'Deliverable: AUV hydroplane screen',
+    what: 'Screen a low-speed subsea hydroplane and document its assumptions.',
+    how: [
+      'Choose the Subsea AUV Hydroplane template and set depth, water temperature, salinity, span, chord, and AoA.',
+      'Read Reynolds number and cavitation number beside lift and drag; export the envelope and manifest.',
+      'Treat the verified NACA 0012 solver case as reference evidence only until a low-Reynolds transition case is validated.',
+    ],
+    note: 'Low-Re transition and roughness are not modelled by the current k-epsilon wing case.',
+  },
 
   // Sidebar
   {

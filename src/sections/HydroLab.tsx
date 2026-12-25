@@ -1,69 +1,34 @@
-import { useMemo, useState, useRef, type WheelEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type WheelEvent } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '../components/OrbitControls';
 import * as THREE from 'three';
 import { useBackendProbe } from '../hooks/useBackendProbe';
 import { solverStatusLabel } from '../lib/solverStatus';
+import { buildLabSearch } from '../lib/labUrl';
+import {
+  SOLVER_CASE_FACT,
+  STUDY_USE_CASES,
+  assumptionsLedger,
+  buildOperatingEnvelope,
+  buildReportHtml,
+  buildReportManifest,
+  caseCompatibility,
+  computeHydroMetrics,
+  downloadBlob,
+  requiredLiftN,
+  slugify,
+  studyVerdict,
+  type CpStation,
+  type HydroInputs,
+  type StudyBrief,
+  type StudyUseCase,
+} from '../lib/study';
+
+type HydroParams = HydroInputs;
 
 function pseudo(i: number, salt: number): number {
   const x = Math.sin(i * 12.9898 + salt) * 43758.5453;
   return x - Math.floor(x);
-}
-
-interface HydroParams {
-  speedKnots: number;
-  aoaDeg: number;
-  depthMeters: number;
-  spanMeters: number;
-  chordMeters: number;
-  waterTempC: number;
-}
-
-interface CpStation {
-  xc: number;
-  cpUpper: number;
-  cpLower: number;
-}
-
-function computeHydroMetrics(p: HydroParams) {
-  const rho = 1025.0;
-  const g = 9.80665;
-  const pAtm = 101325.0;
-  const pv = 610.78 * Math.exp((17.27 * p.waterTempC) / (p.waterTempC + 237.3));
-  const vMs = p.speedKnots * 0.514444;
-  const q = 0.5 * rho * vMs * vMs;
-  const pLocal = pAtm + rho * g * p.depthMeters;
-  const sigma = q > 1 ? (pLocal - pv) / q : 99.9;
-
-  const ar = p.spanMeters / Math.max(0.05, p.chordMeters);
-  const alphaRad = (p.aoaDeg * Math.PI) / 180;
-  const alphaZeroLift = (-2.2 * Math.PI) / 180;
-  const cl2d = 2 * Math.PI * (alphaRad - alphaZeroLift);
-  const cl = cl2d / (1 + 2 / Math.max(1.5, ar));
-
-  const cd0 = 0.0115;
-  const cdi = (cl * cl) / (Math.PI * 0.88 * Math.max(1.5, ar));
-  const cd = cd0 + cdi;
-
-  const area = p.spanMeters * p.chordMeters;
-  const liftN = q * area * cl;
-  const dragN = q * area * cd;
-  const ldRatio = cd > 0 ? cl / cd : 0;
-
-  const negCpMin = Math.max(0.15, 0.38 + 0.72 * Math.abs(cl) + 0.045 * Math.max(0, p.aoaDeg - 4) ** 1.35);
-  const cavitating = negCpMin >= sigma;
-  const margin = sigma - negCpMin;
-
-  const stations = Array.from({ length: 25 }, (_, i) => {
-    const xc = i / 24;
-    const lePeak = Math.exp(-Math.pow((xc - 0.12) / 0.14, 2));
-    const midBody = Math.sin(Math.PI * xc);
-    const cpUpper = -(negCpMin * lePeak + 0.42 * cl * midBody * (1 - xc));
-    const cpLower = 0.35 * cl * (1 - xc * 0.85) - 0.12 * midBody;
-    return { xc, cpUpper, cpLower };
-  });
-
-  return { vMs, q, sigma, cl, cd, liftN, liftKgf: liftN / g, dragN, ldRatio, negCpMin, cavitating, margin, stations };
 }
 
 function HydrofoilAssembly({ aoaDeg, speedKnots, cavitating }: { aoaDeg: number; speedKnots: number; cavitating: boolean }) {
@@ -181,17 +146,114 @@ function CpCavitationChart({ stations, sigma, cavitating }: { stations: CpStatio
   );
 }
 
+const STUDY_STEPS = ['Mission', 'Geometry', 'Envelope', 'Solver & report'] as const;
+const BADGE_COLORS = {
+  pass: { bg: 'rgba(16,185,129,0.14)', border: '#059669', fg: '#6EE7B7' },
+  caution: { bg: 'rgba(250,204,21,0.14)', border: '#CA8A04', fg: '#FDE047' },
+  fail: { bg: 'rgba(249,115,22,0.16)', border: '#EA580C', fg: '#FDBA74' },
+};
+
+function StudyNumberField({ label, value, min, max, step, unit, onChange }: {
+  label: string; value: number; min: number; max: number; step: number; unit: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', color: '#B8D8E6' }}>
+      <span>{label}</span>
+      <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+        <input
+          type="number"
+          value={value}
+          min={min}
+          max={max}
+          step={step}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
+          }}
+          style={{ width: '100%', background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem 0.55rem', font: 'inherit' }}
+        />
+        <span style={{ color: '#7FB6D4', minWidth: '3.2rem' }}>{unit}</span>
+      </span>
+    </label>
+  );
+}
+
 export function HydroApp() {
-  const [params, setParams] = useState<HydroParams>({ speedKnots: 22, aoaDeg: 4.5, depthMeters: 0.65, spanMeters: 0.92, chordMeters: 0.14, waterTempC: 18 });
+  const [brief, setBrief] = useState<StudyBrief>(() => {
+    try {
+      const raw = window.localStorage.getItem('foil.studyBrief');
+      if (raw) {
+        const parsed = JSON.parse(raw) as StudyBrief;
+        if (parsed && ['e-foil', 'racing', 'auv'].includes(parsed.useCase)
+          && Number.isFinite(parsed.spanMeters) && Number.isFinite(parsed.chordMeters)
+          && Number.isFinite(parsed.aoaDeg) && Number.isFinite(parsed.depthMeters)) {
+          return parsed;
+        }
+      }
+    } catch {
+      return STUDY_USE_CASES['e-foil'];
+    }
+    return STUDY_USE_CASES['e-foil'];
+  });
+  const [step, setStep] = useState(0);
+  const [copied, setCopied] = useState(false);
   const backend = useBackendProbe();
 
+  useEffect(() => {
+    try { window.localStorage.setItem('foil.studyBrief', JSON.stringify(brief)); } catch { return; }
+  }, [brief]);
+
+  const params: HydroParams = useMemo(() => ({
+    speedKnots: (brief.speedKnotsMin + brief.speedKnotsMax) / 2,
+    aoaDeg: brief.aoaDeg,
+    depthMeters: brief.depthMeters,
+    spanMeters: brief.spanMeters,
+    chordMeters: brief.chordMeters,
+    waterTempC: brief.waterTempC,
+    salinityPsu: brief.salinityPsu,
+  }), [brief]);
+
   const m = useMemo(() => computeHydroMetrics(params), [params]);
+  const envelope = useMemo(() => buildOperatingEnvelope(brief), [brief]);
+  const compatibility = useMemo(() => caseCompatibility(brief), [brief]);
+  const verdict = useMemo(() => studyVerdict(brief, envelope, compatibility), [brief, envelope, compatibility]);
+  const targetLift = requiredLiftN(brief);
+  const badge = BADGE_COLORS[verdict.level];
+  const studySearch = buildLabSearch({
+    useCase: brief.useCase,
+    mass: brief.craftMassKg,
+    sMin: brief.speedKnotsMin,
+    sMax: brief.speedKnotsMax,
+    depth: brief.depthMeters,
+    temp: brief.waterTempC,
+    salinity: brief.salinityPsu,
+    span: brief.spanMeters,
+    chord: brief.chordMeters,
+    aoa: brief.aoaDeg,
+  });
+  const labHref = `./index.html${studySearch}#cfd`;
+  const fileBase = `foil-${slugify(brief.label)}`;
+
+  const copyLink = async () => {
+    const url = new URL(labHref, window.location.href).toString();
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  };
+
   const onWheelCapture = (e: WheelEvent<HTMLDivElement>) => {
     if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
   };
 
+  const applyTemplate = (useCase: StudyUseCase) => setBrief({ ...STUDY_USE_CASES[useCase] });
+
   return (
-    <div style={{ fontFamily: 'Inter, system-ui, sans-serif', minHeight: '100vh', background: '#061320', color: '#E2F4FF' }}>
+    <div className="hydro-shell" style={{ fontFamily: 'Inter, system-ui, sans-serif', minHeight: '100vh', background: '#061320', color: '#E2F4FF' }}>
       <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 1.75rem', borderBottom: '1px solid #16324F', background: '#081829', gap: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
           <strong style={{ fontSize: '1.15rem', letterSpacing: '0.04em', color: '#38BDF8' }}>HYDRO.FOIL.CFD</strong>
@@ -218,17 +280,150 @@ export function HydroApp() {
           <details style={{ maxWidth: '780px', margin: '0 0 1.25rem', background: '#081A2C', border: '1px solid #16324F', borderRadius: '8px', padding: '0.75rem 1rem', color: '#B8D8E6', fontSize: '0.88rem', lineHeight: 1.6 }}>
             <summary style={{ cursor: 'pointer', color: '#38BDF8', fontWeight: 600 }}>How to use this page</summary>
             <ol style={{ margin: '0.6rem 0 0 1.1rem', padding: 0 }}>
-              <li>Start from a preset, or drag the speed, angle of attack, submergence depth, span, and chord sliders.</li>
+              <li>Start from a preset or choose a study template below, then set mission and geometry constraints.</li>
               <li>Read the cavitation badge first: green is cavitation-free with a margin, orange means inception. Reduce speed or angle, or increase depth, to recover margin.</li>
-              <li>Use the tiles for lift (N and kgf), drag with L/D, cavitation number σ, and peak suction; the chart shows Cp against the cavitation limit.</li>
-              <li>The header status button checks the local backend. This page is a screening model; the 3D Lab live solver can run the bundled 3D NACA 0012 hydrofoil case.</li>
+              <li>Use the tiles for lift (N and kgf), drag with L/D, cavitation number σ, peak suction, Reynolds number, and the Cp chart against the cavitation limit.</li>
+              <li>Work through the four-step design study below to export an operating envelope, a shareable link, a JSON manifest, and a self-contained HTML screening report before opening the 3D Lab solver.</li>
             </ol>
           </details>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-            <button onClick={() => setParams({ speedKnots: 20, aoaDeg: 4.2, depthMeters: 0.55, spanMeters: 0.88, chordMeters: 0.15, waterTempC: 20 })} style={{ background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', padding: '0.45rem 0.9rem', borderRadius: '6px', cursor: 'pointer' }}>Preset: e-Foil Cruiser (20 kt)</button>
-            <button onClick={() => setParams({ speedKnots: 38, aoaDeg: 2.6, depthMeters: 1.1, spanMeters: 1.65, chordMeters: 0.16, waterTempC: 16 })} style={{ background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', padding: '0.45rem 0.9rem', borderRadius: '6px', cursor: 'pointer' }}>Preset: High-Speed Racing T-Foil (38 kt)</button>
-            <button onClick={() => setParams({ speedKnots: 8, aoaDeg: 5.5, depthMeters: 15.0, spanMeters: 0.65, chordMeters: 0.12, waterTempC: 10 })} style={{ background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', padding: '0.45rem 0.9rem', borderRadius: '6px', cursor: 'pointer' }}>Preset: Subsea AUV Hydroplane (15 m depth)</button>
+            <button onClick={() => applyTemplate('e-foil')} style={{ background: brief.useCase === 'e-foil' ? '#0EA5E9' : '#0F2942', color: brief.useCase === 'e-foil' ? '#04101D' : '#E0F2FE', border: '1px solid #1E4976', padding: '0.45rem 0.9rem', borderRadius: '6px', cursor: 'pointer', fontWeight: brief.useCase === 'e-foil' ? 600 : 400 }}>Preset: e-Foil Cruiser (20 kt)</button>
+            <button onClick={() => applyTemplate('racing')} style={{ background: brief.useCase === 'racing' ? '#0EA5E9' : '#0F2942', color: brief.useCase === 'racing' ? '#04101D' : '#E0F2FE', border: '1px solid #1E4976', padding: '0.45rem 0.9rem', borderRadius: '6px', cursor: 'pointer', fontWeight: brief.useCase === 'racing' ? 600 : 400 }}>Preset: High-Speed Racing T-Foil (38 kt)</button>
+            <button onClick={() => applyTemplate('auv')} style={{ background: brief.useCase === 'auv' ? '#0EA5E9' : '#0F2942', color: brief.useCase === 'auv' ? '#04101D' : '#E0F2FE', border: '1px solid #1E4976', padding: '0.45rem 0.9rem', borderRadius: '6px', cursor: 'pointer', fontWeight: brief.useCase === 'auv' ? 600 : 400 }}>Preset: Subsea AUV Hydroplane (15 m depth)</button>
           </div>
+        </section>
+        <section className="hydro-workbench" aria-labelledby="hydro-study-title" style={{ background: '#081A2C', border: '1px solid #1E4976', borderRadius: '10px', padding: '1.25rem', marginBottom: '2.5rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.9rem' }}>
+            <div>
+              <h2 id="hydro-study-title" style={{ fontSize: '1.25rem', margin: 0, color: '#F0F9FF' }}>Design study: {brief.label}</h2>
+              <p style={{ margin: '0.25rem 0 0', fontSize: '0.84rem', color: '#7FB6D4' }}>Saved locally · four steps to a reproducible screening deliverable</p>
+            </div>
+            <span style={{ display: 'inline-block', padding: '0.3rem 0.75rem', borderRadius: '999px', background: badge.bg, border: `1px solid ${badge.border}`, color: badge.fg, fontWeight: 600, fontSize: '0.8rem' }}>
+              {verdict.level.toUpperCase()} · screening
+            </span>
+          </div>
+          <ol className="hydro-stepper" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', listStyle: 'none', margin: '0 0 1.15rem', padding: 0 }}>
+            {STUDY_STEPS.map((name, index) => (
+              <li key={name}>
+                <button type="button" onClick={() => setStep(index)} aria-current={step === index ? 'step' : undefined}
+                  style={{ padding: '0.4rem 0.8rem', borderRadius: '6px', font: 'inherit', fontSize: '0.82rem', cursor: 'pointer', background: step === index ? '#0EA5E9' : '#061320', color: step === index ? '#04101D' : '#93C5FD', border: `1px solid ${step === index ? '#0EA5E9' : '#1E4976'}`, fontWeight: step === index ? 600 : 400 }}>
+                  {name}
+                </button>
+              </li>
+            ))}
+          </ol>
+          {step === 0 && (
+            <div style={{ display: 'grid', gap: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem' }}>
+                <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.82rem', color: '#B8D8E6' }}>
+                  <span>Study use case</span>
+                  <select value={brief.useCase} onChange={(e) => applyTemplate(e.target.value as StudyUseCase)}
+                    style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem 0.55rem', font: 'inherit' }}>
+                    <option value="e-foil">e-Foil craft</option>
+                    <option value="racing">Racing T-foil</option>
+                    <option value="auv">AUV hydroplane</option>
+                  </select>
+                </label>
+                <StudyNumberField label="Craft mass" value={brief.craftMassKg} min={1} max={5000} step={5} unit="kg" onChange={(v) => setBrief({ ...brief, craftMassKg: v })} />
+                <StudyNumberField label="Speed range low" value={brief.speedKnotsMin} min={4} max={48} step={0.5} unit="kt" onChange={(v) => setBrief({ ...brief, speedKnotsMin: Math.min(v, brief.speedKnotsMax - 1) })} />
+                <StudyNumberField label="Speed range high" value={brief.speedKnotsMax} min={5} max={48} step={0.5} unit="kt" onChange={(v) => setBrief({ ...brief, speedKnotsMax: Math.max(v, brief.speedKnotsMin + 1) })} />
+                <StudyNumberField label="Submergence depth" value={brief.depthMeters} min={0.15} max={20} step={0.05} unit="m" onChange={(v) => setBrief({ ...brief, depthMeters: v })} />
+                <StudyNumberField label="Water temperature" value={brief.waterTempC} min={0} max={40} step={1} unit="°C" onChange={(v) => setBrief({ ...brief, waterTempC: v })} />
+                <StudyNumberField label="Salinity" value={brief.salinityPsu} min={0} max={45} step={1} unit="PSU" onChange={(v) => setBrief({ ...brief, salinityPsu: v })} />
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', fontSize: '0.84rem', color: '#B8D8E6' }}>
+                <span>Derived: ρ <strong>{m.rho.toFixed(1)} kg/m³</strong>, ν <strong>{m.nu.toExponential(2)} m²/s</strong>, q <strong>{m.q.toFixed(0)} Pa</strong>, Re <strong>{m.reynolds.toFixed(0)}</strong>, σ <strong>{m.sigma.toFixed(2)}</strong>, reference lift <strong>{targetLift.toFixed(0)} N</strong>.</span>
+                <button type="button" onClick={() => setStep(1)} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0EA5E9', color: '#04101D', border: 'none', font: 'inherit', fontWeight: 600, cursor: 'pointer' }}>Review geometry</button>
+              </div>
+            </div>
+          )}
+          {step === 1 && (
+            <div style={{ display: 'grid', gap: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem' }}>
+                <StudyNumberField label="Foil span" value={brief.spanMeters} min={0.4} max={2.2} step={0.02} unit="m" onChange={(v) => setBrief({ ...brief, spanMeters: v })} />
+                <StudyNumberField label="Mean chord" value={brief.chordMeters} min={0.08} max={0.35} step={0.01} unit="m" onChange={(v) => setBrief({ ...brief, chordMeters: v })} />
+                <StudyNumberField label="Angle of attack" value={brief.aoaDeg} min={-2} max={12} step={0.2} unit="deg" onChange={(v) => setBrief({ ...brief, aoaDeg: v })} />
+              </div>
+              <p style={{ margin: 0, fontSize: '0.86rem', color: '#B8D8E6' }}>
+                Planform area <strong>{m.area.toFixed(3)} m²</strong>, aspect ratio <strong>{m.aspectRatio.toFixed(1)}</strong>. The verified 3D case uses {SOLVER_CASE_FACT.spanM} m span × {SOLVER_CASE_FACT.chordM} m chord at {SOLVER_CASE_FACT.aoaDeg}° pitch; compare the deltas below before trusting any solver number.
+              </p>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                  <thead><tr><th style={{ textAlign: 'left', color: '#7DD3FC', padding: '0.4rem' }}>Quantity</th><th style={{ textAlign: 'left', color: '#7DD3FC', padding: '0.4rem' }}>Study</th><th style={{ textAlign: 'left', color: '#7DD3FC', padding: '0.4rem' }}>Verified 3D case</th><th style={{ textAlign: 'left', color: '#7DD3FC', padding: '0.4rem' }}>Status</th></tr></thead>
+                  <tbody>{compatibility.deltas.map((d) => (
+                    <tr key={d.name}><td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{d.name}</td><td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{d.study.toFixed(2)} {d.unit}</td><td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{d.solver.toFixed(2)} {d.unit}</td><td style={{ padding: '0.4rem', borderTop: '1px solid #16324F', color: d.within ? '#6EE7B7' : '#FDBA74' }}>{d.within ? 'Within verified envelope' : 'Outside verified envelope'}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => setStep(0)} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer' }}>Back to mission</button>
+                <button type="button" onClick={() => setStep(2)} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0EA5E9', color: '#04101D', border: 'none', font: 'inherit', fontWeight: 600, cursor: 'pointer' }}>Compute envelope</button>
+              </div>
+            </div>
+          )}
+          {step === 2 && (
+            <div style={{ display: 'grid', gap: '0.9rem' }}>
+              <p style={{ margin: 0, color: '#B8D8E6', fontSize: '0.88rem' }}>{verdict.text}</p>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                  <thead><tr>{['kt', 'Alpha', 'Lift N', 'Drag N', 'L/D', 'Re', 'Sigma', '-Cp,min', 'Cavitation', 'Lift target'].map((h) => (
+                    <th key={h} style={{ textAlign: 'left', color: '#7DD3FC', padding: '0.4rem' }}>{h}</th>
+                  ))}</tr></thead>
+                  <tbody>{envelope.map((p, i) => (
+                    <tr key={`${p.speedKnots}-${p.aoaDeg}-${i}`}>
+                      <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{p.speedKnots.toFixed(1)}</td>
+                      <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{p.aoaDeg.toFixed(1)}°</td>
+                      <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{p.liftN.toFixed(0)}</td>
+                      <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{p.dragN.toFixed(1)}</td>
+                      <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{p.ldRatio.toFixed(1)}</td>
+                      <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{p.reynolds.toFixed(0)}</td>
+                      <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{p.sigma.toFixed(2)}</td>
+                      <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F' }}>{p.negCpMin.toFixed(2)}</td>
+                      <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F', color: p.cavitating ? '#FDBA74' : '#6EE7B7' }}>{p.cavitating ? 'Inception' : 'Clear'}</td>
+                      <td style={{ padding: '0.4rem', borderTop: '1px solid #16324F', color: p.meetsLiftTarget ? '#6EE7B7' : '#FDBA74' }}>{p.meetsLiftTarget ? 'Met' : 'Below'}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => setStep(1)} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer' }}>Back to geometry</button>
+                <button type="button" onClick={() => {
+                  const rows = ['speed_kt,aoa_deg,depth_m,reynolds,sigma,cl,cd,L_D,lift_N,drag_N,negCpMin,cavitation,meets_lift_target'];
+                  envelope.forEach((p) => rows.push([p.speedKnots, p.aoaDeg, p.depthMeters, p.reynolds, p.sigma, p.cl, p.cd, p.ldRatio, p.liftN, p.dragN, p.negCpMin, p.cavitating, p.meetsLiftTarget].map((v) => typeof v === 'number' ? v.toFixed(3) : String(v)).join(',')));
+                  downloadBlob(rows.join('\n') + '\n', `${fileBase}-envelope.csv`, 'text/csv');
+                }} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer' }}>Export envelope CSV</button>
+                <button type="button" onClick={() => setStep(3)} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0EA5E9', color: '#04101D', border: 'none', font: 'inherit', fontWeight: 600, cursor: 'pointer' }}>Prepare solver &amp; report</button>
+              </div>
+            </div>
+          )}
+          {step === 3 && (
+            <div style={{ display: 'grid', gap: '1rem' }}>
+              <div style={{ background: '#061320', border: '1px solid #16324F', borderRadius: '8px', padding: '0.9rem 1rem' }}>
+                <h3 style={{ margin: '0 0 0.5rem', fontSize: '0.98rem', color: '#7DD3FC' }}>Preflight to the live 3D solver</h3>
+                <p style={{ margin: 0, fontSize: '0.86rem', color: '#B8D8E6' }}>
+                  Case <code>{SOLVER_CASE_FACT.case_id}</code> · {SOLVER_CASE_FACT.solver} · {SOLVER_CASE_FACT.turbulenceModel} · {SOLVER_CASE_FACT.endTime} iterations · {SOLVER_CASE_FACT.meshCells} cells · checkMesh OK · Cd {SOLVER_CASE_FACT.cd.toFixed(5)}, Cl {SOLVER_CASE_FACT.cl.toFixed(5)} (Aref {SOLVER_CASE_FACT.referenceAreaM2} m²) · about 7 minutes on the local host.
+                </p>
+                <ul style={{ margin: '0.6rem 0 0 1.1rem', padding: 0, fontSize: '0.84rem', color: '#CBD5E1' }}>
+                  {compatibility.caveats.map((c) => <li key={c}>{c}</li>)}
+                </ul>
+              </div>
+              <details style={{ background: '#061320', border: '1px solid #16324F', borderRadius: '8px', padding: '0.75rem 1rem', fontSize: '0.84rem' }}>
+                <summary style={{ cursor: 'pointer', color: '#38BDF8', fontWeight: 600 }}>Assumptions ledger</summary>
+                <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '0.5rem' }}>
+                  <tbody>{assumptionsLedger(brief).map((a) => (
+                    <tr key={a.topic}><th style={{ textAlign: 'left', color: '#7DD3FC', padding: '0.35rem', verticalAlign: 'top' }}>{a.topic}</th><td style={{ padding: '0.35rem', color: '#B8D8E6' }}>{a.value} — {a.consequence}</td></tr>
+                  ))}</tbody>
+                </table>
+              </details>
+              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <a href={labHref} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0EA5E9', color: '#04101D', fontWeight: 600, textDecoration: 'none', fontSize: '0.86rem' }}>Open 3D Lab with study inputs</a>
+                <button type="button" onClick={() => downloadBlob(buildReportHtml(brief, envelope), `${fileBase}-screening-report.html`, 'text/html')} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer', fontSize: '0.86rem' }}>Download report (HTML)</button>
+                <button type="button" onClick={() => downloadBlob(JSON.stringify(buildReportManifest(brief, envelope), null, 2) + '\n', `${fileBase}-manifest.json`, 'application/json')} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer', fontSize: '0.86rem' }}>Download manifest (JSON)</button>
+                <button type="button" onClick={copyLink} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer', fontSize: '0.86rem' }}>{copied ? 'Link copied' : 'Copy study link'}</button>
+                <button type="button" onClick={() => { setBrief({ ...STUDY_USE_CASES['e-foil'] }); setStep(0); }} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: 'transparent', color: '#94A3B8', border: '1px solid #334155', font: 'inherit', cursor: 'pointer', fontSize: '0.86rem' }}>Reset study</button>
+              </div>
+            </div>
+          )}
         </section>
         <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem', marginBottom: '2.5rem' }}>
           <div style={{ background: '#081A2C', border: '1px solid #16324F', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
@@ -243,24 +438,28 @@ export function HydroApp() {
             <div style={{ padding: '1.15rem', display: 'grid', gap: '0.85rem' }}>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}><span>Boat / Vehicle Speed</span><strong>{params.speedKnots.toFixed(1)} kt ({m.vMs.toFixed(2)} m/s)</strong></div>
-                <input type="range" aria-label="Boat or vehicle speed in knots" min={4} max={48} step={0.5} value={params.speedKnots} onChange={(e) => setParams({ ...params, speedKnots: Number(e.target.value) })} style={{ width: '100%' }} />
+                <input type="range" aria-label="Boat or vehicle speed in knots" min={4} max={48} step={0.5} value={params.speedKnots} onChange={(e) => {
+                  const v = Number(e.target.value);
+                  const half = Math.min(4, v - 4, 48 - v);
+                  setBrief({ ...brief, speedKnotsMin: v - half, speedKnotsMax: v + half });
+                }} style={{ width: '100%' }} />
               </div>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}><span>Angle of Attack (α)</span><strong>{params.aoaDeg.toFixed(1)}°</strong></div>
-                <input type="range" aria-label="Angle of attack in degrees" min={-2} max={12} step={0.2} value={params.aoaDeg} onChange={(e) => setParams({ ...params, aoaDeg: Number(e.target.value) })} style={{ width: '100%' }} />
+                <input type="range" aria-label="Angle of attack in degrees" min={-2} max={12} step={0.2} value={params.aoaDeg} onChange={(e) => setBrief({ ...brief, aoaDeg: Number(e.target.value) })} style={{ width: '100%' }} />
               </div>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}><span>Submergence Depth (h)</span><strong>{params.depthMeters.toFixed(2)} m</strong></div>
-                <input type="range" aria-label="Submergence depth in metres" min={0.15} max={20} step={0.05} value={params.depthMeters} onChange={(e) => setParams({ ...params, depthMeters: Number(e.target.value) })} style={{ width: '100%' }} />
+                <input type="range" aria-label="Submergence depth in metres" min={0.15} max={20} step={0.05} value={params.depthMeters} onChange={(e) => setBrief({ ...brief, depthMeters: Number(e.target.value) })} style={{ width: '100%' }} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem' }}><span>Span (b)</span><strong>{params.spanMeters.toFixed(2)} m</strong></div>
-                  <input type="range" aria-label="Foil span in metres" min={0.4} max={2.2} step={0.02} value={params.spanMeters} onChange={(e) => setParams({ ...params, spanMeters: Number(e.target.value) })} style={{ width: '100%' }} />
+                  <input type="range" aria-label="Foil span in metres" min={0.4} max={2.2} step={0.02} value={params.spanMeters} onChange={(e) => setBrief({ ...brief, spanMeters: Number(e.target.value) })} style={{ width: '100%' }} />
                 </div>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem' }}><span>Mean Chord (c)</span><strong>{params.chordMeters.toFixed(2)} m</strong></div>
-                  <input type="range" aria-label="Mean chord in metres" min={0.08} max={0.35} step={0.01} value={params.chordMeters} onChange={(e) => setParams({ ...params, chordMeters: Number(e.target.value) })} style={{ width: '100%' }} />
+                  <input type="range" aria-label="Mean chord in metres" min={0.08} max={0.35} step={0.01} value={params.chordMeters} onChange={(e) => setBrief({ ...brief, chordMeters: Number(e.target.value) })} style={{ width: '100%' }} />
                 </div>
               </div>
             </div>
@@ -268,10 +467,10 @@ export function HydroApp() {
           <div style={{ background: '#081A2C', border: '1px solid #16324F', borderRadius: '10px', padding: '1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '1rem' }}>
             <div style={{ padding: '0.85rem 1rem', borderRadius: '8px', background: m.cavitating ? 'rgba(249, 115, 22, 0.16)' : 'rgba(16, 185, 129, 0.14)', border: `1px solid ${m.cavitating ? '#F97316' : '#10B981'}` }}>
               <div style={{ fontWeight: 700, color: m.cavitating ? '#FDBA74' : '#6EE7B7', fontSize: '0.95rem' }}>
-                {m.cavitating ? `⚠ CAVITATION INCEPTION DETECTED (-Cp,min = ${m.negCpMin.toFixed(2)} ≥ σ = ${m.sigma.toFixed(2)})` : `✓ CAVITATION-FREE ENVELOPE (Margin Δσ = +${m.margin.toFixed(2)})`}
+                {m.cavitating ? `CAVITATION INCEPTION DETECTED (-Cp,min = ${m.negCpMin.toFixed(2)} ≥ σ = ${m.sigma.toFixed(2)})` : `CAVITATION-FREE ENVELOPE (Margin Δσ = +${m.margin.toFixed(2)})`}
               </div>
               <div style={{ fontSize: '0.82rem', color: '#CBD5E1', marginTop: '0.25rem' }}>
-                {m.cavitating ? 'Suction peak drops below seawater vapor pressure. Reduce speed, lower α, or increase submergence depth.' : 'Local static pressure remains safely above vapor pressure across the entire suction surface.'}
+                {m.cavitating ? 'Suction peak drops below seawater vapor pressure. Reduce speed or angle, or increase submergence depth.' : 'Local static pressure remains safely above vapor pressure across the entire suction surface.'}
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem' }}>
@@ -290,6 +489,14 @@ export function HydroApp() {
               <div style={{ background: '#061320', padding: '0.75rem', borderRadius: '8px', border: '1px solid #132C46' }}>
                 <div style={{ fontSize: '0.75rem', color: '#7FB6D4' }}>Peak Suction (-Cp,min)</div>
                 <div style={{ fontSize: '1.25rem', fontWeight: 700, color: m.cavitating ? '#FB923C' : '#34D399' }}>{m.negCpMin.toFixed(2)}</div>
+              </div>
+              <div style={{ background: '#061320', padding: '0.75rem', borderRadius: '8px', border: '1px solid #132C46' }}>
+                <div style={{ fontSize: '0.75rem', color: '#7FB6D4' }}>Chord Reynolds (Re)</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 700 }}>{m.reynolds.toFixed(0)}</div>
+              </div>
+              <div style={{ background: '#061320', padding: '0.75rem', borderRadius: '8px', border: '1px solid #132C46' }}>
+                <div style={{ fontSize: '0.75rem', color: '#7FB6D4' }}>Dynamic pressure (q)</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 700 }}>{m.q.toFixed(0)} Pa</div>
               </div>
             </div>
             <div>
@@ -334,4 +541,3 @@ export function HydroApp() {
     </div>
   );
 }
-

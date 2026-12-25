@@ -16,6 +16,7 @@ import { buildLabSearch, parseLabUrl } from './lib/labUrl';
 import type { ProbeSample } from './lib/probe';
 import type { JobAnalysis, JobTelemetry } from './lib/analysis';
 import { fetchCases, type CaseInfo } from './lib/cases';
+import { STUDY_USE_CASES, type SolverRunSummary, type StudyBrief } from './lib/study';
 
 export type CfdField = string;
 
@@ -104,6 +105,7 @@ export default function App() {
     typeof window !== 'undefined' && window.location.hash === '#cfd' ? 'lab' : 'overview',
   );
   const [labMounted, setLabMounted] = useState(heroTab === 'lab');
+  const [studyDismissed, setStudyDismissed] = useState(false);
   const [lastProbe, setLastProbe] = useState<ProbeSample | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ sample: ProbeSample; nonce: number } | null>(null);
   const [sceneContent, setSceneContent] = useState<SceneContent>(() =>
@@ -436,6 +438,39 @@ export default function App() {
   const cfdCase = cfdCases.find((c) => c.case_id === (cfdCaseId || cfdJobCaseId)) ?? null;
   const cfdJobCase = cfdCases.find((c) => c.case_id === cfdJobCaseId) ?? null;
   const externalJob = Boolean(cfdJobCase?.external_aero);
+  const studyFromUrl = Boolean(initialUrl.useCase || initialUrl.span || initialUrl.chord || initialUrl.aoa);
+  const studyBrief = useMemo<StudyBrief>(() => {
+    const base = STUDY_USE_CASES[initialUrl.useCase ?? 'e-foil'];
+    return {
+      ...base,
+      craftMassKg: initialUrl.mass ?? base.craftMassKg,
+      speedKnotsMin: initialUrl.sMin ?? base.speedKnotsMin,
+      speedKnotsMax: initialUrl.sMax ?? Math.max(base.speedKnotsMax, (initialUrl.sMin ?? base.speedKnotsMin) + 1),
+      depthMeters: initialUrl.depth ?? base.depthMeters,
+      waterTempC: initialUrl.temp ?? base.waterTempC,
+      salinityPsu: initialUrl.salinity ?? base.salinityPsu,
+      spanMeters: initialUrl.span ?? base.spanMeters,
+      chordMeters: initialUrl.chord ?? base.chordMeters,
+      aoaDeg: initialUrl.aoa ?? base.aoaDeg,
+    };
+  }, [initialUrl]);
+  const solverRun = useMemo<SolverRunSummary | null>(() => {
+    if (cfdJobStatus !== 'completed' || !cfdJobId || !cfdAnalysis) return null;
+    return {
+      jobId: cfdJobId,
+      caseId: cfdJobCaseId || cfdCaseId || 'hydrofoil',
+      status: cfdJobStatus,
+      source: cfdAnalysis.source || 'openfoam',
+      nPoints: cfdAnalysis.n_points,
+      nCells: cfdAnalysis.n_cells,
+      cd: cfdAnalysis.force_coefficients?.Cd ?? cfdAnalysis.forces?.drag_coefficient ?? undefined,
+      cl: cfdAnalysis.force_coefficients?.Cl ?? cfdAnalysis.forces?.lift_coefficient ?? undefined,
+      dragN: cfdAnalysis.forces?.drag_n ?? undefined,
+      liftN: cfdAnalysis.forces?.lift_n ?? undefined,
+      referenceAreaM2: cfdAnalysis.forces?.reference_area_m2 ?? undefined,
+    };
+  }, [cfdJobStatus, cfdJobId, cfdJobCaseId, cfdCaseId, cfdAnalysis]);
+
   const provenance = jobDatasetActive
     ? `Backend · ${previewJob ? 'preview job' : 'job'} ${cfdJobId ? cfdJobId.slice(0, 8) : 'surface'}${cfdJobCase ? ` · ${cfdJobCase.label}` : ''}`
     : sceneLab
@@ -549,6 +584,11 @@ export default function App() {
                   rotationY={rotationY}
                   rotationZ={rotationZ}
                   provenance={provenance}
+                  studyBrief={studyBrief}
+                  studyFromUrl={studyFromUrl}
+                  studyDismissed={studyDismissed}
+                  onDismissStudy={() => setStudyDismissed(true)}
+                  solverRun={solverRun}
                 />
               </Suspense>
             )}

@@ -74,8 +74,11 @@ troubleshooting. Open it from the Guide link or the "How to use" button in the
 3D Lab.
 
 Quick start:
-  1. Open the 3D Lab tab to load the scientific viewer.
-  2. Pick a NACA airfoil or upload STL/OBJ in the sidebar; rotate it and set speed.
+  1. Open hydro.html, pick a preset, and work through the four-step Design study
+     (Mission, Geometry, Envelope, Solver & report) to export an operating
+     envelope CSV, a self-contained HTML report, and a JSON manifest.
+  2. Press "Open 3D Lab with study inputs" to see the delta against the fixed
+     verified 3D NACA 0012 case and attach a completed solve to the report.
   3. Connect the local backend, then press Run live solve for real solver numbers.
   4. Probe the surface, switch Colour by, and export VTP/CSV/probe JSON.
   5. Screening cards and the hydro page are estimates, not code-compliant design.
