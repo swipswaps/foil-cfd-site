@@ -440,7 +440,8 @@ export function HydroApp() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}><span>Boat / Vehicle Speed</span><strong>{params.speedKnots.toFixed(1)} kt ({m.vMs.toFixed(2)} m/s)</strong></div>
                 <input type="range" aria-label="Boat or vehicle speed in knots" min={4} max={48} step={0.5} value={params.speedKnots} onChange={(e) => {
                   const v = Number(e.target.value);
-                  setBrief({ ...brief, speedKnotsMin: Math.max(4, v - 4), speedKnotsMax: Math.min(48, v + 4) });
+                  const half = Math.min(4, v - 4, 48 - v);
+                  setBrief({ ...brief, speedKnotsMin: v - half, speedKnotsMax: v + half });
                 }} style={{ width: '100%' }} />
               </div>
               <div>
