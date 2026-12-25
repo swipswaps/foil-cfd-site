@@ -87,8 +87,11 @@ Quick start:
   4. Press "Open 3D Lab with study inputs". Live solve generates a parametric NACA
      0012 case from the study geometry and water properties, then attaches the
      completed job to the Deliverable panel.
-  5. Probe the surface, switch Colour by, and export VTP/CSV/probe JSON.
-  6. Screening cards, GCI and the hydro page are estimates/verification aids, not
+  5. Use Physics boundary screens for free-surface/ventilation, cavitation,
+     structural root-bending, low-Re transition and unsteady pitch indicators;
+     export the JSON and read the stated limits.
+  6. Probe the surface, switch Colour by, and export VTP/CSV/probe JSON.
+  7. Screening cards, GCI and physics screens are estimates/indicators, not
      code-compliant design or class certification.
 
 Completed jobs are saved on disk, so their status and analysis survive a

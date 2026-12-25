@@ -17,7 +17,7 @@ Four recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still t
 [![Live solve walkthrough](public/media/foil-cfd-demo-live-solve.png)](public/media/foil-cfd-demo-live-solve.mp4)
 [![Guide tour](public/media/foil-cfd-demo-guide.png)](public/media/foil-cfd-demo-guide.mp4)
 
-- **CI UX audit (206 s)** — the exact `UX-AUDIT-001` test: intent guide, mission, geometry deltas, envelope, report/manifest downloads, GCI preview, trade-study comparison and exports, axe accessibility, parametric lab handoff, and phone sidebar.
+- **CI UX audit (294 s)** — the exact `UX-AUDIT-001` test: intent guide, mission, geometry deltas, envelope, report/manifest downloads, GCI preview, trade-study comparison and exports, physics boundary screens, axe accessibility, parametric lab handoff, and phone sidebar.
 - **Hydrofoil study (70 s)** — clarify intent with the multiple-choice guide, configure an e-foil mission, review geometry deltas, export an operating envelope and screening report, then hand off to the 3D Lab.
 - **Live solve (95 s)** — same-origin server, open the 3D Lab, pick the bundled
   case, run simpleFoam, then read the probe, the solved Cp chart, and the
@@ -158,9 +158,19 @@ work to make it a real solver-backed tool, in the order it happened:
     `hydrofoil` spec, and `/api/hydrofoil/gci` runs a three-mesh Celik/ASME V&V 20
     GCI or a labelled synthetic preview on the light backend. Added the **GCI**
     panel and **Trade-study comparison (2C)** view with CSV/HTML/JSON exports and
-    best-candidate markers; upgraded the CI UX audit and media (nine screenshots,
-    206 s video), with host evidence in `docs/evidence/parametric-hydrofoil-solve.json`
+    best-candidate markers; upgraded the CI UX audit and media (ten screenshots,
+    294 s video), with host evidence in `docs/evidence/parametric-hydrofoil-solve.json`
     and the real inconclusive GCI in `docs/evidence/hydrofoil-gci-real.json`.
+13. **Physics boundary screens + better-scaled GCI rerun (2026-12-25).** Added
+    `src/lib/physicsScreens.ts` and the Hydro page **Physics boundary screens**
+    panel: free-surface/ventilation proximity, cavitation inception, structural
+    root-bending/class screen (material, spar cap width/thickness, safety factor),
+    low-Re transition for AUVs, and unsteady pitch reduced frequency for racing
+    foils, with JSON export and explicit limits. Reran real GCI with closer
+    better-scaled meshes (71,699 / 108,974 / 165,556 cells, 120 iterations):
+    still **inconclusive** (oscillatory Cd/Cl) in
+    `docs/evidence/hydrofoil-gci-real-v2.json`, strengthening the need for a
+    wall-resolved/finer or mesh-consistent near-wall study.
 
 ## Where we are now
 
@@ -216,7 +226,7 @@ work to make it a real solver-backed tool, in the order it happened:
   The backend parses the output into newtons and Cd/Cl; the catalog marks the
   case verified, and the UI still calls it screening (not ASCE/SEI 7-22).
   See `docs/EXTERNAL-AERO-PLAN-2026-12-05.md`.
-- **Guided hydrofoil design study (`hydro.html`).** Three multiple-choice **Intent guide** questions (design, decision, deliverable) deduce the template, highest cavitation-safe speed, best non-cavitating L/D, geometry fit, or export recommendation. Four steps (Mission, Geometry, Envelope, Solver & report) turn a craft brief into a reproducible screening deliverable: water properties, Reynolds and cavitation numbers, assumption ledger, nine-point operating envelope CSV, self-contained HTML report, JSON manifest, a three-mesh **GCI** panel, and a **trade-study comparison** of saved candidates with best markers and CSV/HTML/JSON exports. Live solve generates a **parametric NACA 0012 case** from the study inputs (real host run: 64,160 cells, checkMesh OK, Cd `0.0519`, Cl `0.3834` at 60 iterations; GCI host run returned honest **inconclusive** at 150 iterations). Reports and manifests record deduced intent; "Open 3D Lab with study inputs" carries the brief and a completed solve attaches to the Deliverable panel.
+- **Guided hydrofoil design study (`hydro.html`).** Three multiple-choice **Intent guide** questions (design, decision, deliverable) deduce the template, highest cavitation-safe speed, best non-cavitating L/D, geometry fit, or export recommendation. Four steps (Mission, Geometry, Envelope, Solver & report) turn a craft brief into a reproducible screening deliverable: water properties, Reynolds and cavitation numbers, assumption ledger, nine-point operating envelope CSV, self-contained HTML report, JSON manifest, a three-mesh **GCI** panel, and a **trade-study comparison** of saved candidates with best markers and CSV/HTML/JSON exports. Live solve generates a **parametric NACA 0012 case** from the study inputs (real host run: 64,160 cells, checkMesh OK, Cd `0.0519`, Cl `0.3834` at 60 iterations; GCI host runs returned honest **inconclusive** at 150 and 120 iterations). Reports and manifests record deduced intent; "Open 3D Lab with study inputs" carries the brief and a completed solve attaches to the Deliverable panel; **Physics boundary screens** add free-surface, cavitation, structural, low-Re and unsteady indicators with JSON export.
 - **Current dependencies.** `npm outdated` is empty; Python backend requirements
   were upgraded and verified against `/api/health` and a saved hydrofoil analysis
   (Cd/Cl unchanged). JS transfer budget is re-recorded at 2026-12-25 in
@@ -287,7 +297,7 @@ green when the OpenFOAM backend answers.
    backend returns a clearly labelled synthetic preview; the OpenFOAM host runs
    blockMesh + snappyHexMesh + checkMesh + simpleFoam on nested meshes. The first
    real host run is recorded in `docs/evidence/hydrofoil-gci-real.json` and
-   returned **inconclusive** at 150 iterations (honest warning, not a fabricated order).
+   returned **inconclusive** at 150 iterations; a second better-scaled 120-iteration run (71,699 / 108,974 / 165,556 cells) also returned **inconclusive** in `docs/evidence/hydrofoil-gci-real-v2.json` (honest warnings, not a fabricated order).
 
    ![Mesh convergence panel](docs/evidence/screenshots/ux-audit-07-gci-panel.png)
 
@@ -299,6 +309,13 @@ green when the OpenFOAM backend answers.
    (`docs/evidence/screenshots/ux-audit-08-trade-study.png`).
 
    ![Trade-study comparison](docs/evidence/screenshots/ux-audit-08-trade-study.png)
+
+   Add or adjust the **Physics boundary screens** below it: free-surface/ventilation
+   proximity (depth Froude, depth/chord), cavitation inception margin, structural
+   root-bending screen (material, spar cap width/thickness, safety factor),
+   low-Reynolds transition regime for AUVs, and unsteady pitch reduced frequency
+   for racing foils. Each card states its screening model, shows status, and
+   exports JSON (`docs/evidence/screenshots/ux-audit-09-physics-screens.png`).
 
 7. Press **Open 3D Lab with study inputs**. Live solve now generates a
    **parametric NACA 0012 case** from your study span, chord, pitch, speed, depth,
@@ -335,7 +352,7 @@ bash scripts/record-ux-audit.sh
 `public/media/foil-cfd-study-walkthrough.mp4` and its poster, plus
 `docs/evidence/screenshots/report-preview.png`, from the real Chrome browser.
 `scripts/record-ux-audit.sh` regenerates `public/media/foil-cfd-ux-audit.mp4` and
-the nine `docs/evidence/screenshots/ux-audit-*.png` frames from the CI audit test.
+the ten `docs/evidence/screenshots/ux-audit-*.png` frames from the CI audit test.
 For a local recording against a light/preview backend, start a preview server with
 `--api http://127.0.0.1:8005` and pass `PLAYWRIGHT_BASE_URL` to the script.
 
@@ -346,7 +363,7 @@ For a local recording against a light/preview backend, start a preview server wi
 every push and pull request. It checks the multiple-choice Intent guide, the full guided deliverable path, verifies
 CSV/HTML/JSON download contents (including deduced-intent labels), runs axe-core WCAG (Web Content Accessibility
 Guidelines) 2 A/AA on both pages, checks 390 px phone overflow and sidebar focus,
-asserts zero non-benign console errors, and always records screenshots plus a video
+asserts zero non-benign console errors, and always records ten screenshots plus a video
 in `test-results`, uploaded by `Upload CI UX audit artifacts` before the offline
 suite starts.
 
@@ -361,15 +378,19 @@ suite starts.
 ![Phone sidebar](docs/evidence/screenshots/ux-audit-06-phone-sidebar.png)
 ![Mesh convergence GCI](docs/evidence/screenshots/ux-audit-07-gci-panel.png)
 ![Trade-study comparison](docs/evidence/screenshots/ux-audit-08-trade-study.png)
+![Physics boundary screens](docs/evidence/screenshots/ux-audit-09-physics-screens.png)
 
 ### What is not included yet
 
-Cavitation and free-surface physics, structural or class-rule checks,
-low-Reynolds transition for AUV foils, and unsteady racing foil dynamics remain
-outstanding. Parametric case generation and the three-mesh GCI workflow are now
-implemented; the first real host GCI at 150 iterations was inconclusive, so treat
-it as a provisional mesh-sensitivity signal, not validation. Treat every current
-output as screening evidence, not a design or certification deliverable.
+The **Physics boundary screens** cover cavitation inception, free-surface/ventilation
+proximity, structural root bending, low-Re transition and unsteady pitch as
+explicit screening indicators (with model notes and JSON export). Full multiphase
+cavitation/free-surface CFD, FEA, transition-resolved or URANS racing solvers,
+and class-rule certification remain out of scope. Two real GCI attempts (150
+iterations on 25k/47k/93k cells; 120 iterations on better-scaled 72k/109k/166k
+cells) both returned **inconclusive**; evidence is in
+`docs/evidence/hydrofoil-gci-real.json` and `hydrofoil-gci-real-v2.json`. Treat
+GCI and all screens as provisional screening evidence, not validation.
 
 ## What it can screen, and the standards boundary
 

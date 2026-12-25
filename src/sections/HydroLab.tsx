@@ -37,6 +37,14 @@ import {
   type StudyUseCase,
   type TradeStudyCandidate,
 } from '../lib/study';
+import {
+  MATERIALS,
+  normalizePhysicsInputs,
+  physicsScreensJson,
+  screenPhysics,
+  type PhysicsInputs,
+  type ScreenStatus,
+} from '../lib/physicsScreens';
 
 type HydroParams = HydroInputs;
 
@@ -224,6 +232,14 @@ export function HydroApp() {
   });
   const [gciLoading, setGciLoading] = useState(false);
   const [gciError, setGciError] = useState<string | null>(null);
+  const [physicsInputs, setPhysicsInputs] = useState<PhysicsInputs>(() => {
+    try {
+      const raw = window.localStorage.getItem('foil.physicsInputs');
+      return raw ? normalizePhysicsInputs(JSON.parse(raw)) : normalizePhysicsInputs(null);
+    } catch {
+      return normalizePhysicsInputs(null);
+    }
+  });
   const backend = useBackendProbe();
 
   useEffect(() => {
@@ -233,6 +249,10 @@ export function HydroApp() {
   useEffect(() => {
     try { window.localStorage.setItem('foil.tradeStudy', JSON.stringify(tradeCandidates)); } catch { return; }
   }, [tradeCandidates]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem('foil.physicsInputs', JSON.stringify(physicsInputs)); } catch { return; }
+  }, [physicsInputs]);
 
   const params: HydroParams = useMemo(() => ({
     speedKnots: (brief.speedKnotsMin + brief.speedKnotsMax) / 2,
@@ -289,6 +309,32 @@ export function HydroApp() {
     const v = c.metrics.gciCdPercent;
     return v !== null && (best === null || v < best) ? v : best;
   }, null);
+  const physics = useMemo(() => screenPhysics(brief, m, physicsInputs), [brief, m, physicsInputs]);
+  const screenStyle: Record<ScreenStatus, { bg: string; border: string; fg: string }> = {
+    clear: { bg: 'rgba(16,185,129,0.14)', border: '#059669', fg: '#6EE7B7' },
+    pass: { bg: 'rgba(16,185,129,0.14)', border: '#059669', fg: '#6EE7B7' },
+    caution: { bg: 'rgba(250,204,21,0.14)', border: '#CA8A04', fg: '#FDE047' },
+    risk: { bg: 'rgba(249,115,22,0.16)', border: '#EA580C', fg: '#FDBA74' },
+    fail: { bg: 'rgba(249,115,22,0.16)', border: '#EA580C', fg: '#FDBA74' },
+    inception: { bg: 'rgba(249,115,22,0.16)', border: '#EA580C', fg: '#FDBA74' },
+  };
+  const badgeFor = (status: ScreenStatus) => (
+    <span style={{ display: 'inline-block', padding: '0.18rem 0.6rem', borderRadius: '999px', border: `1px solid ${screenStyle[status].border}`, background: screenStyle[status].bg, color: screenStyle[status].fg, fontSize: '0.72rem', fontWeight: 700 }}>
+      {status.toUpperCase()}
+    </span>
+  );
+  const screenCard = (title: string, status: ScreenStatus, metrics: string[], note: string) => (
+    <div style={{ background: '#061320', border: '1px solid #16324F', borderRadius: '8px', padding: '0.8rem', display: 'grid', gap: '0.45rem', alignContent: 'start' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
+        <h3 style={{ margin: 0, fontSize: '0.9rem', color: '#7DD3FC' }}>{title}</h3>
+        {badgeFor(status)}
+      </div>
+      <div style={{ display: 'grid', gap: '0.2rem', fontSize: '0.8rem', color: '#E2F4FF' }}>
+        {metrics.map((line) => <span key={line}>{line}</span>)}
+      </div>
+      <p style={{ margin: 0, fontSize: '0.78rem', color: '#B8D8E6' }}>{note}</p>
+    </div>
+  );
 
   const saveCandidate = () => {
     const candidate = makeTradeCandidate(brief, candidateName || brief.label, gciMatches ? gciResult : null);
@@ -750,6 +796,65 @@ export function HydroApp() {
               </svg>
             </div>
           )}
+        </section>
+        <section className="hydro-physics-screens" aria-labelledby="hydro-physics-title" style={{ background: '#081A2C', border: '1px solid #1E4976', borderRadius: '10px', padding: '1.25rem', marginBottom: '2.5rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.85rem' }}>
+            <div>
+              <h2 id="hydro-physics-title" style={{ fontSize: '1.25rem', margin: 0, color: '#F0F9FF' }}>Physics boundary screens</h2>
+              <p style={{ margin: '0.25rem 0 0', fontSize: '0.84rem', color: '#7FB6D4' }}>
+                Honest screening indicators for free-surface/ventilation proximity, cavitation inception, structural root bending, low-Reynolds transition and unsteady pitch motion. None replaces multiphase CFD, FEA, a transition solver, URANS, or class rules.
+              </p>
+            </div>
+            <button type="button" onClick={() => downloadBlob(physicsScreensJson(physics), `foil-physics-screens-${slugify(brief.label)}.json`, 'application/json')} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0F2942', color: '#E0F2FE', border: '1px solid #1E4976', font: 'inherit', cursor: 'pointer', fontSize: '0.84rem' }}>Download physics screens JSON</button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.65rem', marginBottom: '0.9rem' }}>
+            <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8rem', color: '#B8D8E6' }}>
+              <span>Outer material</span>
+              <select aria-label="Physics outer material" value={physicsInputs.materialId} onChange={(e) => setPhysicsInputs({ ...physicsInputs, materialId: e.target.value as PhysicsInputs['materialId'] })} style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem 0.55rem', font: 'inherit' }}>
+                {MATERIALS.map((material) => <option key={material.id} value={material.id}>{material.label} ({material.allowableMPa} MPa)</option>)}
+              </select>
+            </label>
+            <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8rem', color: '#B8D8E6' }}>
+              <span>Spar cap width (% chord)</span>
+              <input type="number" aria-label="Spar cap width percent chord" min={10} max={90} step={5} value={Math.round(physicsInputs.capWidthRatio * 100)} onChange={(e) => setPhysicsInputs({ ...physicsInputs, capWidthRatio: Math.min(0.9, Math.max(0.1, Number(e.target.value) / 100)) })} style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem 0.55rem', font: 'inherit' }} />
+            </label>
+            <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8rem', color: '#B8D8E6' }}>
+              <span>Spar cap thickness (mm)</span>
+              <input type="number" aria-label="Spar cap thickness mm" min={0.5} max={12} step={0.5} value={physicsInputs.capThicknessMm} onChange={(e) => setPhysicsInputs({ ...physicsInputs, capThicknessMm: Math.min(12, Math.max(0.5, Number(e.target.value))) })} style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem 0.55rem', font: 'inherit' }} />
+            </label>
+            <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8rem', color: '#B8D8E6' }}>
+              <span>Structural safety factor</span>
+              <input type="number" aria-label="Structural safety factor" min={1.5} max={5} step={0.5} value={physicsInputs.safetyFactor} onChange={(e) => setPhysicsInputs({ ...physicsInputs, safetyFactor: Math.min(5, Math.max(1.5, Number(e.target.value))) })} style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem 0.55rem', font: 'inherit' }} />
+            </label>
+            <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8rem', color: '#B8D8E6' }}>
+              <span>Pitch frequency (Hz)</span>
+              <input type="number" aria-label="Pitch frequency Hz" min={0.1} max={5} step={0.1} value={physicsInputs.pitchFreqHz} onChange={(e) => setPhysicsInputs({ ...physicsInputs, pitchFreqHz: Math.min(5, Math.max(0.1, Number(e.target.value))) })} style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem 0.55rem', font: 'inherit' }} />
+            </label>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '0.75rem' }}>
+            {screenCard('Free surface & ventilation', physics.freeSurface.status, [
+              `Depth Froude ${physics.freeSurface.frDepth.toFixed(2)} · depth/chord ${physics.freeSurface.depthChord.toFixed(1)}`,
+            ], physics.freeSurface.note)}
+            {screenCard('Cavitation inception', physics.cavitation.status, [
+              `σ ${physics.cavitation.sigma.toFixed(2)} · margin ${physics.cavitation.margin.toFixed(2)} · −Cp,min ${physics.cavitation.negCpMin.toFixed(2)}`,
+            ], physics.cavitation.note)}
+            {screenCard('Structural root bending (class screen)', physics.structure.status, [
+              `Root moment ${physics.structure.rootMomentNm.toFixed(0)} N·m · stress ${physics.structure.stressMPa.toFixed(0)} MPa`,
+              `${physics.material.label} · allowable ${physics.structure.allowableMPa} MPa · target ${physics.structure.requiredAllowableMPa.toFixed(0)} MPa (SF ${physics.structure.safetyFactor})`,
+            ], physics.structure.note)}
+            {screenCard('Low-Re transition (AUV regime)', physics.lowRe.status, [
+              `Re ${physics.lowRe.reynolds.toFixed(0)} · ${physics.lowRe.regime} · roughness sensitivity ${physics.lowRe.roughnessSensitivity}`,
+            ], physics.lowRe.note)}
+            {screenCard('Unsteady motion (racing regime)', physics.unsteady.status, [
+              `Reduced frequency k ${physics.unsteady.reducedFrequency.toFixed(3)} · ${physics.unsteady.character}`,
+            ], physics.unsteady.note)}
+          </div>
+          <details style={{ marginTop: '0.85rem', fontSize: '0.82rem', color: '#B8D8E6' }}>
+            <summary style={{ cursor: 'pointer', color: '#38BDF8', fontWeight: 600 }}>What these screens do not prove</summary>
+            <ul style={{ margin: '0.5rem 0 0 1.1rem', padding: 0 }}>
+              {physics.modelNotes.map((note) => <li key={note}>{note}</li>)}
+            </ul>
+          </details>
         </section>
         <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem', marginBottom: '2.5rem' }}>
           <div style={{ background: '#081A2C', border: '1px solid #16324F', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
