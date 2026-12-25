@@ -102,6 +102,12 @@ jobs:
           kill "$PREVIEW_PID" 2>/dev/null || true
           cat /tmp/preview.log
           exit $rc
+      - name: Diagnose backend on e2e failure
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --tail 200 backend
+          docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' "$(docker compose ps -q backend)" || true
       - name: Upload CI UX audit artifacts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
