@@ -5,7 +5,7 @@ interface Props {
 
 export function NavBar({ onToggleSidebar, sidebarOpen }: Props) {
   return (
-    <nav className="nav-bar">
+    <nav className="nav-bar" aria-label="Primary">
       <div className="nav-left">
         <button
           type="button"

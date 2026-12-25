@@ -10,6 +10,9 @@ services:
       FOIL_SNAPPY_TIMEOUT: "1200"
       FOIL_STALL_SECONDS: "5"
       FOIL_TELEMETRY_INTERVAL: "5"
+      FOIL_MAX_JOBS: "${FOIL_MAX_JOBS:-32}"
+      FOIL_JOB_TTL_DAYS: "${FOIL_JOB_TTL_DAYS:-7}"
+      FOIL_MAX_CONCURRENT_SOLVES: "${FOIL_MAX_CONCURRENT_SOLVES:-1}"
     restart: unless-stopped
     ports:
       - "127.0.0.1:8002:8000"

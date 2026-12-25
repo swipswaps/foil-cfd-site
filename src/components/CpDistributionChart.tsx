@@ -66,14 +66,14 @@ export function CpDistributionChart({
         role="img"
         aria-label={`${title}. Upper and lower surface pressure coefficient against chord position.`}
       >
-        <text x={M.l} y={22} fill="#E2F4FF" fontSize="13" fontWeight="600">
+        <text className="cp-chart-title" x={M.l} y={24} fill="#E2F4FF" fontSize="15" fontWeight="600">
           {title}
         </text>
 
         {yTicks.map((cp, i) => (
           <g key={`y-${i}`}>
             <line x1={M.l} x2={W - M.r} y1={mapY(cp)} y2={mapY(cp)} stroke="#1E3A4A" />
-            <text x={M.l - 8} y={mapY(cp) + 4} fill="#9FC4D8" fontSize="10" textAnchor="end">
+            <text className="cp-tick" x={M.l - 8} y={mapY(cp) + 4} fill="#9FC4D8" fontSize="13" textAnchor="end">
               {cp.toFixed(2)}
             </text>
           </g>
@@ -81,7 +81,7 @@ export function CpDistributionChart({
         {xTicks.map((x) => (
           <g key={`x-${x}`}>
             <line x1={mapX(x)} x2={mapX(x)} y1={M.t} y2={H - M.b} stroke="#122B3A" />
-            <text x={mapX(x)} y={H - M.b + 16} fill="#9FC4D8" fontSize="10" textAnchor="middle">
+            <text className="cp-tick" x={mapX(x)} y={H - M.b + 18} fill="#9FC4D8" fontSize="13" textAnchor="middle">
               {x.toFixed(2)}
             </text>
           </g>
@@ -123,18 +123,18 @@ export function CpDistributionChart({
 
         <line x1={M.l} x2={W - M.r} y1={H - M.b} y2={H - M.b} stroke="#5E8FA8" />
         <line x1={M.l} x2={M.l} y1={M.t} y2={H - M.b} stroke="#5E8FA8" />
-        <text x={W / 2} y={H - 8} fill="#9FC4D8" fontSize="11" textAnchor="middle">
+        <text className="cp-axis" x={W / 2} y={H - 8} fill="#9FC4D8" fontSize="14" textAnchor="middle">
           x/c
         </text>
-        <text x={14} y={H / 2} fill="#9FC4D8" fontSize="11" textAnchor="middle" transform={`rotate(-90 14 ${H / 2})`}>
+        <text className="cp-axis" x={14} y={H / 2} fill="#9FC4D8" fontSize="14" textAnchor="middle" transform={`rotate(-90 14 ${H / 2})`}>
           Cp
         </text>
 
-        <g transform={`translate(${W - M.r - 118} ${M.t - 12})`}>
+        <g transform={`translate(${W - M.r - 122} ${M.t - 16})`}>
           <line x1="0" x2="18" y1="0" y2="0" stroke="#5BC0EB" strokeWidth="2.5" />
-          <text x="24" y="4" fill="#C9DDE8" fontSize="11">Upper</text>
-          <line x1="70" x2="88" y1="0" y2="0" stroke="#F4A261" strokeWidth="2.5" />
-          <text x="94" y="4" fill="#C9DDE8" fontSize="11">Lower</text>
+          <text className="cp-legend" x="24" y="4" fill="#C9DDE8" fontSize="13">Upper</text>
+          <line x1="72" x2="90" y1="0" y2="0" stroke="#F4A261" strokeWidth="2.5" />
+          <text className="cp-legend" x="96" y="4" fill="#C9DDE8" fontSize="13">Lower</text>
         </g>
       </svg>
     </section>

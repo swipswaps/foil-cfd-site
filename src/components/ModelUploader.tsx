@@ -70,16 +70,19 @@ async function loadModelFile(file: File): Promise<{
   const Loader = await factory();
   const url = URL.createObjectURL(file);
 
-  const result = await new Promise<unknown>((resolve, reject) => {
-    try {
-      const loader = new Loader();
-      loader.load(url, resolve, undefined, reject);
-    } catch (e) {
-      reject(e);
-    }
-  });
-
-  URL.revokeObjectURL(url);
+  let result: unknown;
+  try {
+    result = await new Promise<unknown>((resolve, reject) => {
+      try {
+        const loader = new Loader();
+        loader.load(url, resolve, undefined, reject);
+      } catch (e) {
+        reject(e);
+      }
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 
   const group = new THREE.Group();
   let added: THREE.Object3D;
@@ -200,6 +203,10 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
     const validationToken = ++validationRef.current;
     try {
       const { object, sphere } = await loadModelFile(file);
+      if (validationToken !== validationRef.current) {
+        disposeObject(object);
+        return;
+      }
       if (content.kind === 'model') disposeObject(content.object);
       onChange({
         kind: 'model',
@@ -232,10 +239,12 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
         }
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Failed to load file';
-      setError(msg);
+      if (validationToken === validationRef.current) {
+        const msg = e instanceof Error ? e.message : 'Failed to load file';
+        setError(msg);
+      }
     } finally {
-      setLoading(false);
+      if (validationToken === validationRef.current) setLoading(false);
     }
   };
 
@@ -273,6 +282,7 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
       <div className="sidebar-section">
         <div className="sidebar-section-label">NACA airfoil</div>
         <select
+          aria-label="NACA airfoil preset"
           value={selectedNaca}
           onChange={(e) => {
             setSelectedNaca(e.target.value);

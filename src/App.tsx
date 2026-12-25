@@ -51,7 +51,7 @@ function jobStepLabel(status: string): string {
     case 'running':
       return 'Solving';
     case 'completed':
-      return 'Post-processing';
+      return 'Completed';
     case 'failed':
       return 'Failed';
     case 'cancelled':
@@ -90,7 +90,6 @@ function CfdLabSkeleton() {
 
 export default function App() {
   const backend = useBackendProbe();
-  const cad = useSketchForgeProbe();
 
   const initialUrl = useMemo(
     () => parseLabUrl(typeof window === 'undefined' ? '' : window.location.search),
@@ -100,9 +99,11 @@ export default function App() {
   const [devicePick, setDevicePick] = useState<DevicePick>(() => detectDevice());
   const [detectedDevice, setDetectedDevice] = useState<DetectedDevice>(detectDevice);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const cad = useSketchForgeProbe(sidebarOpen);
   const [heroTab, setHeroTab] = useState<'overview' | 'lab'>(() =>
     typeof window !== 'undefined' && window.location.hash === '#cfd' ? 'lab' : 'overview',
   );
+  const [labMounted, setLabMounted] = useState(heroTab === 'lab');
   const [lastProbe, setLastProbe] = useState<ProbeSample | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ sample: ProbeSample; nonce: number } | null>(null);
   const [sceneContent, setSceneContent] = useState<SceneContent>(() =>
@@ -168,6 +169,7 @@ export default function App() {
     const apply = () => {
       if (window.location.hash === '#cfd') {
         setHeroTab('lab');
+        setLabMounted(true);
         requestAnimationFrame(() => document.getElementById('cfd')?.scrollIntoView({ block: 'start' }));
       } else {
         setHeroTab('overview');
@@ -183,6 +185,7 @@ export default function App() {
 
   const handleHeroTab = (tab: 'overview' | 'lab') => {
     setHeroTab(tab);
+    if (tab === 'lab') setLabMounted(true);
     if (tab === 'overview') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -418,16 +421,22 @@ export default function App() {
     cfdJobDatasetUrl ??
     sceneLab?.url ??
     (backendOnline && datasetUrl ? datasetUrl : STATIC_DEMO_DATASET);
+  const previewJob = jobDatasetActive && (
+    Boolean(cfdJobTelemetry?.synthetic) ||
+    cfdAnalysis?.source === 'default' ||
+    /fallback: default|no solver fields/i.test(cfdAnalysis?.note || '') ||
+    (cfdJobTelemetry?.events ?? []).some((event) => /synthetic preview only/i.test(event.message || ''))
+  );
   const labLabel = jobDatasetActive
     ? cfdJobId
-      ? `Job ${cfdJobId.slice(0, 8)}`
-      : 'Solved surface'
+      ? `${previewJob ? 'Preview job' : 'Job'} ${cfdJobId.slice(0, 8)}`
+      : previewJob ? 'Preview surface' : 'Solved surface'
     : sceneLab?.label ?? (backendOnline ? 'Backend dataset' : 'Sample wing');
   const cfdCase = cfdCases.find((c) => c.case_id === (cfdCaseId || cfdJobCaseId)) ?? null;
   const cfdJobCase = cfdCases.find((c) => c.case_id === cfdJobCaseId) ?? null;
   const externalJob = Boolean(cfdJobCase?.external_aero);
   const provenance = jobDatasetActive
-    ? `Backend · job ${cfdJobId ? cfdJobId.slice(0, 8) : 'surface'}${cfdJobCase ? ` · ${cfdJobCase.label}` : ''}`
+    ? `Backend · ${previewJob ? 'preview job' : 'job'} ${cfdJobId ? cfdJobId.slice(0, 8) : 'surface'}${cfdJobCase ? ` · ${cfdJobCase.label}` : ''}`
     : sceneLab
       ? `${sceneLab.kind === 'model' ? 'Uploaded model' : 'NACA'} · generated ${new Date(sceneLab.generatedAt).toLocaleString()}`
       : backendOnline
@@ -508,6 +517,7 @@ export default function App() {
             tab={heroTab}
             onTabChange={handleHeroTab}
             onPrefetchLab={loadCfdLab}
+            labMounted={labMounted}
             lab={(
               <Suspense fallback={<CfdLabSkeleton />}>
                 <CfdLab
@@ -518,6 +528,7 @@ export default function App() {
                   sceneLabel={labLabel}
                   cp={jobDatasetActive ? undefined : sceneLab?.cp}
                   cpFromJob={jobDatasetActive}
+                  previewJob={previewJob}
                   chartNote={
                     jobDatasetActive && externalJob
                       ? 'External bluff body · force coefficients shown; the chordwise Cp chart does not apply.'

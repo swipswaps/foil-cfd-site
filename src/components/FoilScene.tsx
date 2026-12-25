@@ -1,6 +1,6 @@
-import { Suspense, useMemo } from 'react';
+import { Suspense, useMemo, type WheelEvent } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { OrbitControls } from './OrbitControls';
 import * as THREE from 'three';
 import { Airfoil } from './Airfoil';
 import { FlowParticles } from './FlowParticles';
@@ -14,11 +14,12 @@ interface Props {
   rotationX: number;
   rotationY: number;
   rotationZ: number;
+  active?: boolean;
 }
 
 export function FoilScene({
   content, flow, speed,
-  rotationX, rotationY, rotationZ,
+  rotationX, rotationY, rotationZ, active = true,
 }: Props) {
   const quat = useMemo(() => {
     const e = new THREE.Euler(
@@ -30,8 +31,14 @@ export function FoilScene({
     return new THREE.Quaternion().setFromEuler(e);
   }, [rotationX, rotationY, rotationZ]);
 
+  const onWheelCapture = (e: WheelEvent<HTMLDivElement>) => {
+    if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
+  };
+
   return (
+    <div className="scene-wheel-frame" onWheelCapture={onWheelCapture}>
     <Canvas
+      frameloop={active ? 'always' : 'never'}
       camera={{ position: [0, 1.5, 5], fov: 45 }}
       gl={{
         antialias: true,
@@ -68,5 +75,6 @@ export function FoilScene({
 
       <OrbitControls enableDamping />
     </Canvas>
+    </div>
   );
 }

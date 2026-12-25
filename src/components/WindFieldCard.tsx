@@ -53,6 +53,9 @@ export function WindFieldCard() {
   const loadFile = async (file: File) => {
     setError(null);
     try {
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error('Wind field JSON is too large (max 5 MB).');
+      }
       const parsed = parseWindField(JSON.parse(await file.text()));
       setField(parsed);
       setSourceName(`${file.name} · ${parsed.metadata.dimensions.join('×')} grid`);

@@ -63,6 +63,7 @@ JOBS.mkdir(exist_ok=True)
 REGISTRY: dict[str, dict] = {}
 CASE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 SURFACE_LOCK = threading.Lock()
+MAX_GEOMETRY_UPLOAD = MAX_GEOMETRY_BYTES
 
 
 def _env_number(name: str, default: float) -> float:
@@ -75,6 +76,8 @@ def _env_number(name: str, default: float) -> float:
 TELEMETRY_INTERVAL = max(1.0, _env_number("FOIL_TELEMETRY_INTERVAL", 5))
 STALL_SECONDS = max(1.0, _env_number("FOIL_STALL_SECONDS", 5))
 SYSTEM_INTERVAL = max(5.0, _env_number("FOIL_SYSTEM_INTERVAL", 30))
+MAX_CONCURRENT_SOLVES = max(1, int(_env_number("FOIL_MAX_CONCURRENT_SOLVES", 1)))
+SOLVE_SLOTS = threading.BoundedSemaphore(MAX_CONCURRENT_SOLVES)
 
 
 def _utc_now() -> str:
@@ -101,7 +104,7 @@ def _persist_job(job_id: str) -> None:
         return
     meta = {
         key: state.get(key)
-        for key in ("id", "status", "case_id", "tool", "started_at", "timeout", "error")
+        for key in ("id", "status", "case_id", "tool", "started_at", "timeout", "error", "synthetic")
     }
     try:
         (Path(directory) / "job.json").write_text(
@@ -149,6 +152,7 @@ def _load_registry() -> None:
             "directory": directory,
             "case_id": meta.get("case_id"),
             "tool": meta.get("tool"),
+            "synthetic": bool(meta.get("synthetic", False)),
             "progress": None,
             "system": None,
             "events": events,
@@ -217,6 +221,19 @@ class SolveRequest(BaseModel):
     case_id: str = "naca0012"
 
 
+async def _read_limited_body(request: Request, limit: int) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        if not chunk:
+            continue
+        total += len(chunk)
+        if total > limit:
+            raise HTTPException(413, f"Geometry exceeds {limit} bytes")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 @app.post("/api/geometry/inspect")
 async def geometry_inspect(request: Request, filename: str = "mesh.stl", units: str = "unknown"):
     """Validate a CAD export before it becomes a CFD case."""
@@ -228,7 +245,7 @@ async def geometry_inspect(request: Request, filename: str = "mesh.stl", units: 
             too_large = False
         if too_large:
             raise HTTPException(413, f"Geometry exceeds {MAX_GEOMETRY_BYTES} bytes")
-    data = await request.body()
+    data = await _read_limited_body(request, MAX_GEOMETRY_UPLOAD)
     try:
         return inspect_mesh_bytes(data, filename=filename, units=units)
     except GeometryError as exc:
@@ -403,6 +420,7 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
     })
     log = []
     failure = ""
+    synthetic = False
     external = (case_dir / "system" / "snappyHexMeshDict").is_file()
     stop = threading.Event()
     monitor = threading.Thread(target=_monitor_job, args=(job_id, case_dir, stop), daemon=True)
@@ -487,6 +505,7 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
             if rc != 0:
                 failure = tool_failure(solver, rc, out, err)
         elif not failure:
+            synthetic = True
             _append_event(job_id, {
                 "kind": "event", "level": "warn",
                 "message": f"{solver} not on PATH; synthetic preview only",
@@ -494,6 +513,7 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
 
         (case_dir / "case.foam").write_text("FOAM 4.1")
 
+        state["synthetic"] = synthetic
         if failure:
             state["status"] = "failed"
             state["error"] = failure
@@ -519,50 +539,63 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
     finally:
         stop.set()
         monitor.join(timeout=5)
+        SOLVE_SLOTS.release()
 
 
 
 
 @app.post("/api/solve")
 def solve(req: SolveRequest):
-    _prune_jobs()
-    if not CASE_ID_RE.fullmatch(req.case_id):
-        raise HTTPException(400, "Invalid case_id")
-    job_id = str(uuid.uuid4())
-    job_dir = JOBS / job_id
-    src = (CASES / req.case_id).resolve()
-    if src.parent != CASES.resolve():
-        raise HTTPException(400, "Invalid case_id")
-    if src.exists():
-        shutil.copytree(src, job_dir)
-    else:
-        job_dir.mkdir(parents=True, exist_ok=True)
-        (job_dir / "case.foam").write_text("FOAM 4.1")
+    if not SOLVE_SLOTS.acquire(blocking=False):
+        raise HTTPException(
+            429,
+            f"Solver is busy ({MAX_CONCURRENT_SOLVES} concurrent job max); wait for the running job to finish.",
+        )
+    started = False
+    try:
+        _prune_jobs()
+        if not CASE_ID_RE.fullmatch(req.case_id):
+            raise HTTPException(400, "Invalid case_id")
+        job_id = str(uuid.uuid4())
+        job_dir = JOBS / job_id
+        src = (CASES / req.case_id).resolve()
+        if src.parent != CASES.resolve():
+            raise HTTPException(400, "Invalid case_id")
+        if src.exists():
+            shutil.copytree(src, job_dir)
+        else:
+            job_dir.mkdir(parents=True, exist_ok=True)
+            (job_dir / "case.foam").write_text("FOAM 4.1")
 
-    REGISTRY[job_id] = {
-        "id": job_id,
-        "status": "queued",
-        "directory": job_dir,
-        "case_id": req.case_id,
-        "tool": None,
-        "progress": None,
-        "system": None,
-        "events": [],
-        "stalled": False,
-        "stall_seconds": 0,
-        "last_progress_at": None,
-        "log_tail": "",
-        "started_at": None,
-        "timeout": None,
-        "pid": None,
-    }
-    _persist_job(job_id)
-    threading.Thread(target=_run_solver, args=(job_id, job_dir), daemon=True).start()
-    return {
-        "job_id": job_id,
-        "status": "queued",
-        "case": get_case(req.case_id),
-    }
+        REGISTRY[job_id] = {
+            "id": job_id,
+            "status": "queued",
+            "directory": job_dir,
+            "case_id": req.case_id,
+            "tool": None,
+            "synthetic": False,
+            "progress": None,
+            "system": None,
+            "events": [],
+            "stalled": False,
+            "stall_seconds": 0,
+            "last_progress_at": None,
+            "log_tail": "",
+            "started_at": None,
+            "timeout": None,
+            "pid": None,
+        }
+        _persist_job(job_id)
+        threading.Thread(target=_run_solver, args=(job_id, job_dir), daemon=True).start()
+        started = True
+        return {
+            "job_id": job_id,
+            "status": "queued",
+            "case": get_case(req.case_id),
+        }
+    finally:
+        if not started:
+            SOLVE_SLOTS.release()
 
 
 @app.get("/api/jobs/{job_id}")
@@ -576,6 +609,7 @@ def job_status(job_id: str):
         "error": j.get("error"),
         "case_id": j.get("case_id"),
         "tool": j.get("tool"),
+        "synthetic": bool(j.get("synthetic", False)),
         "progress": j.get("progress"),
         "system": j.get("system"),
         "stalled": j.get("stalled", False),

@@ -31,6 +31,7 @@ interface Props {
   sceneLabel: string;
   cp?: { upper: CpPoint[]; lower: CpPoint[] };
   cpFromJob?: boolean;
+  previewJob?: boolean;
   chartNote?: string;
   rotationX: number;
   rotationY: number;
@@ -52,7 +53,7 @@ const FieldSkeleton = ({ label }: { label: string }) => (
 
 export function CfdLab({
   backendOnline, solverAvailable, field, onFieldChange,
-  sceneLabel, cp, cpFromJob, chartNote, rotationX, rotationY, rotationZ, provenance, datasetUrl, jobId, jobStatus, analysis, speed, onProbe, lastProbe, focusRequest,
+  sceneLabel, cp, cpFromJob, previewJob = false, chartNote, rotationX, rotationY, rotationZ, provenance, datasetUrl, jobId, jobStatus, analysis, speed, onProbe, lastProbe, focusRequest,
 }: Props) {
   const [fields, setFields] = useState<FieldInfo[]>(fallbackFields);
   const [datasetCp, setDatasetCp] = useState<DerivedCp | null>(null);
@@ -83,10 +84,14 @@ export function CfdLab({
     : 'sample';
   const chartTitle =
     cpSource === 'solver'
-      ? 'Solved surface · Cp distribution (Cp vs x/c)'
+      ? previewJob
+        ? 'Preview surface · Cp distribution (Cp vs x/c)'
+        : 'Solved surface · Cp distribution (Cp vs x/c)'
       : `${sceneLabel} · Cp distribution (Cp vs x/c)`;
   const sourceText: Record<CpSource, string> = {
-    solver: 'Pressure coefficient (Cp) derived from the solved surface pressure: (p − p_ref) / (½·U_ref²).',
+    solver: previewJob
+      ? 'Synthetic preview surface · no OpenFOAM solver ran; Cp is derived from the bundled fallback data.'
+      : 'Pressure coefficient (Cp) derived from the solved surface pressure: (p − p_ref) / (½·U_ref²).',
     'solver-missing': 'The solved surface has no pressure field; showing the bundled sample.',
     scene: 'Generated preview · synthetic Cp, not solver output.',
     sample: 'Bundled sample · synthetic Cp, not solver output.',
@@ -209,11 +214,13 @@ export function CfdLab({
         )}
       </div>
       {jobId && (
-        <div className="cfd-job-status">Job {jobId.slice(0, 8)} · {jobStatus}</div>
+        <div className="cfd-job-status">
+          Job {jobId.slice(0, 8)} · {jobStatus}{previewJob ? ' · preview' : ''}
+        </div>
       )}
       {analysis && (
         <div className="cfd-job-analysis" title="From the backend analysis endpoint for this completed job">
-          <strong>Solver summary</strong> · {summarizeAnalysis(analysis)}
+          <strong>{previewJob ? 'Preview summary' : 'Solver summary'}</strong> · {summarizeAnalysis(analysis)}
         </div>
       )}
       {viewerState !== 'ready' && (

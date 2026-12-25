@@ -221,8 +221,18 @@ test.describe('advanced: backend API', () => {
     const max = Number(process.env.FOIL_MAX_JOBS || 32);
 
     for (let i = 0; i < max + 3; i++) {
-      const r = await request.post(`${API}/api/solve`, { data: { case_id: 'naca0012' } });
-      expect(r.ok()).toBeTruthy();
+      let r = await request.post(`${API}/api/solve`, {
+        data: { case_id: 'naca0012' },
+        failOnStatusCode: false,
+      });
+      for (let attempt = 0; attempt < 600 && r.status() === 429; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        r = await request.post(`${API}/api/solve`, {
+          data: { case_id: 'naca0012' },
+          failOnStatusCode: false,
+        });
+      }
+      expect(r.ok(), `solve ${i + 1} -> HTTP ${r.status()}`).toBeTruthy();
     }
     await new Promise((r) => setTimeout(r, 1500));
 

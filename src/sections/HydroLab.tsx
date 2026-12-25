@@ -1,6 +1,6 @@
-import { useMemo, useState, useRef } from 'react';
+import { useMemo, useState, useRef, type WheelEvent } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { OrbitControls } from '../components/OrbitControls';
 import * as THREE from 'three';
 import { useBackendProbe } from '../hooks/useBackendProbe';
 import { solverStatusLabel } from '../lib/solverStatus';
@@ -186,6 +186,9 @@ export function HydroApp() {
   const backend = useBackendProbe();
 
   const m = useMemo(() => computeHydroMetrics(params), [params]);
+  const onWheelCapture = (e: WheelEvent<HTMLDivElement>) => {
+    if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
+  };
 
   return (
     <div style={{ fontFamily: 'Inter, system-ui, sans-serif', minHeight: '100vh', background: '#061320', color: '#E2F4FF' }}>
@@ -210,7 +213,7 @@ export function HydroApp() {
         <section style={{ marginBottom: '2rem' }}>
           <h1 style={{ fontSize: 'clamp(1.55rem, 5vw, 2.1rem)', margin: '0 0 0.6rem', color: '#F0F9FF' }}>Cavitation-Safe Hydrofoil &amp; Subsea Wing Engineering</h1>
           <p style={{ maxWidth: '780px', color: '#94C3DF', lineHeight: 1.6, margin: '0 0 1.25rem' }}>
-            Screen e-foil wings, America&apos;s Cup T-foils, and AUV hydroplanes before cutting carbon or CNC tooling. Inspect 3D flow geometry, lift-to-drag polars, and cavitation inception margins in your browser. This page is a screening preview: the live solver, when you run it locally, currently solves the bundled 2D channel case, not a full 3D hydrofoil mesh.
+            Screen e-foil wings, America&apos;s Cup T-foils, and AUV hydroplanes before cutting carbon or CNC tooling. Inspect 3D flow geometry, lift-to-drag estimates, and cavitation inception margins in your browser. This page is a screening preview: the live solver, when you run it locally, currently solves the bundled 2D channel case, not a full 3D hydrofoil mesh.
           </p>
           <details style={{ maxWidth: '780px', margin: '0 0 1.25rem', background: '#081A2C', border: '1px solid #16324F', borderRadius: '8px', padding: '0.75rem 1rem', color: '#B8D8E6', fontSize: '0.88rem', lineHeight: 1.6 }}>
             <summary style={{ cursor: 'pointer', color: '#38BDF8', fontWeight: 600 }}>How to use this page</summary>
@@ -229,35 +232,35 @@ export function HydroApp() {
         </section>
         <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem', marginBottom: '2.5rem' }}>
           <div style={{ background: '#081A2C', border: '1px solid #16324F', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ height: '320px', position: 'relative', background: '#040E18' }}>
+            <div style={{ height: '320px', position: 'relative', background: '#040E18' }} onWheelCapture={onWheelCapture}>
               <Canvas camera={{ position: [0, 1.4, 5.6], fov: 44 }}>
                 <HydrofoilAssembly aoaDeg={params.aoaDeg} speedKnots={params.speedKnots} cavitating={m.cavitating} />
               </Canvas>
-              <div style={{ position: 'absolute', top: '10px', left: '12px', fontSize: '0.78rem', background: 'rgba(6, 19, 32, 0.82)', padding: '0.3rem 0.6rem', borderRadius: '6px', border: '1px solid #1E3A5F' }}>
-                Drag to orbit · Scroll to zoom · Free-surface at +{params.depthMeters.toFixed(2)} m
+              <div style={{ position: 'absolute', top: '10px', left: '12px', fontSize: '0.78rem', background: 'rgba(6, 19, 32, 0.82)', padding: '0.3rem 0.6rem', borderRadius: '6px', border: '1px solid #1E3A5F', pointerEvents: 'none' }}>
+                Drag to orbit · Ctrl+scroll to zoom · Free-surface plane (schematic) · Depth {params.depthMeters.toFixed(2)} m
               </div>
             </div>
             <div style={{ padding: '1.15rem', display: 'grid', gap: '0.85rem' }}>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}><span>Boat / Vehicle Speed</span><strong>{params.speedKnots.toFixed(1)} kt ({m.vMs.toFixed(2)} m/s)</strong></div>
-                <input type="range" min={4} max={48} step={0.5} value={params.speedKnots} onChange={(e) => setParams({ ...params, speedKnots: Number(e.target.value) })} style={{ width: '100%' }} />
+                <input type="range" aria-label="Boat or vehicle speed in knots" min={4} max={48} step={0.5} value={params.speedKnots} onChange={(e) => setParams({ ...params, speedKnots: Number(e.target.value) })} style={{ width: '100%' }} />
               </div>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}><span>Angle of Attack (α)</span><strong>{params.aoaDeg.toFixed(1)}°</strong></div>
-                <input type="range" min={-2} max={12} step={0.2} value={params.aoaDeg} onChange={(e) => setParams({ ...params, aoaDeg: Number(e.target.value) })} style={{ width: '100%' }} />
+                <input type="range" aria-label="Angle of attack in degrees" min={-2} max={12} step={0.2} value={params.aoaDeg} onChange={(e) => setParams({ ...params, aoaDeg: Number(e.target.value) })} style={{ width: '100%' }} />
               </div>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}><span>Submergence Depth (h)</span><strong>{params.depthMeters.toFixed(2)} m</strong></div>
-                <input type="range" min={0.15} max={20} step={0.05} value={params.depthMeters} onChange={(e) => setParams({ ...params, depthMeters: Number(e.target.value) })} style={{ width: '100%' }} />
+                <input type="range" aria-label="Submergence depth in metres" min={0.15} max={20} step={0.05} value={params.depthMeters} onChange={(e) => setParams({ ...params, depthMeters: Number(e.target.value) })} style={{ width: '100%' }} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem' }}><span>Span (b)</span><strong>{params.spanMeters.toFixed(2)} m</strong></div>
-                  <input type="range" min={0.4} max={2.2} step={0.02} value={params.spanMeters} onChange={(e) => setParams({ ...params, spanMeters: Number(e.target.value) })} style={{ width: '100%' }} />
+                  <input type="range" aria-label="Foil span in metres" min={0.4} max={2.2} step={0.02} value={params.spanMeters} onChange={(e) => setParams({ ...params, spanMeters: Number(e.target.value) })} style={{ width: '100%' }} />
                 </div>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem' }}><span>Mean Chord (c)</span><strong>{params.chordMeters.toFixed(2)} m</strong></div>
-                  <input type="range" min={0.08} max={0.35} step={0.01} value={params.chordMeters} onChange={(e) => setParams({ ...params, chordMeters: Number(e.target.value) })} style={{ width: '100%' }} />
+                  <input type="range" aria-label="Mean chord in metres" min={0.08} max={0.35} step={0.01} value={params.chordMeters} onChange={(e) => setParams({ ...params, chordMeters: Number(e.target.value) })} style={{ width: '100%' }} />
                 </div>
               </div>
             </div>

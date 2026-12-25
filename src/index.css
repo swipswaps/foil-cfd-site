@@ -169,7 +169,7 @@ a { color: inherit; }
 .app-frame.device-tablet .app-sidebar { left: calc(50vw - 384px); }
 .app-frame.device-phone .app-sidebar { left: calc(50vw - 195px); }
 .app-frame.device-phone .app-sidebar,
-.app-frame.device-tablet .app-sidebar { max-width: min(260px, calc(50vw)); }
+.app-frame.device-tablet .app-sidebar { max-width: min(300px, 85vw); }
 
 .app-frame.device-phone .app-sidebar { left: max(0px, calc(50vw - 195px)); }
 .app-frame.device-tablet .app-sidebar { left: max(0px, calc(50vw - 384px)); }
@@ -501,7 +501,13 @@ a { color: inherit; }
    REAL VIEWPORT MEDIA QUERIES (fallback below 600px)
    ========================================================================= */
 @media (max-width: 600px) {
+  .cfd-chart svg .cp-chart-title { font-size: 18px; }
+  .cfd-chart svg .cp-tick,
+  .cfd-chart svg .cp-axis { font-size: 20px; }
+  .cfd-chart svg .cp-legend { font-size: 18px; }
+
   .nav-bar { padding: 0.6rem 0.9rem; }
+  .nav-links .nav-link { min-height: 44px; }
   .nav-brand { font-size: 1rem; }
   .nav-links { gap: 1rem; }
   .nav-link { font-size: 0.8rem; }
@@ -533,6 +539,33 @@ a { color: inherit; }
   .app-frame.device-phone .backend-badge-wrapper { right: 12px; }
 }
 
+/* Accessible hit areas for compact controls */
+.nav-link { display: inline-flex; align-items: center; min-height: 36px; }
+.nav-burger { width: 40px; height: 40px; }
+.sidebar-close { width: 40px; height: 40px; }
+.upload-btn,
+.cfd-vtk-actions button,
+.cfd-share-btn,
+.cfd-probe-btn,
+.device-pick button { min-height: 36px; }
+.upload-reset,
+.backend-retry { display: inline-flex; align-items: center; min-height: 28px; }
+.guide-chip { display: inline-flex; align-items: center; min-height: 32px; }
+@media (pointer: coarse) {
+  .nav-link,
+  .hero-tab,
+  .upload-btn,
+  .upload-reset,
+  .backend-retry,
+  .nav-burger,
+  .sidebar-close,
+  .device-pick button,
+  .guide-chip,
+  .cfd-vtk-actions button,
+  .cfd-share-btn,
+  .cfd-probe-btn { min-height: 44px; }
+}
+
 /* =========================================================================
    SIDEBAR SECTIONS (device + upload)
    ========================================================================= */
@@ -560,7 +593,7 @@ a { color: inherit; }
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
-  color: #4A6E80;
+  color: #8FB7CC;
   font-style: italic;
 }
 
@@ -1383,7 +1416,8 @@ html[data-sidebar='closed'] .app-sidebar:not(.open) {
   color: #BAE6FD;
   border: 1px solid rgba(56, 189, 248, 0.35);
   border-radius: 6px;
-  padding: 0.3rem 0.7rem;
+  padding: 0.45rem 0.75rem;
+  min-height: 36px;
   font-size: 0.72rem;
   cursor: pointer;
 }
@@ -1396,12 +1430,19 @@ html[data-sidebar='closed'] .app-sidebar:not(.open) {
   width: 100%;
   min-height: 100vh;
   padding: 4.5rem 1.5rem 2rem;
+  scroll-margin-top: 72px;
   background: #06121A;
 }
 @media (max-width: 600px) {
   .hero-lab { padding-top: 6.75rem; }
 }
 .hero-panel-overview {
+  position: absolute;
+  inset: 0;
+}
+.hero-panel-overview[hidden],
+.hero-lab[hidden] { display: none; }
+.scene-wheel-frame {
   position: absolute;
   inset: 0;
 }

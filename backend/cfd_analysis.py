@@ -8,46 +8,80 @@ import pyvista as pv
 from forces_reader import summarize_force_coefficients, summarize_forces
 
 
-def _airfoil_polyline(points: np.ndarray) -> pv.PolyData:
-    """Build a PolyData with a single closed PolyLine cell (VTK convention)."""
-    n = len(points)
-    cell = np.insert(np.arange(n, dtype=np.intp), 0, n)
-    cell = np.append(cell, 0)
-    cell[0] = n + 1
-    poly = pv.PolyData()
-    poly.points = points
-    poly.lines = cell
-    return poly
-
-
 def _default_polydata() -> pv.PolyData:
-    n = 80
+    """3D wing surface matching public/demo/surface.vtp (246 pts, 320 polys)."""
+    n = 41
+    spans = (-1.4, 0.0, 1.4)
     beta = np.linspace(0.0, np.pi, n)
     xc = (1.0 - np.cos(beta)) / 2.0
-    yt = 5.0 * 0.12 * (
+    t = 0.12
+    m, p = 0.04, 0.4
+    yt = 5.0 * t * (
         0.2969 * np.sqrt(xc) - 0.1260 * xc
         - 0.3516 * xc ** 2 + 0.2843 * xc ** 3 - 0.1015 * xc ** 4
     )
-    upper = np.column_stack([xc, yt, np.zeros_like(xc)])
-    lower = np.column_stack([xc[::-1], -yt[::-1], np.zeros_like(xc)])
-    pts = np.vstack([upper, lower])
-    poly = _airfoil_polyline(pts)
+    yc = np.where(
+        xc < p,
+        (m / p ** 2) * (2 * p * xc - xc ** 2),
+        (m / (1 - p) ** 2) * ((1 - 2 * p) + 2 * p * xc - xc ** 2),
+    )
 
-    cp_upper = 1.0 - 3.0 * np.sin(np.pi * xc) ** 1.4
-    cp_lower = 1.0 - 0.8 * np.sin(np.pi * xc) ** 1.4
-    cp = np.concatenate([cp_upper, cp_lower[::-1]])
-    u_mag = np.sqrt(np.maximum(1.0 - cp, 0.0))
-    poly.point_data["p"] = cp.astype(np.float32)
-    poly.point_data["U"] = np.column_stack([
-        u_mag, np.zeros_like(u_mag), np.zeros_like(u_mag)
-    ]).astype(np.float32)
-    poly.point_data["T"] = (300.0 + cp * 3.0).astype(np.float32)
+    points = []
+    pvals = []
+    uvals = []
+    tvals = []
+    for z in spans:
+        for side in (0, 1):
+            y = yc + yt if side == 0 else yc - yt
+            for i in range(n):
+                points.append(((xc[i] - 0.5) * 2.0, y[i] * 4.0, z))
+                cp = (
+                    1.0 - 3.0 * math.sin(math.pi * xc[i]) ** 1.4
+                    if side == 0
+                    else 1.0 - 0.8 * math.sin(math.pi * xc[i]) ** 1.4
+                )
+                pvals.append(cp)
+                u = math.sqrt(max(1.0 - cp, 0.0))
+                uvals.append((u, 0.0, 0.0))
+                tvals.append(300.0 + cp * 3.0)
+
+    def idx(span: int, side: int, i: int) -> int:
+        return (span * 2 + side) * n + i
+
+    faces: list[int] = []
+    for s in range(len(spans) - 1):
+        for side in (0, 1):
+            for i in range(n - 1):
+                a = idx(s, side, i)
+                b = idx(s, side, i + 1)
+                c = idx(s + 1, side, i + 1)
+                d = idx(s + 1, side, i)
+                if side == 0:
+                    faces.extend([3, a, d, c, 3, a, c, b])
+                else:
+                    faces.extend([3, a, b, c, 3, a, c, d])
+
+    poly = pv.PolyData()
+    poly.points = np.asarray(points, dtype=np.float32)
+    poly.faces = np.asarray(faces, dtype=np.int64)
+    cp_arr = np.asarray(pvals, dtype=np.float32)
+    u_arr = np.asarray(uvals, dtype=np.float32)
+    poly.point_data["p"] = cp_arr
+    poly.point_data["U"] = u_arr
+    poly.point_data["T"] = np.asarray(tvals, dtype=np.float32)
     return poly
 
 
 def ensure_default_surface(output_path: Path) -> Path:
     if not output_path.exists():
         _default_polydata().save(str(output_path))
+    else:
+        try:
+            existing = pv.read(str(output_path))
+            if int(getattr(existing, "n_polys", 0)) == 0:
+                _default_polydata().save(str(output_path))
+        except Exception:
+            _default_polydata().save(str(output_path))
     return output_path
 
 
