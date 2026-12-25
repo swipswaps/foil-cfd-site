@@ -17,7 +17,7 @@ Four recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still t
 [![Live solve walkthrough](public/media/foil-cfd-demo-live-solve.png)](public/media/foil-cfd-demo-live-solve.mp4)
 [![Guide tour](public/media/foil-cfd-demo-guide.png)](public/media/foil-cfd-demo-guide.mp4)
 
-- **CI UX audit (66 s)** — the exact `UX-AUDIT-001` test: mission, geometry deltas, envelope, report/manifest downloads, axe accessibility, lab handoff, and phone sidebar.
+- **CI UX audit (73 s)** — the exact `UX-AUDIT-001` test: mission, geometry deltas, envelope, report/manifest downloads, axe accessibility, lab handoff, and phone sidebar.
 - **Hydrofoil study (29 s)** — configure an e-foil mission, review geometry deltas, export an operating envelope and screening report, then hand off to the 3D Lab.
 - **Live solve (95 s)** — same-origin server, open the 3D Lab, pick the bundled
   case, run simpleFoam, then read the probe, the solved Cp chart, and the
@@ -307,7 +307,8 @@ every push and pull request. It checks the full guided deliverable path, verifie
 CSV/HTML/JSON download contents, runs axe-core WCAG (Web Content Accessibility
 Guidelines) 2 A/AA on both pages, checks 390 px phone overflow and sidebar focus,
 asserts zero non-benign console errors, and always records screenshots plus a video
-in the `playwright-report` artifact.
+in `test-results`, uploaded by `Upload CI UX audit artifacts` before the offline
+suite starts.
 
 [![CI UX audit walkthrough](public/media/foil-cfd-ux-audit.png)](public/media/foil-cfd-ux-audit.mp4)
 

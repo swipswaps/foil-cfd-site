@@ -102,6 +102,16 @@ jobs:
           kill "$PREVIEW_PID" 2>/dev/null || true
           cat /tmp/preview.log
           exit $rc
+      - name: Upload CI UX audit artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ux-audit-evidence
+          path: |
+            test-results/**/ux-audit/*.png
+            test-results/**/video*.webm
+          if-no-files-found: ignore
+          retention-days: 7
       # The static/offline suite must not see the light backend started for the
       # advanced suite; otherwise the app probes 8002, goes online, and the
       # offline expectations fail. Stop it before the offline run.

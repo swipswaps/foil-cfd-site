@@ -6,8 +6,8 @@
 
 **Where it runs.**
 - CI: `.github/workflows/deploy.yml` → `Run advanced e2e` includes `tests/e2e/foil-ux-audit.spec.ts`.
-- Artifacts: `Upload Playwright report` saves `playwright-report` and `test-results`, including `ux-audit/*.png` and `video.webm`.
-- Committed evidence: `public/media/foil-cfd-ux-audit.mp4` (1280×800, h264, 65.6 s), `public/media/foil-cfd-ux-audit.png`, and six `docs/evidence/screenshots/ux-audit-*.png`.
+- Artifacts: `Upload CI UX audit artifacts` runs immediately after `Run advanced e2e` and saves `test-results/**/ux-audit/*.png` plus `video.webm` at 1280×800 before the offline suite cleans `test-results`; `Upload Playwright report` saves the combined report.
+- Committed evidence: `public/media/foil-cfd-ux-audit.mp4` (1280×800, h264, 73.36 s), `public/media/foil-cfd-ux-audit.png`, and six `docs/evidence/screenshots/ux-audit-*.png`.
 
 ## Steps and expected results
 
@@ -34,7 +34,7 @@ bash scripts/record-ux-audit.sh
 
 `scripts/record-ux-audit.sh` runs the exact CI test with `--retries=0`, copies the six screenshots to `docs/evidence/screenshots/ux-audit-*.png`, and converts the Playwright WebM recording to `public/media/foil-cfd-ux-audit.mp4` plus its poster with `ffmpeg` (`libopenh264`).
 
-Measured 2026-12-25 in Chrome 159 with SwiftShader: `1 passed`, axe violations `[]` on both pages, phone overflow `0 px`, console errors `[]`; MP4 1,226,817 bytes, 1280×800, 65.6 s. Logs: `logs/ux-closeout/foil-cfd-2026-12-24/live-backend/ux-audit-*.log` in the harness repository.
+Measured 2026-12-25 in Chrome 159 with SwiftShader: `1 passed`, axe violations `[]` on both pages, phone overflow `0 px`, console errors `[]`; MP4 1,435,940 bytes, 1280×800, 73.36 s. Logs: `logs/ux-closeout/foil-cfd-2026-12-24/live-backend/ux-audit-*.log` in the harness repository.
 
 ## What will fail
 
