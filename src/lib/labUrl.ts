@@ -17,12 +17,16 @@ export interface LabUrlState {
   span?: number;
   chord?: number;
   aoa?: number;
+  decision?: 'balanced' | 'speed' | 'efficiency' | 'solver-ready';
+  deliverable?: 'report' | 'solver' | 'both';
 }
 
 const FIELD = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
 const NACA = /^\d{4}$/;
 const JOB = /^[A-Za-z0-9_-]{1,64}$/;
 const USE_CASE = /^(e-foil|racing|auv)$/;
+const DECISION = /^(balanced|speed|efficiency|solver-ready)$/;
+const DELIVERABLE = /^(report|solver|both)$/;
 
 function numberIn(value: string | null, lo: number, hi: number): number | undefined {
   if (value == null || value === '') return undefined;
@@ -39,6 +43,8 @@ export function parseLabUrl(search: string): LabUrlState {
   const job = params.get('job');
   const flow = params.get('flow');
   const useCase = params.get('useCase');
+  const decision = params.get('decision');
+  const deliverable = params.get('deliverable');
   return {
     field: field && FIELD.test(field) ? field : undefined,
     naca: naca && NACA.test(naca) ? naca : undefined,
@@ -58,6 +64,8 @@ export function parseLabUrl(search: string): LabUrlState {
     span: numberIn(params.get('span'), 0.2, 10),
     chord: numberIn(params.get('chord'), 0.05, 5),
     aoa: numberIn(params.get('aoa'), -10, 20),
+    decision: decision && DECISION.test(decision) ? decision as LabUrlState['decision'] : undefined,
+    deliverable: deliverable && DELIVERABLE.test(deliverable) ? deliverable as LabUrlState['deliverable'] : undefined,
   };
 }
 
@@ -87,6 +95,8 @@ export function buildLabSearch(state: LabUrlState): string {
   if (state.span !== undefined) params.set('span', state.span.toFixed(2));
   if (state.chord !== undefined) params.set('chord', state.chord.toFixed(2));
   if (state.aoa !== undefined) params.set('aoa', state.aoa.toFixed(1));
+  if (state.decision) params.set('decision', state.decision);
+  if (state.deliverable) params.set('deliverable', state.deliverable);
   const query = params.toString();
   return query ? `?${query}` : '';
 }

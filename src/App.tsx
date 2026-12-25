@@ -16,7 +16,7 @@ import { buildLabSearch, parseLabUrl } from './lib/labUrl';
 import type { ProbeSample } from './lib/probe';
 import type { JobAnalysis, JobTelemetry } from './lib/analysis';
 import { fetchCases, type CaseInfo } from './lib/cases';
-import { STUDY_USE_CASES, type SolverRunSummary, type StudyBrief } from './lib/study';
+import { STUDY_USE_CASES, normalizeStudyBrief, type SolverRunSummary, type StudyBrief } from './lib/study';
 
 export type CfdField = string;
 
@@ -441,7 +441,7 @@ export default function App() {
   const studyFromUrl = Boolean(initialUrl.useCase || initialUrl.span || initialUrl.chord || initialUrl.aoa);
   const studyBrief = useMemo<StudyBrief>(() => {
     const base = STUDY_USE_CASES[initialUrl.useCase ?? 'e-foil'];
-    return {
+    return normalizeStudyBrief({
       ...base,
       craftMassKg: initialUrl.mass ?? base.craftMassKg,
       speedKnotsMin: initialUrl.sMin ?? base.speedKnotsMin,
@@ -452,7 +452,9 @@ export default function App() {
       spanMeters: initialUrl.span ?? base.spanMeters,
       chordMeters: initialUrl.chord ?? base.chordMeters,
       aoaDeg: initialUrl.aoa ?? base.aoaDeg,
-    };
+      intentDecision: initialUrl.decision ?? base.intentDecision,
+      intentDeliverable: initialUrl.deliverable ?? base.intentDeliverable,
+    });
   }, [initialUrl]);
   const solverRun = useMemo<SolverRunSummary | null>(() => {
     if (cfdJobStatus !== 'completed' || !cfdJobId || !cfdAnalysis) return null;

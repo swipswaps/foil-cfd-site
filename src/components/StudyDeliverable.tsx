@@ -5,6 +5,7 @@ import {
   buildReportHtml,
   buildReportManifest,
   caseCompatibility,
+  deduceIntent,
   downloadBlob,
   slugify,
   studyVerdict,
@@ -30,6 +31,7 @@ export function StudyDeliverable({ brief, fromUrl, dismissed, onDismiss, solverR
   const envelope = buildOperatingEnvelope(brief);
   const compatibility = caseCompatibility(brief);
   const verdict = studyVerdict(brief, envelope, compatibility);
+  const intent = deduceIntent(brief);
   const badge = VERDICT_STYLE[verdict.level];
   const base = `foil-${slugify(brief.label)}`;
 
@@ -66,6 +68,10 @@ export function StudyDeliverable({ brief, fromUrl, dismissed, onDismiss, solverR
             {verdict.level.toUpperCase()} · screening
           </span>{' '}
           {verdict.text}
+        </p>
+        <p className="cfd-study-intent">
+          <strong>Deduced intent:</strong> {intent.decisionLabel} · {intent.deliverableLabel} — {intent.summary}{' '}
+          {intent.recommendation}
         </p>
         {solverRun && (
           <p className="cfd-study-run">

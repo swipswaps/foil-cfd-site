@@ -6,6 +6,8 @@ import { useBackendProbe } from '../hooks/useBackendProbe';
 import { solverStatusLabel } from '../lib/solverStatus';
 import { buildLabSearch } from '../lib/labUrl';
 import {
+  INTENT_DECISIONS,
+  INTENT_DELIVERABLES,
   SOLVER_CASE_FACT,
   STUDY_USE_CASES,
   assumptionsLedger,
@@ -14,12 +16,16 @@ import {
   buildReportManifest,
   caseCompatibility,
   computeHydroMetrics,
+  deduceIntent,
   downloadBlob,
+  normalizeStudyBrief,
   requiredLiftN,
   slugify,
   studyVerdict,
   type CpStation,
   type HydroInputs,
+  type IntentDecision,
+  type IntentDeliverable,
   type StudyBrief,
   type StudyUseCase,
 } from '../lib/study';
@@ -183,18 +189,11 @@ export function HydroApp() {
   const [brief, setBrief] = useState<StudyBrief>(() => {
     try {
       const raw = window.localStorage.getItem('foil.studyBrief');
-      if (raw) {
-        const parsed = JSON.parse(raw) as StudyBrief;
-        if (parsed && ['e-foil', 'racing', 'auv'].includes(parsed.useCase)
-          && Number.isFinite(parsed.spanMeters) && Number.isFinite(parsed.chordMeters)
-          && Number.isFinite(parsed.aoaDeg) && Number.isFinite(parsed.depthMeters)) {
-          return parsed;
-        }
-      }
+      if (raw) return normalizeStudyBrief(JSON.parse(raw));
     } catch {
-      return STUDY_USE_CASES['e-foil'];
+      return { ...STUDY_USE_CASES['e-foil'] };
     }
-    return STUDY_USE_CASES['e-foil'];
+    return { ...STUDY_USE_CASES['e-foil'] };
   });
   const [step, setStep] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -218,6 +217,7 @@ export function HydroApp() {
   const envelope = useMemo(() => buildOperatingEnvelope(brief), [brief]);
   const compatibility = useMemo(() => caseCompatibility(brief), [brief]);
   const verdict = useMemo(() => studyVerdict(brief, envelope, compatibility), [brief, envelope, compatibility]);
+  const deduced = useMemo(() => deduceIntent(brief), [brief]);
   const targetLift = requiredLiftN(brief);
   const badge = BADGE_COLORS[verdict.level];
   const studySearch = buildLabSearch({
@@ -231,6 +231,8 @@ export function HydroApp() {
     span: brief.spanMeters,
     chord: brief.chordMeters,
     aoa: brief.aoaDeg,
+    decision: brief.intentDecision,
+    deliverable: brief.intentDeliverable,
   });
   const labHref = `./index.html${studySearch}#cfd`;
   const fileBase = `foil-${slugify(brief.label)}`;
@@ -251,6 +253,7 @@ export function HydroApp() {
   };
 
   const applyTemplate = (useCase: StudyUseCase) => setBrief({ ...STUDY_USE_CASES[useCase] });
+  const stepIndex = deduced.nextStep === 'solver' ? 3 : 2;
 
   return (
     <div className="hydro-shell" style={{ fontFamily: 'Inter, system-ui, sans-serif', minHeight: '100vh', background: '#061320', color: '#E2F4FF' }}>
@@ -290,6 +293,67 @@ export function HydroApp() {
             <button onClick={() => applyTemplate('e-foil')} style={{ background: brief.useCase === 'e-foil' ? '#0EA5E9' : '#0F2942', color: brief.useCase === 'e-foil' ? '#04101D' : '#E0F2FE', border: '1px solid #1E4976', padding: '0.45rem 0.9rem', borderRadius: '6px', cursor: 'pointer', fontWeight: brief.useCase === 'e-foil' ? 600 : 400 }}>Preset: e-Foil Cruiser (20 kt)</button>
             <button onClick={() => applyTemplate('racing')} style={{ background: brief.useCase === 'racing' ? '#0EA5E9' : '#0F2942', color: brief.useCase === 'racing' ? '#04101D' : '#E0F2FE', border: '1px solid #1E4976', padding: '0.45rem 0.9rem', borderRadius: '6px', cursor: 'pointer', fontWeight: brief.useCase === 'racing' ? 600 : 400 }}>Preset: High-Speed Racing T-Foil (38 kt)</button>
             <button onClick={() => applyTemplate('auv')} style={{ background: brief.useCase === 'auv' ? '#0EA5E9' : '#0F2942', color: brief.useCase === 'auv' ? '#04101D' : '#E0F2FE', border: '1px solid #1E4976', padding: '0.45rem 0.9rem', borderRadius: '6px', cursor: 'pointer', fontWeight: brief.useCase === 'auv' ? 600 : 400 }}>Preset: Subsea AUV Hydroplane (15 m depth)</button>
+          </div>
+        </section>
+        <section className="hydro-intent-guide" aria-labelledby="hydro-intent-title" style={{ background: '#081A2C', border: '1px solid #1E4976', borderRadius: '10px', padding: '1.25rem', marginBottom: '1.5rem' }}>
+          <div style={{ marginBottom: '0.9rem' }}>
+            <h2 id="hydro-intent-title" style={{ fontSize: '1.25rem', margin: 0, color: '#F0F9FF' }}>Intent guide: clarify before you compute</h2>
+            <p style={{ margin: '0.25rem 0 0', fontSize: '0.84rem', color: '#7FB6D4' }}>Three multiple-choice answers deduce your template, the decision the study must settle, and the next deliverable. Change any answer to re-deduce.</p>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '0.9rem' }}>
+            <fieldset style={{ margin: 0, padding: '0.65rem 0.75rem', border: '1px solid #16324F', borderRadius: '8px' }}>
+              <legend style={{ padding: '0 0.3rem', color: '#7DD3FC', fontWeight: 600, fontSize: '0.82rem' }}>1. What are you designing?</legend>
+              {(['e-foil', 'racing', 'auv'] as StudyUseCase[]).map((option) => {
+                const template = STUDY_USE_CASES[option];
+                return (
+                  <label key={option} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem', marginBottom: '0.45rem', fontSize: '0.82rem', color: '#CBD5E1', cursor: 'pointer' }}>
+                    <input type="radio" name="hydro-intent-design" checked={brief.useCase === option} onChange={() => applyTemplate(option)} style={{ marginTop: '0.15rem', accentColor: '#0EA5E9' }} />
+                    <span>
+                      <strong style={{ color: '#E0F2FE' }}>{template.label}</strong>
+                      <span style={{ display: 'block', color: '#7FB6D4', fontSize: '0.75rem' }}>{template.spanMeters} m span · {template.chordMeters} m chord · {((template.speedKnotsMin + template.speedKnotsMax) / 2).toFixed(0)} kt · {template.depthMeters} m depth</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
+            <fieldset style={{ margin: 0, padding: '0.65rem 0.75rem', border: '1px solid #16324F', borderRadius: '8px' }}>
+              <legend style={{ padding: '0 0.3rem', color: '#7DD3FC', fontWeight: 600, fontSize: '0.82rem' }}>2. What decision must this study settle?</legend>
+              {INTENT_DECISIONS.map((option) => (
+                <label key={option.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem', marginBottom: '0.45rem', fontSize: '0.82rem', color: '#CBD5E1', cursor: 'pointer' }}>
+                  <input type="radio" name="hydro-intent-decision" checked={brief.intentDecision === option.id} onChange={() => setBrief({ ...brief, intentDecision: option.id as IntentDecision })} style={{ marginTop: '0.15rem', accentColor: '#0EA5E9' }} />
+                  <span>
+                    <strong style={{ color: '#E0F2FE' }}>{option.label}</strong>
+                    <span style={{ display: 'block', color: '#7FB6D4', fontSize: '0.75rem' }}>{option.detail}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <fieldset style={{ margin: 0, padding: '0.65rem 0.75rem', border: '1px solid #16324F', borderRadius: '8px' }}>
+              <legend style={{ padding: '0 0.3rem', color: '#7DD3FC', fontWeight: 600, fontSize: '0.82rem' }}>3. What deliverable do you need?</legend>
+              {INTENT_DELIVERABLES.map((option) => (
+                <label key={option.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem', marginBottom: '0.45rem', fontSize: '0.82rem', color: '#CBD5E1', cursor: 'pointer' }}>
+                  <input type="radio" name="hydro-intent-deliverable" checked={brief.intentDeliverable === option.id} onChange={() => setBrief({ ...brief, intentDeliverable: option.id as IntentDeliverable })} style={{ marginTop: '0.15rem', accentColor: '#0EA5E9' }} />
+                  <span>
+                    <strong style={{ color: '#E0F2FE' }}>{option.label}</strong>
+                    <span style={{ display: 'block', color: '#7FB6D4', fontSize: '0.75rem' }}>{option.detail}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </div>
+          <div role="status" aria-live="polite" style={{ marginTop: '1rem', padding: '0.85rem 1rem', borderRadius: '8px', background: '#061320', border: '1px solid #1E4976', display: 'grid', gap: '0.45rem' }}>
+            <div style={{ color: '#E0F2FE', fontSize: '0.88rem' }}>
+              <strong style={{ color: '#38BDF8' }}>Deduced intent:</strong> {deduced.decisionLabel} · {deduced.deliverableLabel}
+            </div>
+            <p style={{ margin: 0, color: '#B8D8E6', fontSize: '0.84rem' }}>{deduced.summary}</p>
+            <p style={{ margin: 0, color: '#B8D8E6', fontSize: '0.84rem' }}>{deduced.recommendation} <span style={{ color: '#FDE047' }}>{deduced.caveat}</span></p>
+            <div>
+              {deduced.nextStep === 'solver' ? (
+                <a href={labHref} style={{ display: 'inline-block', padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0EA5E9', color: '#04101D', textDecoration: 'none', fontWeight: 600, fontSize: '0.84rem' }}>{deduced.nextLabel}</a>
+              ) : (
+                <button type="button" onClick={() => setStep(stepIndex)} style={{ padding: '0.45rem 0.9rem', borderRadius: '6px', background: '#0EA5E9', color: '#04101D', border: 'none', font: 'inherit', fontWeight: 600, cursor: 'pointer', fontSize: '0.84rem' }}>{deduced.nextLabel}</button>
+              )}
+            </div>
           </div>
         </section>
         <section className="hydro-workbench" aria-labelledby="hydro-study-title" style={{ background: '#081A2C', border: '1px solid #1E4976', borderRadius: '10px', padding: '1.25rem', marginBottom: '2.5rem' }}>
