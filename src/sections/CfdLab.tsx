@@ -12,6 +12,8 @@ import { SAMPLE_LOWER, SAMPLE_UPPER, sectionNormalForce, summarizeCp, type Deriv
 import { fallbackFields, resolveField, type FieldInfo } from '../lib/fields';
 import { fmtProbe, freeStream, formatRe, type ProbeSample } from '../lib/probe';
 import { summarizeAnalysis, type JobAnalysis } from '../lib/analysis';
+import { StudyDeliverable } from '../components/StudyDeliverable';
+import type { SolverRunSummary, StudyBrief } from '../lib/study';
 
 const CfdVtkViewer = lazy(() =>
   import('../components/CfdVtkViewer').then((m) => ({ default: m.CfdVtkViewer }))
@@ -45,6 +47,11 @@ interface Props {
   onProbe?: (sample: ProbeSample | null) => void;
   lastProbe?: ProbeSample | null;
   focusRequest?: { sample: ProbeSample; nonce: number } | null;
+  studyBrief: StudyBrief;
+  studyFromUrl?: boolean;
+  studyDismissed?: boolean;
+  onDismissStudy?: () => void;
+  solverRun?: SolverRunSummary | null;
 }
 
 const FieldSkeleton = ({ label }: { label: string }) => (
@@ -53,7 +60,7 @@ const FieldSkeleton = ({ label }: { label: string }) => (
 
 export function CfdLab({
   backendOnline, solverAvailable, field, onFieldChange,
-  sceneLabel, cp, cpFromJob, previewJob = false, chartNote, rotationX, rotationY, rotationZ, provenance, datasetUrl, jobId, jobStatus, analysis, speed, onProbe, lastProbe, focusRequest,
+  sceneLabel, cp, cpFromJob, previewJob = false, chartNote, rotationX, rotationY, rotationZ, provenance, datasetUrl, jobId, jobStatus, analysis, speed, onProbe, lastProbe, focusRequest, studyBrief, studyFromUrl = false, studyDismissed = false, onDismissStudy, solverRun = null,
 }: Props) {
   const [fields, setFields] = useState<FieldInfo[]>(fallbackFields);
   const [datasetCp, setDatasetCp] = useState<DerivedCp | null>(null);
@@ -387,6 +394,7 @@ export function CfdLab({
         {backendOnline ? '' : ' · static demo'}
       </p>
       <p className="cfd-lab-provenance">{provenance}</p>
+      <StudyDeliverable brief={studyBrief} fromUrl={studyFromUrl} dismissed={studyDismissed} onDismiss={onDismissStudy ?? (() => {})} solverRun={solverRun} />
     </section>
   );
 }

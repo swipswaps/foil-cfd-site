@@ -232,6 +232,15 @@ export function Sidebar({
                     : 'Synthetic field preview · no CFD solver runs')}
             </p>
             {cfdCase && <p className="solve-note solve-note-badge">{caseBadge(cfdCase)}</p>}
+            {backendOnline && solverAvailable && externalCase && cfdCase && (
+              <div className="cfd-preflight">
+                <strong>Preflight</strong> · {cfdCase.reference_area_m2 ? `Aref ${cfdCase.reference_area_m2} m²` : 'reference area in case'}
+                {cfdCase.free_stream_speed_ms ? ` · inlet ${cfdCase.free_stream_speed_ms} m/s` : ''}
+                {cfdCaseId === 'hydrofoil' ? ' · about 7 minutes' : ''}
+                <br />
+                Check mesh and residuals after the run. No cavitation, free-surface, or structural model is included.
+              </div>
+            )}
 
             {telemetry?.progress && (
               <div className="cfd-telemetry-card">

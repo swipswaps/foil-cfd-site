@@ -1395,6 +1395,94 @@ html[data-sidebar='closed'] .app-sidebar:not(.open) {
   color: #5E8FA8;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+.cfd-preflight {
+  margin: 0.4rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #1E4976;
+  background: #081A2C;
+  color: #B8D8E6;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+.cfd-preflight strong { color: #7DD3FC; }
+.cfd-study-deliverable {
+  margin-top: 1.4rem;
+  display: grid;
+  gap: 0.9rem;
+}
+.cfd-study-banner,
+.cfd-study-report {
+  background: #081A2C;
+  border: 1px solid #1E4976;
+  border-radius: 10px;
+  padding: 0.9rem 1.1rem;
+  color: #B8D8E6;
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+.cfd-study-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: #F0F9FF;
+  font-size: 0.95rem;
+}
+.cfd-study-banner-head button {
+  background: transparent;
+  color: #7DD3FC;
+  border: 1px solid #1E4976;
+  border-radius: 6px;
+  padding: 0.1rem 0.5rem;
+  font: inherit;
+  cursor: pointer;
+}
+.cfd-study-banner p,
+.cfd-study-report p { margin: 0.45rem 0; }
+.cfd-study-banner ul,
+.cfd-study-assumptions {
+  margin: 0.45rem 0 0.6rem 1.1rem;
+  padding: 0;
+}
+.cfd-study-banner a { color: #7DD3FC; }
+.cfd-study-report summary {
+  cursor: pointer;
+  color: #7DD3FC;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.cfd-study-badge {
+  display: inline-block;
+  padding: 0.18rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.cfd-study-run code,
+.cfd-study-report code {
+  background: #0F2942;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  color: #BAE6FD;
+}
+.cfd-study-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.75rem;
+}
+.cfd-study-actions button {
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid #1E4976;
+  background: #0F2942;
+  color: #E0F2FE;
+  font: inherit;
+  cursor: pointer;
+}
+.cfd-study-actions button:hover { background: #163B5C; }
 .cfd-vtk-canvas:focus-visible {
   outline: 2px solid #38BDF8;
   outline-offset: 2px;
