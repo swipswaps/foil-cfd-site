@@ -13,7 +13,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@kitware/vtk.js": "^38.1.0",
+    "@kitware/vtk.js": "^38.3.3",
     "@react-three/fiber": "^9.8.2",
     "events": "^3.3.0",
     "react": "^19.3.1",
