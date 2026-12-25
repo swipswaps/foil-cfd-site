@@ -97,7 +97,7 @@ jobs:
             sleep 2
           done
           set +e
-          npx playwright test tests/e2e/foil-advanced.spec.ts tests/e2e/foil-components.spec.ts --project=desktop-chrome --retries=1 --workers=1
+          npx playwright test tests/e2e/foil-advanced.spec.ts tests/e2e/foil-components.spec.ts tests/e2e/foil-study.spec.ts tests/e2e/foil-ux-audit.spec.ts --project=desktop-chrome --retries=1 --workers=1
           rc=$?
           kill "$PREVIEW_PID" 2>/dev/null || true
           cat /tmp/preview.log

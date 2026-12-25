@@ -10,19 +10,21 @@ buildings, solar arrays, tents, and vegetation, not only aerofoils.
 
 ## Demo
 
-Three recorded walkthroughs (Playwright, 1280×720). Click a still to play the clip:
+Four recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still to play the clip:
 
+[![CI UX audit walkthrough](public/media/foil-cfd-ux-audit.png)](public/media/foil-cfd-ux-audit.mp4)
 [![Hydrofoil study walkthrough](public/media/foil-cfd-study-walkthrough.png)](public/media/foil-cfd-study-walkthrough.mp4)
 [![Live solve walkthrough](public/media/foil-cfd-demo-live-solve.png)](public/media/foil-cfd-demo-live-solve.mp4)
 [![Guide tour](public/media/foil-cfd-demo-guide.png)](public/media/foil-cfd-demo-guide.mp4)
 
+- **CI UX audit (66 s)** — the exact `UX-AUDIT-001` test: mission, geometry deltas, envelope, report/manifest downloads, axe accessibility, lab handoff, and phone sidebar.
 - **Hydrofoil study (29 s)** — configure an e-foil mission, review geometry deltas, export an operating envelope and screening report, then hand off to the 3D Lab.
 - **Live solve (95 s)** — same-origin server, open the 3D Lab, pick the bundled
   case, run simpleFoam, then read the probe, the solved Cp chart, and the
   screening card.
 - **Guide tour (14 s)** — the in-app "How to use every tool" guide and its filter.
 
-Recorded with `bash scripts/record-study-demo.sh` and `bash scripts/record-demo.sh` against
+Recorded with `bash scripts/record-ux-audit.sh`, `bash scripts/record-study-demo.sh`, and `bash scripts/record-demo.sh` against
 `http://127.0.0.1:4174/foil-cfd-site/`; the clips live in `public/media/` and are
 also linked from the in-app guide.
 
@@ -135,6 +137,13 @@ work to make it a real solver-backed tool, in the order it happened:
    derived values, envelope CSV, self-contained HTML report and JSON manifest,
    local draft save/resume, a study handoff banner and preflight in the 3D Lab,
    task playbooks in the guide, and recorded screenshots/video.
+10. **Dependency refresh and CI UX audit (2026-12-25).** Updated the Impeccable
+    skill from 4.5.2 to 4.13.20 (project and user installs), all npm packages to
+    current versions (Vite 8.4.6, vtk.js 38.3.3, Playwright 1.66.1, oxlint 1.99.0,
+    TypeScript 7.1.2, three 0.188.0), and the Python backend requirements (FastAPI
+    0.162.5, PyVista 0.49.3, VTK 9.7.3, NumPy 2.2.6, uvicorn 0.54.0, pydantic
+    2.14.4). Re-recorded `scripts/bundle-budget.json` for the vtk.js gzip increase,
+    and wired `UX-AUDIT-001` into CI with committed screenshots and video.
 
 ## Where we are now
 
@@ -197,6 +206,10 @@ work to make it a real solver-backed tool, in the order it happened:
   manifest. The draft is saved locally; "Open 3D Lab with study inputs" carries
   the brief into the 3D Lab, shows the delta against the fixed verified 3D case,
   and attaches a completed solver job to the report.
+- **Current dependencies.** `npm outdated` is empty; Python backend requirements
+  were upgraded and verified against `/api/health` and a saved hydrofoil analysis
+  (Cd/Cl unchanged). JS transfer budget is re-recorded at 2026-12-25 in
+  `scripts/bundle-budget.json` after the vtk.js 38.3.3 upgrade.
 - **CI.** `build` (npm ci, audit, lint, typecheck, build, JS budget check) -> `e2e`
   (starts the docker backend, runs advanced online + static offline + component
   specs) -> `deploy` (GitHub Pages, main only). The JS budget
@@ -275,13 +288,35 @@ switch **Colour by**, and export VTP, CSV, or probe JSON. See the
 ```bash
 npm run typecheck && npm run lint && npm run build && node scripts/check-bundle-budget.mjs
 python3 -m unittest discover -s backend -p 'test_*.py' -v
-PLAYWRIGHT_CHROME_PATH=/path/to/chrome npx playwright test tests/e2e/foil-study.spec.ts
+PLAYWRIGHT_CHROME_PATH=/path/to/chrome npx playwright test tests/e2e/foil-study.spec.ts tests/e2e/foil-ux-audit.spec.ts
 bash scripts/record-study-demo.sh
+bash scripts/record-ux-audit.sh
 ```
 
 `scripts/record-study-demo.sh` regenerates
 `public/media/foil-cfd-study-walkthrough.mp4` and its poster, plus
 `docs/evidence/screenshots/report-preview.png`, from the real Chrome browser.
+`scripts/record-ux-audit.sh` regenerates `public/media/foil-cfd-ux-audit.mp4` and
+the six `docs/evidence/screenshots/ux-audit-*.png` frames from the CI audit test.
+
+## CI computer-use UX audit test case
+
+[`UX-AUDIT-001`](docs/UX-AUDIT-TEST-CASE.md) is wired into `.github/workflows/deploy.yml`
+(`Run advanced e2e`) and runs `tests/e2e/foil-ux-audit.spec.ts` in real Chrome on
+every push and pull request. It checks the full guided deliverable path, verifies
+CSV/HTML/JSON download contents, runs axe-core WCAG (Web Content Accessibility
+Guidelines) 2 A/AA on both pages, checks 390 px phone overflow and sidebar focus,
+asserts zero non-benign console errors, and always records screenshots plus a video
+in the `playwright-report` artifact.
+
+[![CI UX audit walkthrough](public/media/foil-cfd-ux-audit.png)](public/media/foil-cfd-ux-audit.mp4)
+
+![Mission inputs](docs/evidence/screenshots/ux-audit-01-hydro-mission.png)
+![Geometry delta](docs/evidence/screenshots/ux-audit-02-geometry-delta.png)
+![Operating envelope](docs/evidence/screenshots/ux-audit-03-operating-envelope.png)
+![Preflight and report](docs/evidence/screenshots/ux-audit-04-preflight-report.png)
+![Lab handoff](docs/evidence/screenshots/ux-audit-05-lab-handoff.png)
+![Phone sidebar](docs/evidence/screenshots/ux-audit-06-phone-sidebar.png)
 
 ### What is not included yet
 
