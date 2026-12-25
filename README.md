@@ -10,18 +10,20 @@ buildings, solar arrays, tents, and vegetation, not only aerofoils.
 
 ## Demo
 
-Two recorded walkthroughs (Playwright, 1280×720). Click a still to play the clip:
+Three recorded walkthroughs (Playwright, 1280×720). Click a still to play the clip:
 
+[![Hydrofoil study walkthrough](public/media/foil-cfd-study-walkthrough.png)](public/media/foil-cfd-study-walkthrough.mp4)
 [![Live solve walkthrough](public/media/foil-cfd-demo-live-solve.png)](public/media/foil-cfd-demo-live-solve.mp4)
 [![Guide tour](public/media/foil-cfd-demo-guide.png)](public/media/foil-cfd-demo-guide.mp4)
 
+- **Hydrofoil study (29 s)** — configure an e-foil mission, review geometry deltas, export an operating envelope and screening report, then hand off to the 3D Lab.
 - **Live solve (95 s)** — same-origin server, open the 3D Lab, pick the bundled
   case, run simpleFoam, then read the probe, the solved Cp chart, and the
   screening card.
 - **Guide tour (14 s)** — the in-app "How to use every tool" guide and its filter.
 
-Recorded with `bash scripts/record-demo.sh` against
-`http://127.0.0.1:4399/foil-cfd-site/`; the clips live in `public/media/` and are
+Recorded with `bash scripts/record-study-demo.sh` and `bash scripts/record-demo.sh` against
+`http://127.0.0.1:4174/foil-cfd-site/`; the clips live in `public/media/` and are
 also linked from the in-app guide.
 
 ## How it works
@@ -112,6 +114,27 @@ work to make it a real solver-backed tool, in the order it happened:
 5. **E2E coverage.** Static, offline, advanced (online) and a per-component suite,
    wired into CI (advanced step runs online with a backend; static step runs
    offline without one).
+6. **Verified external building case (2026-12-05, PR #19).** A closed STL,
+   `blockMesh` + `snappyHexMesh` + `simpleFoam`, `forces`/`forceCoeffs` with
+   `libs ("libforces.so")`, and an evidence gate that refuses `verified=True`
+   without a committed JSON measurement (Cd 1.148, Cl -0.0187, job `e607a317`).
+7. **Live audit fixes (2026-12-25, PR #36 / `7dae2da`).** Concurrency cap with
+   `429` when busy, upload body limit, 3D default wing surface, lab scroll and
+   camera/rotation/accessibility repairs, bundle budget, same-origin root serving,
+   and loopback probe ordering.
+8. **Verified 3D hydrofoil default (2026-12-25, PR #37 / `1b0d18a`).** Added
+   `backend/cases/hydrofoil/` (NACA 0012, 1 m chord × 2 m span, 4° pitch, seawater)
+   and deterministic STL generator `scripts/make_hydrofoil_stl.py`. Host run
+   `3c9e1382` produced 56,463 cells, `checkMesh` OK, Cd 0.04054, Cl 0.22561 at
+   300 iterations; evidence in `docs/evidence/external-case-hydrofoil.json`. The
+   full backend now defaults to this 3D case; the fast 2D channel remains for the
+   light backend and short checks.
+9. **Guided study deliverable (2026-12-25, current change).** Added a four-step
+   design-study workbench on `hydro.html` (mission, geometry, envelope,
+   solver/report), assumptions ledger, water density/viscosity/reynolds/cavitation
+   derived values, envelope CSV, self-contained HTML report and JSON manifest,
+   local draft save/resume, a study handoff banner and preflight in the 3D Lab,
+   task playbooks in the guide, and recorded screenshots/video.
 
 ## Where we are now
 
@@ -138,8 +161,7 @@ work to make it a real solver-backed tool, in the order it happened:
 - **Online mode.** With a local backend the pill becomes "Live solver ready" (or
   "Live solver connected · preview mode" when the CFD solver is absent) and the
   lab header shows "Solver ready". The sidebar exposes the solve control with an
-  honest note ("3D NACA 0012 hydrofoil · snappyHexMesh + simpleFoam · several
-  minutes"), a
+  honest note ("3D NACA 0012 hydrofoil · snappyHexMesh + simpleFoam · several minutes"), a
   three-step progress indicator, elapsed seconds, a copyable job ID, a
   "Stop watching" action that leaves the host job alone, and retry. A job goes to
   `/api/solve`, is polled with bounded retries, and its analysis plus
@@ -168,6 +190,13 @@ work to make it a real solver-backed tool, in the order it happened:
   The backend parses the output into newtons and Cd/Cl; the catalog marks the
   case verified, and the UI still calls it screening (not ASCE/SEI 7-22).
   See `docs/EXTERNAL-AERO-PLAN-2026-12-05.md`.
+- **Guided hydrofoil design study (`hydro.html`).** Four steps (Mission, Geometry,
+  Envelope, Solver & report) turn a craft brief into a reproducible screening
+  deliverable: water properties, Reynolds and cavitation numbers, assumption
+  ledger, nine-point operating envelope CSV, self-contained HTML report, and JSON
+  manifest. The draft is saved locally; "Open 3D Lab with study inputs" carries
+  the brief into the 3D Lab, shows the delta against the fixed verified 3D case,
+  and attaches a completed solver job to the report.
 - **CI.** `build` (npm ci, audit, lint, typecheck, build, JS budget check) -> `e2e`
   (starts the docker backend, runs advanced online + static offline + component
   specs) -> `deploy` (GitHub Pages, main only). The JS budget
@@ -178,6 +207,89 @@ work to make it a real solver-backed tool, in the order it happened:
   push to `main` is rejected with `GH006`; land changes through a pull request.
   The backend runs on the host and is not deployed by Pages; the live site is
   the static build.
+
+## How to use
+
+Start the local same-origin server, then follow a goal instead of hunting for controls:
+
+```bash
+docker compose -f docker-compose.openfoam.yml up -d --build
+bash scripts/serve-local.sh
+```
+
+Open the printed URL (`http://127.0.0.1:4174/foil-cfd-site/`). The status pill turns
+green when the OpenFOAM backend answers.
+
+### Deliverable: e-foil concept screening
+
+1. Open `hydro.html`, pick **Preset: e-Foil Cruiser (20 kt)**, and set craft mass,
+   speed range, depth, water temperature, and salinity in **Mission**. The page
+   derives density, viscosity, dynamic pressure, Reynolds number, cavitation
+   number, and reference lift (`docs/evidence/screenshots/study-mission.png`).
+
+   ![Study mission inputs](docs/evidence/screenshots/study-mission.png)
+
+2. Press **Review geometry** to compare span, chord, angle of attack, and speed
+   against the verified 3D case. The table marks values inside or outside the
+   verified envelope (`docs/evidence/screenshots/study-geometry.png`).
+
+   ![Geometry comparison](docs/evidence/screenshots/study-geometry.png)
+
+3. Press **Compute envelope** and export the nine-point **operating envelope CSV**
+   (`docs/evidence/screenshots/study-envelope.png`). Each row shows lift, drag,
+   L/D, Re, σ, −Cp,min, cavitation inception, and lift-target status.
+
+   ![Operating envelope](docs/evidence/screenshots/study-envelope.png)
+
+4. Press **Prepare solver & report**. Read the preflight and assumptions ledger,
+   then download the **HTML report** and **JSON manifest**
+   (`docs/evidence/screenshots/study-preflight.png`,
+   `docs/evidence/screenshots/report-preview.png`). The report contains the
+   executive verdict, inputs, envelope, assumption ledger, verified solver
+   evidence and deltas, limitations, next actions, and citations.
+
+   ![Solver preflight](docs/evidence/screenshots/study-preflight.png)
+   ![Screening report](docs/evidence/screenshots/report-preview.png)
+
+5. Press **Open 3D Lab with study inputs**. The lab displays your study brief,
+   the delta against the fixed 3D NACA 0012 case, and the Deliverable panel; a
+   completed solve attaches its job ID and coefficients to the report
+   (`docs/evidence/screenshots/lab-study-handoff.png`). Watch the 29-second
+   [study walkthrough](public/media/foil-cfd-study-walkthrough.mp4) for the full path.
+
+   ![Lab study handoff](docs/evidence/screenshots/lab-study-handoff.png)
+
+The same four steps apply to **High-Speed Racing T-Foil** and **Subsea AUV
+Hydroplane** templates; the in-app Guide has a playbook for each.
+
+### Using the 3D Lab directly
+
+Open the **3D Lab** tab, pick a solve case in the sidebar (`hydrofoil` is the
+default with the full OpenFOAM backend), review the **Preflight** line, then press
+**Run live solve**. Watch the telemetry, copy the job ID, probe the 3D surface,
+switch **Colour by**, and export VTP, CSV, or probe JSON. See the
+[live solve walkthrough](public/media/foil-cfd-demo-live-solve.mp4).
+
+### Verify the build and media
+
+```bash
+npm run typecheck && npm run lint && npm run build && node scripts/check-bundle-budget.mjs
+python3 -m unittest discover -s backend -p 'test_*.py' -v
+PLAYWRIGHT_CHROME_PATH=/path/to/chrome npx playwright test tests/e2e/foil-study.spec.ts
+bash scripts/record-study-demo.sh
+```
+
+`scripts/record-study-demo.sh` regenerates
+`public/media/foil-cfd-study-walkthrough.mp4` and its poster, plus
+`docs/evidence/screenshots/report-preview.png`, from the real Chrome browser.
+
+### What is not included yet
+
+Parametric STL/case generation from study inputs, mesh-convergence / Grid
+Convergence Index (GCI) sweeps, cavitation and free-surface physics, structural
+or class-rule checks, low-Reynolds transition for AUV foils, and unsteady racing
+foil dynamics. Treat every current output as screening evidence, not a design or
+certification deliverable.
 
 ## What it can screen, and the standards boundary
 
