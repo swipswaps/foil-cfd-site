@@ -241,6 +241,39 @@ test.describe('advanced: backend API', () => {
     expect(def.status()).toBe(200);
     expect(await def.text()).toContain('VTKFile');
   });
+
+  test('parametric hydrofoil solve and GCI preview', async ({ request }) => {
+    const health = await request.get(`${API}/api/health`, { failOnStatusCode: false });
+    if (!health.ok()) test.skip(true, `backend not reachable at ${API}`);
+    const spec = {
+      span_m: 0.92, chord_m: 0.14, aoa_deg: 4.5, speed_ms: 10.29,
+      depth_m: 0.65, water_temp_c: 18, salinity_psu: 35, mesh_level: 2, iterations: 20,
+    };
+    const solve = await request.post(`${API}/api/solve`, { data: { case_id: 'hydrofoil', hydrofoil: spec } });
+    expect(solve.ok()).toBeTruthy();
+    const { job_id } = await solve.json();
+    expect(job_id).toBeTruthy();
+    let status = '';
+    let jobBody: Record<string, any> = {};
+    for (let i = 0; i < 40; i++) {
+      const r = await request.get(`${API}/api/jobs/${job_id}`);
+      jobBody = await r.json();
+      status = jobBody.status;
+      if (status === 'completed' || status === 'failed') break;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    expect(status).toBe('completed');
+    expect(jobBody.study?.spec?.span_m).toBeCloseTo(0.92, 3);
+    expect(jobBody.study?.area_m2).toBeCloseTo(0.1288, 4);
+    const analysis = await request.get(`${API}/api/jobs/${job_id}/analysis`);
+    expect(analysis.status()).toBe(200);
+    const gci = await request.post(`${API}/api/hydrofoil/gci`, { data: { ...spec, iterations: 30 } });
+    expect(gci.ok()).toBeTruthy();
+    const gciBody = await gci.json();
+    expect(gciBody.synthetic).toBe(true);
+    expect(gciBody.levels).toHaveLength(3);
+    expect(gciBody.gci.cd.status).toMatch(/ok|inconclusive/);
+  });
 });
 
 test.describe('advanced: rendering', () => {

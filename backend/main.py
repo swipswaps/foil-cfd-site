@@ -13,10 +13,16 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from case_catalog import get_case, list_cases
 from geometry_adapter import GeometryError, MAX_BYTES as MAX_GEOMETRY_BYTES, inspect_mesh_bytes
+from hydrofoil_study import (
+    build_hydrofoil_case,
+    finalize_gci,
+    normalize_spec,
+    synthetic_gci_response,
+)
 from job_retention import DEFAULT_MAX_JOBS, DEFAULT_TTL_DAYS, prune_jobs
 import job_telemetry
 from solver_diagnostics import tool_failure
@@ -104,7 +110,7 @@ def _persist_job(job_id: str) -> None:
         return
     meta = {
         key: state.get(key)
-        for key in ("id", "status", "case_id", "tool", "started_at", "timeout", "error", "synthetic")
+        for key in ("id", "status", "case_id", "tool", "started_at", "timeout", "error", "synthetic", "study")
     }
     try:
         (Path(directory) / "job.json").write_text(
@@ -153,6 +159,7 @@ def _load_registry() -> None:
             "case_id": meta.get("case_id"),
             "tool": meta.get("tool"),
             "synthetic": bool(meta.get("synthetic", False)),
+            "study": meta.get("study"),
             "progress": None,
             "system": None,
             "events": events,
@@ -217,8 +224,25 @@ _load_registry()
 _prune_jobs()
 
 
+class HydrofoilSpecRequest(BaseModel):
+    span_m: float = Field(0.92, ge=0.4, le=2.2)
+    chord_m: float = Field(0.14, ge=0.08, le=0.35)
+    aoa_deg: float = Field(4.5, ge=-2, le=12)
+    speed_ms: float = Field(10.29, ge=1, le=30)
+    depth_m: float = Field(0.65, ge=0.15, le=20)
+    water_temp_c: float = Field(18, ge=0, le=40)
+    salinity_psu: float = Field(35, ge=0, le=45)
+    mesh_level: int = Field(2, ge=1, le=3)
+    iterations: int = Field(300, ge=20, le=600)
+
+
 class SolveRequest(BaseModel):
     case_id: str = "naca0012"
+    hydrofoil: HydrofoilSpecRequest | None = None
+
+
+class GciRequest(HydrofoilSpecRequest):
+    iterations: int = Field(200, ge=30, le=600)
 
 
 async def _read_limited_body(request: Request, limit: int) -> bytes:
@@ -477,10 +501,15 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
                 log.append(f"--- snappyHexMesh (rc={rc}) ---\n{out[-4000:]}\n{err}")
                 if rc != 0:
                     failure = tool_failure("snappyHexMesh", rc, out, err)
-            else:
+            elif shutil.which("blockMesh") or shutil.which("simpleFoam"):
                 failure = (
                     "external-aero case needs snappyHexMesh, which is not on PATH"
                 )
+            else:
+                _append_event(job_id, {
+                    "kind": "event", "level": "warn",
+                    "message": "OpenFOAM tools not on PATH; synthetic preview only",
+                })
 
         if not failure and external and shutil.which("checkMesh"):
             rc, out, err = run_tool(
@@ -561,7 +590,17 @@ def solve(req: SolveRequest):
         src = (CASES / req.case_id).resolve()
         if src.parent != CASES.resolve():
             raise HTTPException(400, "Invalid case_id")
-        if src.exists():
+        study_meta = None
+        if req.case_id == "hydrofoil" and req.hydrofoil is not None:
+            try:
+                study_meta = build_hydrofoil_case(
+                    job_dir,
+                    req.hydrofoil.model_dump(),
+                    CASES / "hydrofoil",
+                )
+            except (ValueError, OSError) as exc:
+                raise HTTPException(400, f"Invalid hydrofoil request: {exc}") from exc
+        elif src.exists():
             shutil.copytree(src, job_dir)
         else:
             job_dir.mkdir(parents=True, exist_ok=True)
@@ -574,6 +613,7 @@ def solve(req: SolveRequest):
             "case_id": req.case_id,
             "tool": None,
             "synthetic": False,
+            "study": study_meta,
             "progress": None,
             "system": None,
             "events": [],
@@ -598,6 +638,109 @@ def solve(req: SolveRequest):
             SOLVE_SLOTS.release()
 
 
+@app.post("/api/hydrofoil/gci")
+def hydrofoil_gci(req: GciRequest):
+    spec_values = normalize_spec(req.model_dump())
+    tools = ["blockMesh", "snappyHexMesh", "checkMesh", "simpleFoam"]
+    if not all(shutil.which(tool) for tool in tools):
+        return synthetic_gci_response(spec_values)
+    if not SOLVE_SLOTS.acquire(blocking=False):
+        raise HTTPException(
+            429,
+            f"Solver is busy ({MAX_CONCURRENT_SOLVES} concurrent job max); wait before running a GCI study.",
+        )
+    root = JOBS / f"gci-{uuid.uuid4()}"
+    try:
+        root.mkdir(parents=True, exist_ok=False)
+        iterations = int(spec_values["iterations"])
+        solver_timeout = int(_env_number("FOIL_GCI_SOLVER_TIMEOUT", 1800))
+        levels = []
+        from forces_reader import summarize_force_coefficients, summarize_forces
+        for level in (1, 2, 3):
+            case_dir = root / f"level-{level}"
+            meta = build_hydrofoil_case(
+                case_dir,
+                spec_values,
+                CASES / "hydrofoil",
+                compact=True,
+                level=level,
+                iterations=iterations,
+            )
+            started = time.time()
+            rc, _, _ = _run_tool(
+                ["blockMesh", "-case", str(case_dir)],
+                int(_env_number("FOIL_BLOCKMESH_TIMEOUT", 180)),
+                log_path=case_dir / "log.blockMesh",
+            )
+            if rc != 0:
+                raise HTTPException(500, f"GCI level {level} blockMesh failed rc={rc}; log {case_dir / 'log.blockMesh'}")
+            rc, _, _ = _run_tool(
+                ["snappyHexMesh", "-case", str(case_dir), "-overwrite"],
+                int(_env_number("FOIL_SNAPPY_TIMEOUT", 900)),
+                log_path=case_dir / "log.snappyHexMesh",
+            )
+            if rc != 0:
+                raise HTTPException(500, f"GCI level {level} snappyHexMesh failed rc={rc}; log {case_dir / 'log.snappyHexMesh'}")
+            check_rc, _, _ = _run_tool(
+                ["checkMesh", "-case", str(case_dir)],
+                int(_env_number("FOIL_CHECKMESH_TIMEOUT", 180)),
+                log_path=case_dir / "log.checkMesh",
+            )
+            mesh_text = (case_dir / "log.checkMesh").read_text(encoding="utf-8", errors="replace")
+            cells_match = re.search(r"cells:\s+(\d+)", mesh_text)
+            cells = int(cells_match.group(1)) if cells_match else 0
+            mesh_ok = check_rc == 0 and "Mesh OK" in mesh_text and cells > 0
+            if not mesh_ok:
+                raise HTTPException(500, f"GCI level {level} checkMesh failed; log {case_dir / 'log.checkMesh'}")
+            rc, _, _ = _run_tool(
+                ["simpleFoam", "-case", str(case_dir)],
+                solver_timeout,
+                log_path=case_dir / "log.simpleFoam",
+            )
+            if rc != 0:
+                raise HTTPException(500, f"GCI level {level} simpleFoam failed rc={rc}; log {case_dir / 'log.simpleFoam'}")
+            coefficients = summarize_force_coefficients(case_dir) or {}
+            cd = coefficients.get("Cd")
+            cl = coefficients.get("Cl")
+            if cd is None or cl is None:
+                forces = summarize_forces(
+                    case_dir,
+                    reference_area_m2=meta["area_m2"],
+                    speed_ms=meta["speed_ms"],
+                    density_kg_m3=meta["rho_kg_m3"],
+                ) or {}
+                cd = forces.get("drag_coefficient")
+                cl = forces.get("lift_coefficient")
+            if cd is None or cl is None:
+                raise HTTPException(500, f"GCI level {level} produced no force coefficients; log {case_dir / 'log.simpleFoam'}")
+            levels.append({
+                "level": level,
+                "cells": cells,
+                "cd": float(cd),
+                "cl": float(cl),
+                "mesh_ok": mesh_ok,
+                "iterations": iterations,
+                "elapsed_s": round(time.time() - started, 1),
+            })
+        result = finalize_gci(
+            spec_values,
+            levels,
+            synthetic=False,
+            method="OpenFOAM three-grid GCI",
+            note="OpenFOAM blockMesh + snappyHexMesh + simpleFoam on three nested meshes.",
+            iterations=iterations,
+        )
+        result["root"] = str(root)
+        (root / "gci.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+        return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(500, f"GCI study failed: {exc}") from exc
+    finally:
+        SOLVE_SLOTS.release()
+
+
 @app.get("/api/jobs/{job_id}")
 def job_status(job_id: str):
     if job_id not in REGISTRY:
@@ -610,6 +753,7 @@ def job_status(job_id: str):
         "case_id": j.get("case_id"),
         "tool": j.get("tool"),
         "synthetic": bool(j.get("synthetic", False)),
+        "study": j.get("study"),
         "progress": j.get("progress"),
         "system": j.get("system"),
         "stalled": j.get("stalled", False),
@@ -629,7 +773,28 @@ def job_analysis(job_id: str):
     if j["status"] != "completed":
         raise HTTPException(409, "Job not completed")
     from cfd_analysis import summarize_openfoam_case
-    return summarize_openfoam_case(j["directory"], case_info=get_case(j.get("case_id", "")))
+    case_info = get_case(j.get("case_id", "")) or {}
+    study = j.get("study")
+    if study:
+        spec = study.get("spec", {})
+        case_info = {
+            **case_info,
+            "case_id": "hydrofoil",
+            "label": (
+                f"Parametric NACA 0012 ({spec.get('span_m')} m x {spec.get('chord_m')} m, "
+                f"{spec.get('aoa_deg')} deg)"
+            ),
+            "external_aero": True,
+            "verified": False,
+            "reference_area_basis": "planform area (chord x span)",
+            "reference_area_m2": study.get("area_m2"),
+            "fluid_density_kg_m3": study.get("rho_kg_m3"),
+            "free_stream_speed_ms": study.get("speed_ms"),
+            "drag_axis": "x",
+            "lift_axis": "z",
+            "note": "Generated from study inputs; screening evidence, separate from the verified reference case.",
+        }
+    return summarize_openfoam_case(j["directory"], case_info=case_info)
 
 
 @app.get("/api/jobs/default/surface.vtp")
