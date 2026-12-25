@@ -1,0 +1,42 @@
+{
+  "measured_at": "2026-12-25T21:10:00Z",
+  "host": "192.168.4.24",
+  "api": "POST /api/hydrofoil/gci",
+  "source": "OpenFOAM v2312 blockMesh + snappyHexMesh + checkMesh + simpleFoam",
+  "synthetic": false,
+  "status": "inconclusive",
+  "attempt": "better-scaled meshes with closer refinement ratio; 120 iterations per level",
+  "geometry": {
+    "span_m": 0.92,
+    "chord_m": 0.14,
+    "aoa_deg": 4.5,
+    "speed_ms": 10.29,
+    "depth_m": 0.65,
+    "water_temp_c": 18.0,
+    "salinity_psu": 35.0
+  },
+  "iterations_per_level": 120,
+  "wall_time_s": 1562.538894,
+  "levels": [
+    { "level": 1, "cells": 71699, "h_m": 0.024530830080338, "cd": 0.03822213866666667, "cl": 0.38066922, "mesh_ok": true, "elapsed_s": 332.6 },
+    { "level": 2, "cells": 108974, "h_m": 0.02133580235472299, "cd": 0.040415818333333325, "cl": 0.4392744333333333, "mesh_ok": true, "elapsed_s": 497.4 },
+    { "level": 3, "cells": 165556, "h_m": 0.018559586757200677, "cd": 0.03404733299999999, "cl": 0.408719245, "mesh_ok": true, "elapsed_s": 732.2 }
+  ],
+  "gci": {
+    "cd": {
+      "status": "inconclusive",
+      "warning": "oscillatory convergence; apparent order cannot be trusted",
+      "monotonic": false,
+      "r21": 1.14958,
+      "r32": 1.14975
+    },
+    "cl": {
+      "status": "inconclusive",
+      "warning": "oscillatory convergence; apparent order cannot be trusted",
+      "monotonic": false,
+      "r21": 1.14958,
+      "r32": 1.14975
+    }
+  },
+  "note": "Second real rerun with better-scaled, closer grids and 120 iterations did not enter the asymptotic range: Cd and Cl oscillated across the three meshes. The endpoint returned inconclusive for both fields instead of extrapolating. A converged-asymptotic GCI on this RANS setup still needs wall-resolved/finer grids and/or a mesh-consistent near-wall treatment."
+}

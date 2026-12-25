@@ -78,7 +78,8 @@ class ParametricCaseTest(unittest.TestCase):
         normal = hs.domain_for(spec, compact=False)
         compact = hs.domain_for(spec, compact=True)
         self.assertLess(compact["x1"] - compact["x0"], normal["x1"] - normal["x0"])
-        self.assertEqual(hs.GCI_BLOCKS[1][0], 32)
+        self.assertEqual(hs.GCI_BLOCKS[1][0], 48)
+        self.assertEqual(hs.GCI_BLOCKS[2][0], 56)
         self.assertEqual(hs.NORMAL_BLOCKS[2], (48, 32, 32))
         with tempfile.TemporaryDirectory() as tmp:
             for level in (1, 3):

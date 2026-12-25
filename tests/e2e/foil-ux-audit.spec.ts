@@ -19,7 +19,7 @@ test.use({ video: { mode: 'on', size: { width: 1280, height: 800 } } });
 
 test.describe('CI computer-use UX audit', () => {
   test('guided hydrofoil deliverable, lab handoff, a11y and responsive layout', async ({ page }, testInfo) => {
-    test.setTimeout(420_000);
+    test.setTimeout(600_000);
     const dir = testInfo.outputPath('ux-audit');
     mkdirSync(dir, { recursive: true });
     const errors: string[] = [];
@@ -118,13 +118,37 @@ test.describe('CI computer-use UX audit', () => {
     await trade.scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(dir, '08-trade-study.png'), fullPage: false });
 
+    const physicsPanel = page.locator('.hydro-physics-screens');
+    await expect(physicsPanel.getByRole('heading', { name: 'Physics boundary screens' })).toBeVisible();
+    await expect(physicsPanel).toContainText('Free surface & ventilation');
+    await expect(physicsPanel).toContainText('Cavitation inception');
+    await expect(physicsPanel).toContainText('Structural root bending (class screen)');
+    await expect(physicsPanel).toContainText('Low-Re transition (AUV regime)');
+    await expect(physicsPanel).toContainText('Unsteady motion (racing regime)');
+    await physicsPanel.getByLabel('Physics outer material').selectOption('aluminium-6061');
+    await physicsPanel.getByLabel('Spar cap thickness mm').fill('3');
+    await expect(physicsPanel).toContainText(/exceeds the 276 MPa allowable/i);
+    await physicsPanel.getByLabel('Physics outer material').selectOption('carbon-epoxy');
+    await physicsPanel.getByLabel('Spar cap thickness mm').fill('4');
+    await physicsPanel.getByLabel('Structural safety factor').fill('2');
+    await expect(physicsPanel).toContainText(/is within 600 MPa \/ safety 2/i);
+    const physicsJson = page.waitForEvent('download');
+    await physicsPanel.getByRole('button', { name: 'Download physics screens JSON' }).click();
+    const physicsDownload = await physicsJson;
+    const physicsBody = JSON.parse(readFileSync((await physicsDownload.path())!, 'utf8'));
+    expect(physicsBody.schemaVersion).toBe('foil-physics-screens/1');
+    expect(physicsBody.structure.status).toBe('pass');
+    expect(physicsBody.freeSurface.status).toBe('clear');
+    await physicsPanel.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(dir, '09-physics-screens.png'), fullPage: false });
+
     const hydroAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(hydroAxe.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([]);
 
-    await Promise.all([
-      page.waitForURL(/index\.html/, { timeout: 20_000 }),
-      workbench.getByRole('link', { name: /Open 3D Lab with study inputs/i }).click(),
-    ]);
+    const labLink = workbench.getByRole('link', { name: /Open 3D Lab with study inputs/i });
+    await labLink.scrollIntoViewIfNeeded();
+    await labLink.click();
+    await page.waitForURL(/index\.html/, { timeout: 20_000 });
     const banner = page.locator('.cfd-study-banner');
     await expect(banner).toBeVisible({ timeout: 30_000 });
     await expect(banner).toContainText('Study inputs received: e-Foil Cruiser');

@@ -44,7 +44,7 @@ RANGES: dict[str, tuple[float, float]] = {
 }
 
 NORMAL_BLOCKS = {1: (40, 28, 28), 2: (48, 32, 32), 3: (64, 44, 44)}
-GCI_BLOCKS = {1: (32, 22, 22), 2: (40, 28, 28), 3: (52, 36, 36)}
+GCI_BLOCKS = {1: (48, 32, 32), 2: (56, 38, 38), 3: (66, 44, 44)}
 
 
 def normalize_spec(values: dict[str, Any] | None = None) -> dict[str, Any]:
