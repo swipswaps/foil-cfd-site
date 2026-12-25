@@ -1,10 +1,10 @@
 {
-  "recorded": "2026-12-04",
-  "reason": "The lab is lazy-loaded; its initial JavaScript is the VTK viewer plus the lab shell. These limits are about 10% over the measured baseline (largest gzip 429481 B, lab initial gzip 442090 B, total JS gzip 879259 B). They exist to catch regressions, not to force a risky split of the vtk.js vendor bundle. Gzip is the transfer metric; raw is the bundler-warning metric.",
+  "recorded": "2026-12-24",
+  "reason": "The lab is lazy-loaded; its initial JavaScript is the VTK viewer plus the lab shell. The geometry-only VTK profile and local OrbitControls cut the baseline (largest gzip ~358 kB, lab initial gzip ~371 kB, total JS gzip ~822 kB). These limits are about 10% over that baseline to catch regressions without forcing a risky split of the vtk.js vendor bundle. Gzip is the transfer metric; raw is the bundler-warning metric.",
   "limits": {
-    "largestChunkGzipBytes": 470000,
-    "largestChunkRawBytes": 1750000,
-    "labInitialGzipBytes": 480000,
-    "totalJsGzipBytes": 960000
+    "largestChunkGzipBytes": 400000,
+    "largestChunkRawBytes": 1500000,
+    "labInitialGzipBytes": 415000,
+    "totalJsGzipBytes": 910000
   }
 }

@@ -9,7 +9,6 @@ if (typeof navigator !== 'undefined' && 'gpu' in navigator) {
 }
 
 import '@kitware/vtk.js/Rendering/Profiles/Geometry';
-import '@kitware/vtk.js/Rendering/Profiles/Volume';
 import vtkGenericRenderWindow from '@kitware/vtk.js/Rendering/Misc/GenericRenderWindow';
 import vtkXMLPolyDataReader from '@kitware/vtk.js/IO/XML/XMLPolyDataReader';
 import vtkActor from '@kitware/vtk.js/Rendering/Core/Actor';
@@ -138,6 +137,7 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
   const dataRef = useRef<VtkDataLike | null>(null);
   const datasetRef = useRef<string | null>(null);
   const statsRef = useRef({ points: 0, cells: 0 });
+  const xBoundsRef = useRef<{ min: number; max: number } | null>(null);
   const fieldRef = useRef(field);
   const probeWorldRef = useRef<ProbeSample | null>(null);
   const fieldsRef = useRef<FieldInfo[]>([]);
@@ -544,6 +544,22 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
           points: data.getNumberOfPoints(),
           cells: data.getNumberOfCells(),
         };
+        const pointCount = data.getNumberOfPoints();
+        if (pointCount > 0) {
+          const pts = data.getPoints().getData();
+          let minX = Infinity;
+          let maxX = -Infinity;
+          for (let i = 0; i < pointCount; i += 1) {
+            const x = Number(pts[i * 3]);
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+          }
+          xBoundsRef.current = Number.isFinite(minX) && Number.isFinite(maxX)
+            ? { min: minX, max: maxX }
+            : null;
+        } else {
+          xBoundsRef.current = null;
+        }
         if (!vtk.added) {
           vtk.view.getRenderer().addActor(vtk.actor);
           vtk.added = true;
@@ -747,14 +763,19 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
     const pts = data.getPoints().getData();
     const n = data.getNumberOfPoints();
     if (!n) return;
-    let minX = Infinity;
-    let maxX = -Infinity;
-    for (let i = 0; i < n; i++) {
-      const x = Number(pts[i * 3]);
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
+    let bounds = xBoundsRef.current;
+    if (!bounds) {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (let i = 0; i < n; i++) {
+        const x = Number(pts[i * 3]);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+      }
+      bounds = { min: minX, max: maxX };
+      xBoundsRef.current = bounds;
     }
-    const target = minX + Math.min(1, Math.max(0, xc)) * ((maxX - minX) || 1);
+    const target = bounds.min + Math.min(1, Math.max(0, xc)) * ((bounds.max - bounds.min) || 1);
     let best = -1;
     let bestDist = Infinity;
     for (let i = 0; i < n; i++) {

@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef, type WheelEvent } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { OrbitControls } from '../components/OrbitControls';
 import * as THREE from 'three';
 import { useBackendProbe } from '../hooks/useBackendProbe';
 import { solverStatusLabel } from '../lib/solverStatus';

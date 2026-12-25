@@ -1,6 +1,6 @@
 import { Suspense, useMemo, type WheelEvent } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { OrbitControls } from './OrbitControls';
 import * as THREE from 'three';
 import { Airfoil } from './Airfoil';
 import { FlowParticles } from './FlowParticles';

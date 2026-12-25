@@ -85,6 +85,9 @@ export function parseWindField(raw: unknown): WindField {
   if (!Array.isArray(velocitiesRaw) || velocitiesRaw.length === 0) {
     throw new Error('Wind field velocities are empty');
   }
+  if (velocitiesRaw.length > 250_000) {
+    throw new Error('Wind field has too many samples (max 250,000).');
+  }
   const velocities: WindSample[] = velocitiesRaw.map((entry, index) => {
     const sample = entry as Record<string, unknown>;
     return {
