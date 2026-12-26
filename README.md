@@ -182,6 +182,24 @@ work to make it a real solver-backed tool, in the order it happened:
     `docs/evidence/hydrofoil-gci-real-v3.json`; body y+ average was
     `1302` / `1027` / `877`, proving the wall cells are far outside the
     wall-function log-layer guide and explaining the mesh-dependent forces.
+15. **Prism layers + y+ target (2026-12-26).** Enabled 5-layer snappy prism
+    layers (`firstLayerThickness 0.0012`..`0.0015`, relaxed skewness-limited
+    controls) with `nutUSpaldingWallFunction`; GCI switched to kEpsilon on the
+    layered mesh (kOmegaSST diverged on the high-aspect layer mesh). Fourth
+    host run (`docs/evidence/hydrofoil-gci-real-v4.json`): 42,074 / 72,515 /
+    119,516 cells, all Mesh OK, body y+ averages **176 / 97 / 81** (≤300) with
+    local max 2497-3749 on unlayered faces; GCI still inconclusive (Cd p=5.33,
+    GCI fine 20.7%, asymptotic ratio 0.808; Cl oscillatory).
+16. **Closer prism-layer coverage (2026-12-26).** Raised the layer first-cell
+    thickness to **0.0015 m**; level-1 face coverage rose to **~99%** (44,314
+    cells) and levels 2/3 are 72,921 / 123,514 cells, all Mesh OK. Fifth host
+    GCI run (`docs/evidence/hydrofoil-gci-real-v5.json`, 100 iterations,
+    1,013.6 s): body-average y+ **341 / 330 / 314** (near, still slightly above
+    the 300 guide; local max 2557-3459), GCI still **inconclusive**: Cd
+    `0.0570 / 0.0595 / 0.0472`, Cl `0.3256 / 0.1943 / 0.3451` both oscillate.
+    Real UI verified in Chrome from the saved API result:
+    `docs/evidence/screenshots/gci-v5-real-ui.png` shows `GCI INCONCLUSIVE`,
+    `OpenFOAM 3-mesh · kEpsilon`, y+ avg values, and the >300 warning.
 
 ## Where we are now
 
@@ -237,7 +255,7 @@ work to make it a real solver-backed tool, in the order it happened:
   The backend parses the output into newtons and Cd/Cl; the catalog marks the
   case verified, and the UI still calls it screening (not ASCE/SEI 7-22).
   See `docs/EXTERNAL-AERO-PLAN-2026-12-05.md`.
-- **Guided hydrofoil design study (`hydro.html`).** Three multiple-choice **Intent guide** questions (design, decision, deliverable) deduce the template, highest cavitation-safe speed, best non-cavitating L/D, geometry fit, or export recommendation. Four steps (Mission, Geometry, Envelope, Solver & report) turn a craft brief into a reproducible screening deliverable: water properties, Reynolds and cavitation numbers, assumption ledger, nine-point operating envelope CSV, self-contained HTML report, JSON manifest, a three-mesh **GCI** panel, and a **trade-study comparison** of saved candidates with best markers and CSV/HTML/JSON exports. Live solve generates a **parametric NACA 0012 case** from the study inputs (real host run: 64,160 cells, checkMesh OK, Cd `0.0519`, Cl `0.3834` at 60 iterations; GCI host runs returned honest **inconclusive** at 150, 120, 100 and 100 iterations; the fourth uses 5 prism layers (y+ averages 176/97/81, Mesh OK). Reports and manifests record deduced intent; "Open 3D Lab with study inputs" carries the brief and a completed solve attaches to the Deliverable panel; **Physics boundary screens** add free-surface, cavitation, structural, low-Re and unsteady indicators with JSON export.
+- **Guided hydrofoil design study (`hydro.html`).** Three multiple-choice **Intent guide** questions (design, decision, deliverable) deduce the template, highest cavitation-safe speed, best non-cavitating L/D, geometry fit, or export recommendation. Four steps (Mission, Geometry, Envelope, Solver & report) turn a craft brief into a reproducible screening deliverable: water properties, Reynolds and cavitation numbers, assumption ledger, nine-point operating envelope CSV, self-contained HTML report, JSON manifest, a three-mesh **GCI** panel, and a **trade-study comparison** of saved candidates with best markers and CSV/HTML/JSON exports. Live solve generates a **parametric NACA 0012 case** from the study inputs (real host run: 64,160 cells, checkMesh OK, Cd `0.0519`, Cl `0.3834` at 60 iterations; GCI host runs returned honest **inconclusive** at 150, 120, 100, 100 and 100 iterations; the latest uses 5 prism layers at 0.0015 m (~99% coverage, y+ averages 314-341, Mesh OK). Reports and manifests record deduced intent; "Open 3D Lab with study inputs" carries the brief and a completed solve attaches to the Deliverable panel; **Physics boundary screens** add free-surface, cavitation, structural, low-Re and unsteady indicators with JSON export.
 - **Current dependencies.** `npm outdated` is empty; Python backend requirements
   were upgraded and verified against `/api/health` and a saved hydrofoil analysis
   (Cd/Cl unchanged). JS transfer budget is re-recorded at 2026-12-25 in
@@ -391,21 +409,24 @@ suite starts.
 ![Trade-study comparison](docs/evidence/screenshots/ux-audit-08-trade-study.png)
 ![Physics boundary screens](docs/evidence/screenshots/ux-audit-09-physics-screens.png)
 
+Host OpenFOAM GCI result rendered in Chrome with the real API payload:
+![GCI v5 real UI](docs/evidence/screenshots/gci-v5-real-ui.png)
+
 ### What is not included yet
 
 The **Physics boundary screens** cover cavitation inception, free-surface/ventilation
 proximity, structural root bending, low-Re transition and unsteady pitch as
 explicit screening indicators (with model notes and JSON export). Full multiphase
 cavitation/free-surface CFD, FEA, transition-resolved or URANS racing solvers,
-and class-rule certification remain out of scope. Four real GCI attempts (150 iterations on 25k/47k/93k cells; 120 iterations on
+and class-rule certification remain out of scope. Five real GCI attempts (150 iterations on 25k/47k/93k cells; 120 iterations on
 better-scaled 72k/109k/166k cells; kOmegaSST with blended wall functions on
-33k/58k/97k cells; kEpsilon with 5 prism layers on 42k/73k/120k cells) all
-returned **inconclusive**; evidence is in `docs/evidence/hydrofoil-gci-real.json`,
-`hydrofoil-gci-real-v2.json`, `hydrofoil-gci-real-v3.json`, and
-`hydrofoil-gci-real-v4.json`. The fourth run reached body-average y+ 80-176 with
-all meshes Mesh OK, but Cd has p=5.33 / GCI 20.7% / asymptotic ratio 0.808 and
-Cl still oscillates, so finer grids or longer convergence are required. Treat GCI
-and all screens as provisional screening evidence, not validation.
+33k/58k/97k cells; kEpsilon with 5 prism layers at 0.00012 m on 42k/73k/120k
+cells; and 0.0015 m layers at ~99% coverage on 44k/73k/124k cells) all returned
+**inconclusive**; evidence is in `docs/evidence/hydrofoil-gci-real.json` through
+`hydrofoil-gci-real-v5.json`. The latest run's body-average y+ is 314-341 (near
+the 300 guide) with all meshes Mesh OK, but Cd and Cl still oscillate across the
+three grids, so a finer/asymptotic grid family remains required. Treat GCI and
+all screens as provisional screening evidence, not validation.
 
 ## What it can screen, and the standards boundary
 

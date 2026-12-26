@@ -116,7 +116,7 @@ class ParametricCaseTest(unittest.TestCase):
             snappy = (dest / "system" / "snappyHexMeshDict").read_text()
             self.assertIn("addLayers       true;", snappy)
             self.assertIn("body { nSurfaceLayers 5; }", snappy)
-            self.assertIn("firstLayerThickness 0.00012;", snappy)
+            self.assertIn("firstLayerThickness 0.0015;", snappy)
             self.assertIn("maxInternalSkewness 4", snappy)
             self.assertIn("nutUSpaldingWallFunction", (dest / "0" / "nut").read_text())
             self.assertIn("kqRWallFunction", (dest / "0" / "k").read_text())
