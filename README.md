@@ -447,13 +447,14 @@ The **Physics boundary screens** cover cavitation inception, free-surface/ventil
 proximity, structural root bending, low-Re transition and unsteady pitch as
 explicit screening indicators (with model notes and JSON export). Full multiphase
 cavitation/free-surface CFD, FEA, transition-resolved or URANS racing solvers,
-and class-rule certification remain out of scope. Six real GCI attempts (150 iterations on 25k/47k/93k cells; 120 iterations on
-better-scaled 72k/109k/166k cells; kOmegaSST with blended wall functions on
-33k/58k/97k cells; kEpsilon with 5 prism layers at 0.00012 m on 42k/73k/120k
-cells; 0.0015 m layers at ~99% coverage on 44k/73k/124k cells; and a finer
-54/62/70-block family at 1.3 mm with 123k/179k/250k cells) all returned
+and class-rule certification remain out of scope. Six real **3D snappy** GCI attempts (150 iterations on 25k/47k/93k cells; 120
+iterations on better-scaled 72k/109k/166k cells; kOmegaSST with blended wall
+functions on 33k/58k/97k cells; kEpsilon with 5 prism layers at 0.00012 m on
+42k/73k/120k cells; 0.0015 m layers at ~99% coverage on 44k/73k/124k cells; and
+a finer 54/62/70-block family at 1.3 mm with 123k/179k/250k cells) all returned
 **inconclusive**; evidence is in `docs/evidence/hydrofoil-gci-real.json` through
-`hydrofoil-gci-real-v6.json`. The latest snappy run has all body-average y+
+`hydrofoil-gci-real-v6.json`. The separate structured 2D section verification
+**completed** (see evidence above). The latest snappy run has all body-average y+
 under 300 (264-277) with 99.6-99.9% prism coverage and all meshes Mesh OK, but
 3D finite-span Cd and Cl still oscillate across the grids. The structured 2D
 NACA 0012 section verification **completed** (Cd/Cl GCI ok, y+ ≤175, all Mesh

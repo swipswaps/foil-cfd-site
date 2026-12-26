@@ -1,6 +1,7 @@
 """Tests for structured 2D NACA 0012 GCI verification case builder."""
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -85,6 +86,24 @@ class StructuredCaseTest(unittest.TestCase):
         self.assertLess(cl["gci_fine_percent"], 1.0)
         self.assertGreater(cl["asymptotic_ratio"], 0.9)
         self.assertLess(cl["asymptotic_ratio"], 1.1)
+
+    def test_evidence_file_recomputes_passing_gcis(self):
+        evidence = Path(__file__).resolve().parent.parent / "docs" / "evidence" / "hydrofoil-gci-structured-2d.json"
+        data = json.loads(evidence.read_text())
+        self.assertEqual(data["mesh_mode"], "structured2d")
+        self.assertFalse(data["synthetic"])
+        self.assertEqual(data["status"], "completed")
+        samples = [
+            {"level": row["level"], "cells": row["cells"], "cd": row["cd"], "cl": row["cl"]}
+            for row in data["levels"]
+        ]
+        for field in ("cd", "cl"):
+            gci = hs.compute_gci(samples, field)
+            self.assertEqual(gci["status"], "ok", field)
+            self.assertTrue(gci["converged"], field)
+            self.assertAlmostEqual(gci["order"], data["gci"][field]["order"], delta=0.02)
+            self.assertAlmostEqual(gci["gci_fine_percent"], data["gci"][field]["gci_fine_percent"], delta=0.02)
+            self.assertAlmostEqual(gci["asymptotic_ratio"], data["gci"][field]["asymptotic_ratio"], delta=0.02)
 
     def test_invalid_level_and_iterations_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
