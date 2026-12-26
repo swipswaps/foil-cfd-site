@@ -298,6 +298,7 @@ export function HydroApp() {
   const cdGci = gciResult?.gci?.cd;
   const clGci = gciResult?.gci?.cl;
   const gciMaxYPlus = Math.max(0, ...(gciResult?.levels ?? []).map((level) => level.y_plus?.body_avg ?? 0));
+  const gciMaxYPlusLocal = Math.max(0, ...(gciResult?.levels ?? []).map((level) => level.y_plus?.body_max ?? 0));
   const candidateCount = tradeCandidates.length;
   const bestLdOverall = tradeCandidates.length
     ? Math.max(...tradeCandidates.map((c) => c.metrics.bestLd))
@@ -649,7 +650,7 @@ export function HydroApp() {
                     {gciResult.levels.length > 0 && (
                       <div style={{ overflowX: 'auto' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
-                          <thead><tr>{['Level', 'Cells', 'h (m)', 'Cd', 'Cl', 'y+ avg', 'Mesh', 'Elapsed'].map((h) => (
+                          <thead><tr>{['Level', 'Cells', 'h (m)', 'Cd', 'Cl', 'y+ avg/max', 'Mesh', 'Elapsed'].map((h) => (
                             <th key={h} style={{ textAlign: 'left', color: '#7DD3FC', padding: '0.3rem' }}>{h}</th>
                           ))}</tr></thead>
                           <tbody>{gciResult.levels.map((level) => (
@@ -659,7 +660,7 @@ export function HydroApp() {
                               <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F' }}>{level.h_m ? level.h_m.toFixed(4) : '—'}</td>
                               <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F' }}>{level.cd.toFixed(5)}</td>
                               <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F' }}>{level.cl.toFixed(5)}</td>
-                              <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F', color: (level.y_plus?.body_avg ?? 0) > 300 ? '#FDE047' : '#E2F4FF' }}>{level.y_plus ? level.y_plus.body_avg.toFixed(0) : '—'}</td>
+                              <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F', color: (level.y_plus?.body_avg ?? 0) > 300 ? '#FDE047' : '#E2F4FF' }}>{level.y_plus ? `${level.y_plus.body_avg.toFixed(0)} / ${level.y_plus.body_max.toFixed(0)}` : '—'}</td>
                               <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F', color: level.mesh_ok ? '#6EE7B7' : '#FDBA74' }}>{level.mesh_ok ? 'OK' : 'Fail'}</td>
                               <td style={{ padding: '0.3rem', borderTop: '1px solid #16324F' }}>{level.elapsed_s ? `${level.elapsed_s.toFixed(1)} s` : '—'}</td>
                             </tr>
@@ -688,6 +689,11 @@ export function HydroApp() {
                     {!gciResult.synthetic && gciMaxYPlus > 300 && (
                       <p style={{ margin: 0, color: '#FDE047' }}>
                         Wall y+ average reaches {gciMaxYPlus.toFixed(0)} (above the 300 wall-function guide): forces are provisional; wall-resolved layers or a much finer near-wall mesh are needed.
+                      </p>
+                    )}
+                    {!gciResult.synthetic && gciMaxYPlus <= 300 && gciMaxYPlusLocal > 1000 && (
+                      <p style={{ margin: 0, color: '#FDE047' }}>
+                        Body-average y+ is {gciMaxYPlus.toFixed(0)} (under 300), but local max reaches {gciMaxYPlusLocal.toFixed(0)} on the remaining unlayered faces; layer coverage is not 100%.
                       </p>
                     )}
                     {cdGci?.warning && <p style={{ margin: 0, color: '#FDE047' }}>{cdGci.warning}</p>}

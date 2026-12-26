@@ -200,6 +200,16 @@ work to make it a real solver-backed tool, in the order it happened:
     Real UI verified in Chrome from the saved API result:
     `docs/evidence/screenshots/gci-v5-real-ui.png` shows `GCI INCONCLUSIVE`,
     `OpenFOAM 3-mesh · kEpsilon`, y+ avg values, and the >300 warning.
+17. **Finer GCI grid family; y+ under 300 (2026-12-26).** Moved GCI to a finer
+    family (54/62/70 blocks, 123,696 / 178,646 / 250,033 cells) with a **1.3 mm**
+    first layer: prism coverage 99.9 / 99.7 / 99.6%, all Mesh OK, body-average
+    y+ **269 / 264 / 277** (all under 300), local max 1815-2050 on <0.4%
+    unlayered faces. Sixth host run (`docs/evidence/hydrofoil-gci-real-v6.json`,
+    80 iterations, 2,001.7 s): Cd 0.0468 / 0.0513 / 0.0374, Cl 0.3400 / 0.3301
+    / 0.3509 — still oscillatory, so GCI stays **inconclusive** (remaining issue
+    is mesh-family/discretization consistency, not y+). The UI now shows
+    `y+ avg/max` and a nested local-max warning; real Chrome verification from
+    the saved API result is `docs/evidence/screenshots/gci-v6-real-ui.png`.
 
 ## Where we are now
 
@@ -255,7 +265,7 @@ work to make it a real solver-backed tool, in the order it happened:
   The backend parses the output into newtons and Cd/Cl; the catalog marks the
   case verified, and the UI still calls it screening (not ASCE/SEI 7-22).
   See `docs/EXTERNAL-AERO-PLAN-2026-12-05.md`.
-- **Guided hydrofoil design study (`hydro.html`).** Three multiple-choice **Intent guide** questions (design, decision, deliverable) deduce the template, highest cavitation-safe speed, best non-cavitating L/D, geometry fit, or export recommendation. Four steps (Mission, Geometry, Envelope, Solver & report) turn a craft brief into a reproducible screening deliverable: water properties, Reynolds and cavitation numbers, assumption ledger, nine-point operating envelope CSV, self-contained HTML report, JSON manifest, a three-mesh **GCI** panel, and a **trade-study comparison** of saved candidates with best markers and CSV/HTML/JSON exports. Live solve generates a **parametric NACA 0012 case** from the study inputs (real host run: 64,160 cells, checkMesh OK, Cd `0.0519`, Cl `0.3834` at 60 iterations; GCI host runs returned honest **inconclusive** at 150, 120, 100, 100 and 100 iterations; the latest uses 5 prism layers at 0.0015 m (~99% coverage, y+ averages 314-341, Mesh OK). Reports and manifests record deduced intent; "Open 3D Lab with study inputs" carries the brief and a completed solve attaches to the Deliverable panel; **Physics boundary screens** add free-surface, cavitation, structural, low-Re and unsteady indicators with JSON export.
+- **Guided hydrofoil design study (`hydro.html`).** Three multiple-choice **Intent guide** questions (design, decision, deliverable) deduce the template, highest cavitation-safe speed, best non-cavitating L/D, geometry fit, or export recommendation. Four steps (Mission, Geometry, Envelope, Solver & report) turn a craft brief into a reproducible screening deliverable: water properties, Reynolds and cavitation numbers, assumption ledger, nine-point operating envelope CSV, self-contained HTML report, JSON manifest, a three-mesh **GCI** panel, and a **trade-study comparison** of saved candidates with best markers and CSV/HTML/JSON exports. Live solve generates a **parametric NACA 0012 case** from the study inputs (real host run: 64,160 cells, checkMesh OK, Cd `0.0519`, Cl `0.3834` at 60 iterations; GCI host runs returned honest **inconclusive** at 150, 120, 100, 100, 100 and 80 iterations; the latest uses a finer 54/62/70-block family with 5 prism layers at 1.3 mm (99.6-99.9% coverage, y+ averages 264-277, Mesh OK). Reports and manifests record deduced intent; "Open 3D Lab with study inputs" carries the brief and a completed solve attaches to the Deliverable panel; **Physics boundary screens** add free-surface, cavitation, structural, low-Re and unsteady indicators with JSON export.
 - **Current dependencies.** `npm outdated` is empty; Python backend requirements
   were upgraded and verified against `/api/health` and a saved hydrofoil analysis
   (Cd/Cl unchanged). JS transfer budget is re-recorded at 2026-12-25 in
@@ -410,7 +420,7 @@ suite starts.
 ![Physics boundary screens](docs/evidence/screenshots/ux-audit-09-physics-screens.png)
 
 Host OpenFOAM GCI result rendered in Chrome with the real API payload:
-![GCI v5 real UI](docs/evidence/screenshots/gci-v5-real-ui.png)
+![GCI v6 real UI](docs/evidence/screenshots/gci-v6-real-ui.png)
 
 ### What is not included yet
 
@@ -418,15 +428,16 @@ The **Physics boundary screens** cover cavitation inception, free-surface/ventil
 proximity, structural root bending, low-Re transition and unsteady pitch as
 explicit screening indicators (with model notes and JSON export). Full multiphase
 cavitation/free-surface CFD, FEA, transition-resolved or URANS racing solvers,
-and class-rule certification remain out of scope. Five real GCI attempts (150 iterations on 25k/47k/93k cells; 120 iterations on
+and class-rule certification remain out of scope. Six real GCI attempts (150 iterations on 25k/47k/93k cells; 120 iterations on
 better-scaled 72k/109k/166k cells; kOmegaSST with blended wall functions on
 33k/58k/97k cells; kEpsilon with 5 prism layers at 0.00012 m on 42k/73k/120k
-cells; and 0.0015 m layers at ~99% coverage on 44k/73k/124k cells) all returned
+cells; 0.0015 m layers at ~99% coverage on 44k/73k/124k cells; and a finer
+54/62/70-block family at 1.3 mm with 123k/179k/250k cells) all returned
 **inconclusive**; evidence is in `docs/evidence/hydrofoil-gci-real.json` through
-`hydrofoil-gci-real-v5.json`. The latest run's body-average y+ is 314-341 (near
-the 300 guide) with all meshes Mesh OK, but Cd and Cl still oscillate across the
-three grids, so a finer/asymptotic grid family remains required. Treat GCI and
-all screens as provisional screening evidence, not validation.
+`hydrofoil-gci-real-v6.json`. The latest run finally has all body-average y+
+under 300 (264-277) with 99.6-99.9% prism coverage and all meshes Mesh OK, but
+Cd and Cl still oscillate across the grids. Treat GCI and all screens as
+provisional screening evidence, not validation.
 
 ## What it can screen, and the standards boundary
 
