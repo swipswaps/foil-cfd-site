@@ -1,0 +1,75 @@
+# GCI verification plan and failure audit
+
+Measured 2026-12-26 on `foil-cfd-site` `main` `4bfaa67` and host probes below.
+
+## Answer audit
+
+The previous answer's claims were rechecked against host evidence:
+
+- 99.6–99.9% body-face prism coverage, 123,696 / 178,646 / 250,033 cells,
+  all `Mesh OK`, body-average y+ 269.5 / 263.7 / 276.7: **true**.
+- Local max y+ 1815–2050 on <0.4% unlayered faces: **true and disclosed**.
+- GCI inconclusive, not asymptotic: **true**; no fabricated order.
+- Typo in the previous chat answer ("ailing to keep") meant **"Failing to keep"**;
+  no repository file contained the typo.
+
+## Current status (GCI v6)
+
+| Level | Blocks | Cells | Coverage | y+ avg / max | Cd | Cl |
+|---|---|---|---|---|---|---|
+| 1 | 54/36/36 | 123,696 | 99.89% | 269 / 1815 | 0.0468 | 0.3400 |
+| 2 | 62/42/42 | 178,646 | 99.69% | 264 / 2050 | 0.0513 | 0.3301 |
+| 3 | 70/48/48 | 250,033 | 99.64% | 277 / 2044 | 0.0374 | 0.3509 |
+
+All three meshes pass `checkMesh`; both Cd and Cl oscillate, so the endpoint
+returns `inconclusive`.
+
+## Root-cause probes (40 iterations, 1.3 mm first layer, kEpsilon)
+
+| Blocks | Cells | Coverage | y+ avg | Cd | Cl |
+|---|---|---|---|---|---|
+| 58/39/39 | 150,085 | 99.69% | 288 | 0.0388 | 0.3594 |
+| 60/40/40 | 162,423 | 99.88% | 268 | 0.0427 | 0.3306 |
+| 62/42/42 | 178,646 | 99.69% | 264 | 0.0513 | 0.3301 |
+| 64/43/43 | 193,562 | 99.67% | 288 | 0.0367 | 0.3476 |
+| 70/48/48 | 250,033 | 99.64% | 277 | 0.0374 | 0.3509 |
+
+- The jump is **not** caused by wall y+ (all averages 264–288) or coverage (all ≥99.6%).
+- Trailing-edge geometry from snapped body vertices differs per mesh: at 95% chord
+  thickness ranges 0.0010–0.0021 m and TE x-location ranges 0.1359–0.1391 m on a
+  0.14 m chord. The STL has a zero-thickness sharp trailing edge, smaller than
+  one surface cell (~0.005 m), so snappy snapping invents a different effective TE
+  per grid and pressure drag becomes topology-dependent (pressure Cd 0.030–0.045).
+- `surfaceFeatureExtract` (includedAngle 150, features level 2) was tested on the
+  54-block case: mesh became 120,065 cells, coverage dropped to 95.3%, max
+  skewness 4.0177 (2 faces) failed `checkMesh`, and layer addition took >5 min
+  before aborting. Explicit feature snapping is not viable with this layer stack.
+
+## Fix plan
+
+1. **Add a body-fitted GCI mesh path** (preferred): generate a structured C/O-grid
+   around the NACA 0012 section with `blockMesh`/extruded span, nested cell counts
+   at ratio ~1.2–1.3, with the trailing edge resolved by ≥2 cells in every grid.
+   Use it only for the three-mesh GCI study; keep the snappy case for parametric
+   solves. This removes snapping-dependent topology and TE ambiguity.
+2. **If snappy is retained:** use a finite, mesh-resolved trailing-edge thickness
+   (truncated/closed blunt TE with base ≥2 local cells) and a uniform surface
+   refinement policy; screen candidate block counts mesh-only (`checkMesh`,
+   coverage, TE thickness) before spending solve time.
+3. **Convergence gate:** only mark GCI `ok` when Cd and Cl are both monotonic,
+   `0.5 <= p <= 8`, asymptotic ratio `0.9–1.1`, all meshes `Mesh OK`, and
+   coefficient drift over the last 20 iterations is <0.5%. Otherwise return
+   `inconclusive` with the reason.
+4. **Wall target gate:** require body-average y+ <=300 and either all-face max y+
+   <=300 or an explicit list of unlayered faces; close remaining 6–34 faces via
+   the structured path or local refinement before another GCI claim.
+5. **Next test commands (scripted):**
+   - Mesh-only matrix: `surfaceCheck`, `checkMesh`, coverage, TE thickness.
+   - Solve 80 iterations per grid; compare `forceCoeffs` pressure/viscous split.
+   - Persist `docs/evidence/hydrofoil-gci-<version>.json` and verify UI in Chrome.
+
+## Out of scope
+
+Full multiphase cavitation/free-surface CFD, FEA/class certification,
+transition-resolved AUV solver and URANS racing dynamics remain screening
+indicators only, as documented in README.

@@ -437,7 +437,9 @@ cells; 0.0015 m layers at ~99% coverage on 44k/73k/124k cells; and a finer
 `hydrofoil-gci-real-v6.json`. The latest run finally has all body-average y+
 under 300 (264-277) with 99.6-99.9% prism coverage and all meshes Mesh OK, but
 Cd and Cl still oscillate across the grids. Treat GCI and all screens as
-provisional screening evidence, not validation.
+provisional screening evidence, not validation. Root-cause probes (B58–B70),
+trailing-edge measurements, and the structured-mesh fix plan are in
+[`docs/GCI-VERIFICATION-PLAN.md`](docs/GCI-VERIFICATION-PLAN.md).
 
 ## What it can screen, and the standards boundary
 
