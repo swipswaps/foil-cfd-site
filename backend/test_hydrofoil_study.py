@@ -116,7 +116,7 @@ class ParametricCaseTest(unittest.TestCase):
             snappy = (dest / "system" / "snappyHexMeshDict").read_text()
             self.assertIn("addLayers       true;", snappy)
             self.assertIn("body { nSurfaceLayers 5; }", snappy)
-            self.assertIn("firstLayerThickness 0.0015;", snappy)
+            self.assertIn("firstLayerThickness 0.0013;", snappy)
             self.assertIn("maxInternalSkewness 4", snappy)
             self.assertIn("nutUSpaldingWallFunction", (dest / "0" / "nut").read_text())
             self.assertIn("kqRWallFunction", (dest / "0" / "k").read_text())
@@ -127,8 +127,8 @@ class ParametricCaseTest(unittest.TestCase):
         normal = hs.domain_for(spec, compact=False)
         compact = hs.domain_for(spec, compact=True)
         self.assertLess(compact["x1"] - compact["x0"], normal["x1"] - normal["x0"])
-        self.assertEqual(hs.GCI_BLOCKS[1][0], 36)
-        self.assertEqual(hs.GCI_BLOCKS[2][0], 44)
+        self.assertEqual(hs.GCI_BLOCKS[1][0], 54)
+        self.assertEqual(hs.GCI_BLOCKS[2][0], 62)
         self.assertEqual(hs.NORMAL_BLOCKS[2], (48, 32, 32))
         with tempfile.TemporaryDirectory() as tmp:
             for level in (1, 3):

@@ -44,7 +44,7 @@ RANGES: dict[str, tuple[float, float]] = {
 }
 
 NORMAL_BLOCKS = {1: (40, 28, 28), 2: (48, 32, 32), 3: (64, 44, 44)}
-GCI_BLOCKS = {1: (36, 24, 24), 2: (44, 30, 30), 3: (54, 36, 36)}
+GCI_BLOCKS = {1: (54, 36, 36), 2: (62, 42, 42), 3: (70, 48, 48)}
 
 
 def normalize_spec(values: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -330,7 +330,7 @@ def build_hydrofoil_case(
         )
         snappy = snappy.replace(
             "    relativeSizes true;",
-            "    relativeSizes false;\n    thicknessModel firstAndExpansion;\n    firstLayerThickness 0.0015;",
+            "    relativeSizes false;\n    thicknessModel firstAndExpansion;\n    firstLayerThickness 0.0013;",
         )
         snappy = snappy.replace("    finalLayerThickness     0.3;", "")
         snappy = snappy.replace("    minThickness            0.1;", "    minThickness            0.00005;")
