@@ -1,0 +1,44 @@
+{
+  "measured_at": "2026-12-25T23:50:00Z",
+  "host": "192.168.4.24",
+  "api": "POST /api/hydrofoil/gci",
+  "source": "OpenFOAM v2312 blockMesh + snappyHexMesh + checkMesh + simpleFoam",
+  "synthetic": false,
+  "turbulence_model": "kOmegaSST",
+  "method": "OpenFOAM three-grid GCI (kOmegaSST blended wall functions)",
+  "status": "inconclusive",
+  "attempt": "kOmegaSST with blended low/high-Re wall functions (nutUSpaldingWallFunction, kLowReWallFunction, omegaWallFunction), intermediate grids, 100 iterations",
+  "geometry": {
+    "span_m": 0.92,
+    "chord_m": 0.14,
+    "aoa_deg": 4.5,
+    "speed_ms": 10.29,
+    "depth_m": 0.65,
+    "water_temp_c": 18.0,
+    "salinity_psu": 35.0
+  },
+  "iterations_per_level": 100,
+  "wall_time_s": 790.41255,
+  "levels": [
+    { "level": 1, "cells": 32818, "h_m": 0.03183, "cd": 0.045144, "cl": 0.289914, "mesh_ok": true, "elapsed_s": 136.4, "y_plus": { "body_min": 268.301, "body_max": 3751.29, "body_avg": 1301.82 } },
+    { "level": 2, "cells": 58125, "h_m": 0.02631, "cd": 0.04382, "cl": 0.235721, "mesh_ok": true, "elapsed_s": 255.2, "y_plus": { "body_min": 249.255, "body_max": 2871.54, "body_avg": 1026.87 } },
+    { "level": 3, "cells": 96688, "h_m": 0.0222, "cd": 0.035432, "cl": 0.396602, "mesh_ok": true, "elapsed_s": 398.5, "y_plus": { "body_min": 261.516, "body_max": 2562.35, "body_avg": 877.133 } }
+  ],
+  "gci": {
+    "cd": {
+      "status": "inconclusive",
+      "warning": "could not bracket a physical apparent order",
+      "monotonic": true,
+      "r21": 1.18487,
+      "r32": 1.2099
+    },
+    "cl": {
+      "status": "inconclusive",
+      "warning": "oscillatory convergence; apparent order cannot be trusted",
+      "monotonic": false,
+      "r21": 1.18487,
+      "r32": 1.2099
+    }
+  },
+  "note": "Root cause captured: body wall y+ averages 877-1302, far outside the log-layer wall-function guide, and near-wall cells do not resolve the boundary layer. kOmegaSST blended wall functions run and converge steadily but forces remain mesh-dependent, so the endpoint still reports inconclusive. The status bug that could mark an out-of-range p=11.8 as ok was also fixed."
+}

@@ -632,6 +632,7 @@ export interface GciLevel {
   mesh_ok: boolean;
   iterations?: number;
   elapsed_s?: number;
+  y_plus?: { body_min: number; body_max: number; body_avg: number };
   synthetic?: boolean;
 }
 
@@ -656,6 +657,7 @@ export interface GciField {
 export interface GciResult {
   status: string;
   synthetic?: boolean;
+  turbulence_model?: string;
   method?: string;
   note?: string;
   geometry?: Partial<HydrofoilApiSpec>;
