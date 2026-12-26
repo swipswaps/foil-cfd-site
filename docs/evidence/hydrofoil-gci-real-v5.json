@@ -1,0 +1,45 @@
+{
+  "measured_at": "2026-12-26T04:20:00Z",
+  "host": "192.168.4.24",
+  "api": "POST /api/hydrofoil/gci",
+  "source": "OpenFOAM v2312 blockMesh + snappyHexMesh(5 prism layers) + checkMesh + simpleFoam",
+  "synthetic": false,
+  "turbulence_model": "kEpsilon",
+  "wall_layers": true,
+  "method": "OpenFOAM three-grid GCI (prism layers, kEpsilon)",
+  "status": "inconclusive",
+  "attempt": "5 prism layers with firstLayerThickness 0.0015 m; 99% body-face coverage at level 1, 3 grids, 100 iterations",
+  "geometry": {
+    "span_m": 0.92,
+    "chord_m": 0.14,
+    "aoa_deg": 4.5,
+    "speed_ms": 10.29,
+    "depth_m": 0.65,
+    "water_temp_c": 18.0,
+    "salinity_psu": 35.0
+  },
+  "iterations_per_level": 100,
+  "wall_time_s": 1013.612188,
+  "levels": [
+    { "level": 1, "cells": 44314, "h_m": 0.0288, "cd": 0.05704, "cl": 0.325605, "mesh_ok": true, "elapsed_s": 194.5, "y_plus": { "body_min": 67.253, "body_max": 3458.83, "body_avg": 341.074 } },
+    { "level": 2, "cells": 72921, "h_m": 0.02439, "cd": 0.05946, "cl": 0.194314, "mesh_ok": true, "elapsed_s": 302.9, "y_plus": { "body_min": 23.3474, "body_max": 2619.64, "body_avg": 329.505 } },
+    { "level": 3, "cells": 123514, "h_m": 0.02046, "cd": 0.047188, "cl": 0.34507, "mesh_ok": true, "elapsed_s": 516.0, "y_plus": { "body_min": 109.365, "body_max": 2556.58, "body_avg": 313.785 } }
+  ],
+  "gci": {
+    "cd": {
+      "status": "inconclusive",
+      "warning": "oscillatory convergence; apparent order cannot be trusted",
+      "monotonic": false,
+      "r21": 1.19203,
+      "r32": 1.1806
+    },
+    "cl": {
+      "status": "inconclusive",
+      "warning": "oscillatory convergence; apparent order cannot be trusted",
+      "monotonic": false,
+      "r21": 1.19203,
+      "r32": 1.1806
+    }
+  },
+  "note": "Layer coverage rose from ~91% to ~99% on level 1 (all cells checkMesh OK; 44,314 / 72,921 / 123,514 cells), body-average y+ 341 / 330 / 314 is near but still above the 300 wall-function guide (local max 2557-3459). Forces are steady and clustered differently across the three grids (Cd 0.0570 / 0.0595 / 0.0472; Cl 0.3256 / 0.1943 / 0.3451), so both fields oscillate and GCI remains inconclusive. No convergence claim."
+}

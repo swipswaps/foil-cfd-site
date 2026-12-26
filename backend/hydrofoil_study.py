@@ -330,7 +330,7 @@ def build_hydrofoil_case(
         )
         snappy = snappy.replace(
             "    relativeSizes true;",
-            "    relativeSizes false;\n    thicknessModel firstAndExpansion;\n    firstLayerThickness 0.00012;",
+            "    relativeSizes false;\n    thicknessModel firstAndExpansion;\n    firstLayerThickness 0.0015;",
         )
         snappy = snappy.replace("    finalLayerThickness     0.3;", "")
         snappy = snappy.replace("    minThickness            0.1;", "    minThickness            0.00005;")
