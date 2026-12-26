@@ -720,6 +720,21 @@ export function HydroApp() {
                         Body-average y+ is {gciMaxYPlus.toFixed(0)} (under 300), but local max reaches {gciMaxYPlusLocal.toFixed(0)} on the remaining unlayered faces; layer coverage is not 100%.
                       </p>
                     )}
+                    {!gciResult.synthetic && gciResult.status === 'completed' && gciResult.mesh_mode === 'structured2d' && (
+                      <p role="note" style={{ margin: 0, color: '#6EE7B7' }}>
+                        Section verification passed (Cd/Cl GCI ok) at matched Re/AoA. Finite-span 3D wing-tip and 3D separation effects remain outstanding; the 3D snappy run stays screening only.
+                      </p>
+                    )}
+                    {!gciResult.synthetic && gciResult.status !== 'completed' && gciResult.mesh_mode !== 'structured2d' && (
+                      <p role="note" style={{ margin: 0, color: '#93C5FD' }}>
+                        The 3D snappy mesh did not enter the asymptotic range; run the structured 2D NACA 0012 section verification (same Re and angle; infinite span, no tip effects) for a completed GCI benchmark.
+                      </p>
+                    )}
+                    {gciResult.synthetic && (
+                      <p style={{ margin: 0, color: '#93C5FD' }}>
+                        This is a synthetic response-shape preview; run on the OpenFOAM host for real GCI evidence.
+                      </p>
+                    )}
                     {cdGci?.warning && <p style={{ margin: 0, color: '#FDE047' }}>{cdGci.warning}</p>}
                     {clGci?.warning && clGci.warning !== cdGci?.warning && <p style={{ margin: 0, color: '#FDE047' }}>Cl: {clGci.warning}</p>}
                     {gciResult.limitations && gciResult.limitations.length > 0 && (

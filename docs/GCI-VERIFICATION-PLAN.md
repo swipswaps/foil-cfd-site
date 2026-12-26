@@ -63,6 +63,18 @@ returns `inconclusive`.
 - Boundary: 2D infinite span at matched Re/alpha (no wing-tip effects); it
   verifies the section discretization, not the finite-span 3D source term.
 
+## Next-step attempt: 3D symmetry-span structured mode (not shipped)
+
+The same structured C-grid was extended experimentally to a 3D symmetry-span
+wing (`front`/`back` symmetry planes, span thickness 0.92 m) with the same
+4k/10k/25k cells. The level-1 and level-2 cases completed 1200 iterations
+(log time 249 s / 673 s) but level-3 simpleFoam exceeded the 1800 s solver
+timeout at ~800/1200 iterations (rc=124), so the experimental patch was reverted
+and not shipped. A future
+3D structured wing needs a cheaper level set or parallel solver / longer
+timeout; the verified 2D section result remains the accepted numerical
+benchmark for now.
+
 ## Fix plan
 
 1. **Body-fitted GCI mesh path — done for the 2D section** (structured C-grid,
