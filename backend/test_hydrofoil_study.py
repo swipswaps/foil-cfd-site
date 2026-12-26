@@ -73,13 +73,38 @@ class ParametricCaseTest(unittest.TestCase):
             self.assertIn("nu", transport)
             self.assertTrue((dest / "study.json").is_file())
 
+    def test_k_omega_sst_option_writes_blended_wall_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "case-sst"
+            meta = hs.build_hydrofoil_case(
+                dest,
+                {"span_m": 0.92, "chord_m": 0.14, "aoa_deg": 4.5, "speed_ms": 10.29,
+                 "iterations": 30, "mesh_level": 1},
+                TEMPLATE,
+                compact=True,
+                level=1,
+                iterations=30,
+                turbulence="kOmegaSST",
+            )
+            self.assertEqual(meta["turbulence_model"], "kOmegaSST")
+            self.assertIn("kOmegaSST", (dest / "constant" / "turbulenceProperties").read_text())
+            self.assertIn("nutUSpaldingWallFunction", (dest / "0" / "nut").read_text())
+            self.assertIn("kLowReWallFunction", (dest / "0" / "k").read_text())
+            omega = (dest / "0" / "omega").read_text()
+            self.assertIn("omegaWallFunction", omega)
+            self.assertIn("inlet", omega)
+            self.assertIn("div(phi,omega)", (dest / "system" / "fvSchemes").read_text())
+            self.assertIn("omega", (dest / "system" / "fvSolution").read_text())
+            with self.assertRaises(ValueError):
+                hs.build_hydrofoil_case(Path(tmp) / "bad", {"span_m": 0.92, "chord_m": 0.14}, TEMPLATE, turbulence="bogus")
+
     def test_compact_gci_domains_and_block_counts_differ_by_level(self):
         spec = hs.normalize_spec({"span_m": 0.92, "chord_m": 0.14})
         normal = hs.domain_for(spec, compact=False)
         compact = hs.domain_for(spec, compact=True)
         self.assertLess(compact["x1"] - compact["x0"], normal["x1"] - normal["x0"])
-        self.assertEqual(hs.GCI_BLOCKS[1][0], 48)
-        self.assertEqual(hs.GCI_BLOCKS[2][0], 56)
+        self.assertEqual(hs.GCI_BLOCKS[1][0], 36)
+        self.assertEqual(hs.GCI_BLOCKS[2][0], 44)
         self.assertEqual(hs.NORMAL_BLOCKS[2], (48, 32, 32))
         with tempfile.TemporaryDirectory() as tmp:
             for level in (1, 3):
@@ -112,6 +137,20 @@ class GciMathTest(unittest.TestCase):
         self.assertTrue(result["monotonic"])
         self.assertTrue(result["converged"])
 
+    def test_unphysical_order_is_inconclusive_not_ok(self):
+        r = 1.15
+        hvals = [r ** -2, r ** -1, 1.0]
+        values = [1.0 + 0.02 * h ** 10 for h in hvals]
+        samples = [
+            {"level": 3 - i, "cells": int(10000 * h ** -3), "h_m": h, "cd": v}
+            for i, (h, v) in enumerate(zip(hvals, values))
+        ]
+        result = hs.compute_gci(samples, "cd")
+        self.assertAlmostEqual(result["order"], 10.0, places=1)
+        self.assertFalse(result["converged"])
+        self.assertEqual(result["status"], "inconclusive")
+        self.assertIn("outside the asymptotic range", result["warning"])
+
     def test_oscillatory_or_constant_sequence_is_inconclusive(self):
         samples = [
             {"level": 1, "cells": 1000, "h_m": 1.0, "cd": 0.030},
@@ -127,6 +166,14 @@ class GciMathTest(unittest.TestCase):
             {"level": 3, "cells": 4000, "h_m": 0.64, "cd": 0.03},
         ]
         self.assertEqual(hs.compute_gci(flat, "cd")["status"], "inconclusive")
+
+    def test_parse_y_plus_log_reads_last_body_patch(self):
+        log = """
+    patch body y+ : min = 10, max = 20, average = 15
+    patch body y+ : min = 268.301, max = 3751.29, average = 1301.82
+"""
+        self.assertEqual(hs.parse_y_plus_log(log), {"body_min": 268.301, "body_max": 3751.29, "body_avg": 1301.82})
+        self.assertIsNone(hs.parse_y_plus_log("no y+ output"))
 
     def test_synthetic_gci_preview_is_honestly_labelled(self):
         result = hs.synthetic_gci_response({"span_m": 0.92, "chord_m": 0.14, "aoa_deg": 4.5})

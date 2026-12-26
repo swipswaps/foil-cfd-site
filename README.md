@@ -171,6 +171,17 @@ work to make it a real solver-backed tool, in the order it happened:
     still **inconclusive** (oscillatory Cd/Cl) in
     `docs/evidence/hydrofoil-gci-real-v2.json`, strengthening the need for a
     wall-resolved/finer or mesh-consistent near-wall study.
+14. **GCI diagnosis and wall-treatment fix (2026-12-25).** Fixed `compute_gci`
+    so an out-of-range order (for example p=11.8) is reported `inconclusive`
+    instead of `ok`; fixed the template typo `minMedianAxisAngle` ->
+    `minMedialAxisAngle`; added a k-omega SST case option with blended
+    low/high-Re wall fields (`nutUSpaldingWallFunction`, `kLowReWallFunction`,
+    `omegaWallFunction`) and `yPlus` diagnostics to GCI levels. Third host run
+    (32,818 / 58,125 / 96,688 cells, 100 iterations, kOmegaSST):
+    `inconclusive` (Cd non-bracketed, Cl oscillatory) in
+    `docs/evidence/hydrofoil-gci-real-v3.json`; body y+ average was
+    `1302` / `1027` / `877`, proving the wall cells are far outside the
+    wall-function log-layer guide and explaining the mesh-dependent forces.
 
 ## Where we are now
 
@@ -226,7 +237,7 @@ work to make it a real solver-backed tool, in the order it happened:
   The backend parses the output into newtons and Cd/Cl; the catalog marks the
   case verified, and the UI still calls it screening (not ASCE/SEI 7-22).
   See `docs/EXTERNAL-AERO-PLAN-2026-12-05.md`.
-- **Guided hydrofoil design study (`hydro.html`).** Three multiple-choice **Intent guide** questions (design, decision, deliverable) deduce the template, highest cavitation-safe speed, best non-cavitating L/D, geometry fit, or export recommendation. Four steps (Mission, Geometry, Envelope, Solver & report) turn a craft brief into a reproducible screening deliverable: water properties, Reynolds and cavitation numbers, assumption ledger, nine-point operating envelope CSV, self-contained HTML report, JSON manifest, a three-mesh **GCI** panel, and a **trade-study comparison** of saved candidates with best markers and CSV/HTML/JSON exports. Live solve generates a **parametric NACA 0012 case** from the study inputs (real host run: 64,160 cells, checkMesh OK, Cd `0.0519`, Cl `0.3834` at 60 iterations; GCI host runs returned honest **inconclusive** at 150 and 120 iterations). Reports and manifests record deduced intent; "Open 3D Lab with study inputs" carries the brief and a completed solve attaches to the Deliverable panel; **Physics boundary screens** add free-surface, cavitation, structural, low-Re and unsteady indicators with JSON export.
+- **Guided hydrofoil design study (`hydro.html`).** Three multiple-choice **Intent guide** questions (design, decision, deliverable) deduce the template, highest cavitation-safe speed, best non-cavitating L/D, geometry fit, or export recommendation. Four steps (Mission, Geometry, Envelope, Solver & report) turn a craft brief into a reproducible screening deliverable: water properties, Reynolds and cavitation numbers, assumption ledger, nine-point operating envelope CSV, self-contained HTML report, JSON manifest, a three-mesh **GCI** panel, and a **trade-study comparison** of saved candidates with best markers and CSV/HTML/JSON exports. Live solve generates a **parametric NACA 0012 case** from the study inputs (real host run: 64,160 cells, checkMesh OK, Cd `0.0519`, Cl `0.3834` at 60 iterations; GCI host runs returned honest **inconclusive** at 150, 120 and 100 iterations; the third is kOmegaSST with y+ diagnostics showing averages 1302/1027/877). Reports and manifests record deduced intent; "Open 3D Lab with study inputs" carries the brief and a completed solve attaches to the Deliverable panel; **Physics boundary screens** add free-surface, cavitation, structural, low-Re and unsteady indicators with JSON export.
 - **Current dependencies.** `npm outdated` is empty; Python backend requirements
   were upgraded and verified against `/api/health` and a saved hydrofoil analysis
   (Cd/Cl unchanged). JS transfer budget is re-recorded at 2026-12-25 in
@@ -297,7 +308,7 @@ green when the OpenFOAM backend answers.
    backend returns a clearly labelled synthetic preview; the OpenFOAM host runs
    blockMesh + snappyHexMesh + checkMesh + simpleFoam on nested meshes. The first
    real host run is recorded in `docs/evidence/hydrofoil-gci-real.json` and
-   returned **inconclusive** at 150 iterations; a second better-scaled 120-iteration run (71,699 / 108,974 / 165,556 cells) also returned **inconclusive** in `docs/evidence/hydrofoil-gci-real-v2.json` (honest warnings, not a fabricated order).
+   returned **inconclusive** at 150 iterations; a second better-scaled 120-iteration run (71,699 / 108,974 / 165,556 cells) is in `docs/evidence/hydrofoil-gci-real-v2.json`; a third kOmegaSST run with blended wall functions and y+ diagnostics (32,818 / 58,125 / 96,688 cells, 100 iterations, body y+ averages 1302 / 1027 / 877) is in `docs/evidence/hydrofoil-gci-real-v3.json` — all honestly inconclusive, no fabricated order.
 
    ![Mesh convergence panel](docs/evidence/screenshots/ux-audit-07-gci-panel.png)
 
@@ -386,11 +397,13 @@ The **Physics boundary screens** cover cavitation inception, free-surface/ventil
 proximity, structural root bending, low-Re transition and unsteady pitch as
 explicit screening indicators (with model notes and JSON export). Full multiphase
 cavitation/free-surface CFD, FEA, transition-resolved or URANS racing solvers,
-and class-rule certification remain out of scope. Two real GCI attempts (150
-iterations on 25k/47k/93k cells; 120 iterations on better-scaled 72k/109k/166k
-cells) both returned **inconclusive**; evidence is in
-`docs/evidence/hydrofoil-gci-real.json` and `hydrofoil-gci-real-v2.json`. Treat
-GCI and all screens as provisional screening evidence, not validation.
+and class-rule certification remain out of scope. Three real GCI attempts (150 iterations on 25k/47k/93k cells; 120 iterations on
+better-scaled 72k/109k/166k cells; 100 iterations with kOmegaSST blended wall
+functions on 33k/58k/97k cells) all returned **inconclusive**; evidence is in
+`docs/evidence/hydrofoil-gci-real.json`, `hydrofoil-gci-real-v2.json`, and
+`hydrofoil-gci-real-v3.json`. The third run's body y+ averages (1302 / 1027 / 877)
+show the near-wall cells are outside the wall-function log-layer guide. Treat GCI
+and all screens as provisional screening evidence, not validation.
 
 ## What it can screen, and the standards boundary
 

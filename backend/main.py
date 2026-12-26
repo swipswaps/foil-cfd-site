@@ -21,6 +21,7 @@ from hydrofoil_study import (
     build_hydrofoil_case,
     finalize_gci,
     normalize_spec,
+    parse_y_plus_log,
     synthetic_gci_response,
 )
 from job_retention import DEFAULT_MAX_JOBS, DEFAULT_TTL_DAYS, prune_jobs
@@ -665,6 +666,7 @@ def hydrofoil_gci(req: GciRequest):
                 compact=True,
                 level=level,
                 iterations=iterations,
+                turbulence="kOmegaSST",
             )
             started = time.time()
             rc, _, _ = _run_tool(
@@ -713,6 +715,14 @@ def hydrofoil_gci(req: GciRequest):
                 cl = forces.get("lift_coefficient")
             if cd is None or cl is None:
                 raise HTTPException(500, f"GCI level {level} produced no force coefficients; log {case_dir / 'log.simpleFoam'}")
+            time_dirs = [p.name for p in case_dir.iterdir() if p.is_dir() and p.name.isdigit()]
+            last_time = max(time_dirs, key=lambda value: float(value)) if time_dirs else str(iterations)
+            yp_rc, yp_out, yp_err = _run_tool(
+                ["simpleFoam", "-case", str(case_dir), "-postProcess", "-time", last_time, "-func", "yPlus"],
+                int(_env_number("FOIL_YPLUS_TIMEOUT", 120)),
+                log_path=case_dir / "log.yPlus",
+            )
+            y_plus = parse_y_plus_log((case_dir / "log.yPlus").read_text(encoding="utf-8", errors="replace")) if yp_rc == 0 else None
             levels.append({
                 "level": level,
                 "cells": cells,
@@ -721,15 +731,17 @@ def hydrofoil_gci(req: GciRequest):
                 "mesh_ok": mesh_ok,
                 "iterations": iterations,
                 "elapsed_s": round(time.time() - started, 1),
+                "y_plus": y_plus,
             })
         result = finalize_gci(
             spec_values,
             levels,
             synthetic=False,
-            method="OpenFOAM three-grid GCI",
-            note="OpenFOAM blockMesh + snappyHexMesh + simpleFoam on three nested meshes.",
+            method="OpenFOAM three-grid GCI (kOmegaSST blended wall functions)",
+            note="OpenFOAM blockMesh + snappyHexMesh + simpleFoam with kOmegaSST and blended low/high-Re wall functions on three nested meshes.",
             iterations=iterations,
         )
+        result["turbulence_model"] = "kOmegaSST"
         result["root"] = str(root)
         (root / "gci.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         return result

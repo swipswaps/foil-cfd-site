@@ -44,7 +44,7 @@ RANGES: dict[str, tuple[float, float]] = {
 }
 
 NORMAL_BLOCKS = {1: (40, 28, 28), 2: (48, 32, 32), 3: (64, 44, 44)}
-GCI_BLOCKS = {1: (48, 32, 32), 2: (56, 38, 38), 3: (66, 44, 44)}
+GCI_BLOCKS = {1: (36, 24, 24), 2: (44, 30, 30), 3: (54, 36, 36)}
 
 
 def normalize_spec(values: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -224,6 +224,52 @@ def _replace_uniform(text: str, value: str) -> str:
     return re.sub(r"uniform\s+[0-9.eE+-]+", f"uniform {value}", text)
 
 
+def _omega_field(omega: float) -> str:
+    return f"""FoamFile {{ version 2.0; format ascii; class volScalarField; object omega; }}
+
+dimensions      [0 0 -1 0 0 0 0];
+
+internalField   uniform {omega:.6g};
+
+boundaryField
+{{
+    inlet
+    {{
+        type            fixedValue;
+        value           uniform {omega:.6g};
+    }}
+    outlet
+    {{
+        type            zeroGradient;
+    }}
+    wallYmin
+    {{
+        type            omegaWallFunction;
+        value           uniform {omega:.6g};
+    }}
+    wallYmax
+    {{
+        type            omegaWallFunction;
+        value           uniform {omega:.6g};
+    }}
+    ground
+    {{
+        type            omegaWallFunction;
+        value           uniform {omega:.6g};
+    }}
+    atmosphere
+    {{
+        type            zeroGradient;
+    }}
+    body
+    {{
+        type            omegaWallFunction;
+        value           uniform {omega:.6g};
+    }}
+}}
+"""
+
+
 def build_hydrofoil_case(
     dest_dir: Path,
     values: dict[str, Any],
@@ -232,7 +278,10 @@ def build_hydrofoil_case(
     compact: bool = False,
     level: int | None = None,
     iterations: int | None = None,
+    turbulence: str = "kEpsilon",
 ) -> dict[str, Any]:
+    if turbulence not in ("kEpsilon", "kOmegaSST"):
+        raise ValueError("turbulence must be kEpsilon or kOmegaSST")
     spec = normalize_spec(values)
     mesh_level = int(level if level is not None else spec["mesh_level"])
     if mesh_level not in NORMAL_BLOCKS:
@@ -294,6 +343,33 @@ def build_hydrofoil_case(
     for name, value in (("k", k), ("epsilon", epsilon)):
         text = (dest / "0" / name).read_text(encoding="utf-8")
         (dest / "0" / name).write_text(_replace_uniform(text, f"{value:.6g}"), encoding="utf-8")
+    if turbulence == "kOmegaSST":
+        omega = math.sqrt(k) / (0.09 ** 0.25 * 0.07 * chord)
+        (dest / "0" / "omega").write_text(_omega_field(omega), encoding="utf-8")
+        turb = (dest / "constant" / "turbulenceProperties").read_text(encoding="utf-8")
+        turb = turb.replace("RASModel        kEpsilon;", "RASModel        kOmegaSST;")
+        (dest / "constant" / "turbulenceProperties").write_text(turb, encoding="utf-8")
+        nut = (dest / "0" / "nut").read_text(encoding="utf-8").replace(
+            "type            nutkWallFunction;",
+            "type            nutUSpaldingWallFunction;",
+        )
+        (dest / "0" / "nut").write_text(nut, encoding="utf-8")
+        kfield = (dest / "0" / "k").read_text(encoding="utf-8").replace(
+            "type            kqRWallFunction;",
+            "type            kLowReWallFunction;",
+        )
+        (dest / "0" / "k").write_text(kfield, encoding="utf-8")
+        schemes = (dest / "system" / "fvSchemes").read_text(encoding="utf-8")
+        if "div(phi,omega)" not in schemes:
+            schemes = schemes.replace(
+                "div(phi,epsilon) $turbulence;",
+                "div(phi,epsilon) $turbulence;\n    div(phi,omega) $turbulence;",
+            )
+        (dest / "system" / "fvSchemes").write_text(schemes, encoding="utf-8")
+        solution = (dest / "system" / "fvSolution").read_text(encoding="utf-8").replace(
+            '"(U|k|epsilon)"', '"(U|k|epsilon|omega)"'
+        )
+        (dest / "system" / "fvSolution").write_text(solution, encoding="utf-8")
     volume = (
         (domain["x1"] - domain["x0"]) * (2 * domain["half_y"]) * (2 * domain["half_z"])
     )
@@ -308,6 +384,7 @@ def build_hydrofoil_case(
         "speed_ms": speed,
         "iterations": iteration_count,
         "mesh_level": mesh_level,
+        "turbulence_model": turbulence,
         "blocks": list(blocks),
         "domain": domain,
         "domain_volume_m3": volume,
@@ -316,6 +393,19 @@ def build_hydrofoil_case(
     }
     (dest / "study.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     return meta
+
+
+_YPLUS_RE = re.compile(
+    r"patch\s+body\s+y\+\s*:\s*min\s*=\s*([0-9.eE+-]+),\s*max\s*=\s*([0-9.eE+-]+),\s*average\s*=\s*([0-9.eE+-]+)"
+)
+
+
+def parse_y_plus_log(text: str) -> dict[str, float] | None:
+    matches = _YPLUS_RE.findall(text or "")
+    if not matches:
+        return None
+    lo, hi, avg = matches[-1]
+    return {"body_min": float(lo), "body_max": float(hi), "body_avg": float(avg)}
 
 
 def _bisect_order(r21: float, r32: float, ratio: float) -> float | None:
@@ -413,7 +503,7 @@ def compute_gci(samples: list[dict[str, Any]], field: str = "cd") -> dict[str, A
     asym = gci32 / (rp21 * gci21) if gci21 else None
     converged = bool(asym is not None and 0.9 <= asym <= 1.1 and 0.5 <= p <= 8.0)
     return {
-        "status": "ok" if converged or p > 0 else "inconclusive",
+        "status": "ok" if converged else "inconclusive",
         "field": field,
         "fine": f1,
         "medium": f2,
