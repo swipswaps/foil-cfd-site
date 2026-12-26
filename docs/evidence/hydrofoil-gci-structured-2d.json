@@ -1,0 +1,62 @@
+{
+  "measured_at": "2026-12-26T15:35:00Z",
+  "host": "192.168.4.24",
+  "api": "POST /api/hydrofoil/gci",
+  "request_mode": "structured2d",
+  "mesh_mode": "structured2d",
+  "method": "OpenFOAM structured 2D C-grid GCI (NACA 0012, kOmegaSST)",
+  "source": "OpenFOAM v2312 blockMesh projection + extrudeMesh + checkMesh + simpleFoam kOmegaSST",
+  "synthetic": false,
+  "status": "completed",
+  "turbulence_model": "kOmegaSST",
+  "wall_layers": false,
+  "geometry": {
+    "span_m": 0.92,
+    "chord_m": 0.14,
+    "aoa_deg": 4.5,
+    "speed_ms": 10.29,
+    "depth_m": 0.65,
+    "water_temp_c": 18.0,
+    "salinity_psu": 35.0
+  },
+  "iterations": 1200,
+  "wall_time_s": 955.127604,
+  "verification": {
+    "chord_m": 1.0,
+    "speed_ms": 1.4406,
+    "reynolds": 1404399.4926471605,
+    "angle_of_attack_deg": 4.5,
+    "span_thickness_m": 0.1,
+    "note": "2D infinite-span section verification at matched Reynolds number; not the finite-span 3D case."
+  },
+  "levels": [
+    { "level": 1, "blocks": { "z": 40, "xu": 15, "xm": 15, "xd": 20 }, "cells": 4000, "cd": 0.023072, "cl": 0.385731, "mesh_ok": true, "elapsed_s": 99.4, "y_plus": { "body_min": 35.629728, "body_max": 175.24429, "body_avg": 124.28633 } },
+    { "level": 2, "blocks": { "z": 64, "xu": 24, "xm": 24, "xd": 32 }, "cells": 10240, "cd": 0.021488, "cl": 0.389826, "mesh_ok": true, "elapsed_s": 249.7, "y_plus": { "body_min": 23.457354, "body_max": 120.02793, "body_avg": 85.878228 } },
+    { "level": 3, "blocks": { "z": 100, "xu": 38, "xm": 38, "xd": 50 }, "cells": 25200, "cd": 0.021079, "cl": 0.391293, "mesh_ok": true, "elapsed_s": 606.0, "y_plus": { "body_min": 12.412311, "body_max": 83.8982, "body_avg": 57.69658 } }
+  ],
+  "gci": {
+    "cd": {
+      "status": "ok",
+      "monotonic": true,
+      "converged": true,
+      "order": 4.24751,
+      "extrapolated": 0.02092,
+      "gci_fine_percent": 0.94268,
+      "gci_medium_percent": 3.30927,
+      "asymptotic_ratio": 0.98092,
+      "warning": null
+    },
+    "cl": {
+      "status": "ok",
+      "monotonic": true,
+      "converged": true,
+      "order": 3.19493,
+      "extrapolated": 0.3922,
+      "gci_fine_percent": 0.29127,
+      "gci_medium_percent": 0.76285,
+      "asymptotic_ratio": 1.00376,
+      "warning": null
+    }
+  },
+  "note": "First completed real GCI: structured body-fitted 2D C-grid at chord 1 scaled to study Reynolds number 1.404e6 and angle 4.5 degrees; infinite span, no wing-tip effects. All three meshes Mesh OK; y+ averages 124/86/58; both Cd and Cl monotonic, converged and asymptotic-ratio within 0.98-1.004. This verifies the section discretization; the 3D snappy finite-span case remains inconclusive."
+}

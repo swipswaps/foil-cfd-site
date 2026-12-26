@@ -351,7 +351,7 @@ export function HydroApp() {
     setStep(0);
   };
 
-  const runGci = async () => {
+  const runGci = async (mode: 'snappy3d' | 'structured2d' = 'snappy3d') => {
     if (!backend.backendOrigin) {
       setGciError('Connect a local or remote backend before running a GCI study.');
       return;
@@ -362,7 +362,11 @@ export function HydroApp() {
       const res = await backendFetch(`${backend.backendOrigin}/api/hydrofoil/gci`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(gciSpec),
+        body: JSON.stringify({
+          ...gciSpec,
+          mode,
+          iterations: mode === 'structured2d' ? 1200 : gciSpec.iterations,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
@@ -618,14 +622,22 @@ export function HydroApp() {
                   <div>
                     <h3 style={{ margin: '0 0 0.3rem', fontSize: '0.98rem', color: '#7DD3FC' }}>Mesh convergence (GCI)</h3>
                     <p style={{ margin: 0, fontSize: '0.84rem', color: '#B8D8E6' }}>
-                      Run three nested meshes (coarse, medium, fine) for this geometry and compute apparent order p,
+                      Run three nested meshes (coarse, medium, fine) and compute apparent order p,
                       Grid Convergence Index (GCI) on Cd/Cl, and the asymptotic-range ratio.
+                      The structured 2D C-grid option verifies the NACA 0012 section at the same Reynolds number and angle
+                      (infinite span; no wing-tip effects).
                     </p>
                   </div>
-                  <button type="button" onClick={runGci} disabled={gciLoading || backend.status === 'offline'}
-                    style={{ padding: '0.5rem 0.95rem', borderRadius: '6px', background: gciLoading || backend.status === 'offline' ? '#1E4976' : '#0EA5E9', color: gciLoading || backend.status === 'offline' ? '#94A3B8' : '#04101D', border: 'none', font: 'inherit', fontWeight: 600, cursor: gciLoading || backend.status === 'offline' ? 'not-allowed' : 'pointer', fontSize: '0.86rem' }}>
-                    {gciLoading ? 'Running 3-mesh GCI…' : 'Run GCI (3 meshes)'}
-                  </button>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <button type="button" onClick={() => runGci('snappy3d')} disabled={gciLoading || backend.status === 'offline'}
+                      style={{ padding: '0.5rem 0.95rem', borderRadius: '6px', background: gciLoading || backend.status === 'offline' ? '#1E4976' : '#0EA5E9', color: gciLoading || backend.status === 'offline' ? '#94A3B8' : '#04101D', border: 'none', font: 'inherit', fontWeight: 600, cursor: gciLoading || backend.status === 'offline' ? 'not-allowed' : 'pointer', fontSize: '0.86rem' }}>
+                      {gciLoading ? 'Running GCI…' : 'Run GCI (3 meshes)'}
+                    </button>
+                    <button type="button" onClick={() => runGci('structured2d')} disabled={gciLoading || backend.status === 'offline'}
+                      style={{ padding: '0.5rem 0.95rem', borderRadius: '6px', background: '#0F2942', color: gciLoading || backend.status === 'offline' ? '#64748B' : '#7DD3FC', border: '1px solid #1E4976', font: 'inherit', fontWeight: 600, cursor: gciLoading || backend.status === 'offline' ? 'not-allowed' : 'pointer', fontSize: '0.86rem' }}>
+                      Run structured 2D GCI
+                    </button>
+                  </div>
                 </div>
                 {!backend.solverAvailable && (
                   <p style={{ margin: 0, fontSize: '0.8rem', color: '#FDE047' }}>
@@ -640,13 +652,25 @@ export function HydroApp() {
                         {gciResult.status === 'completed' ? 'GCI COMPLETE' : 'GCI INCONCLUSIVE'}
                       </span>
                       <span style={{ color: gciResult.synthetic ? '#FDE047' : '#7DD3FC' }}>
-                        {gciResult.synthetic ? 'SYNTHETIC PREVIEW · not OpenFOAM' : `OpenFOAM 3-mesh · ${gciResult.turbulence_model ?? 'RANS'}`}
+                        {gciResult.synthetic
+                          ? 'SYNTHETIC PREVIEW · not OpenFOAM'
+                          : gciResult.mesh_mode === 'structured2d'
+                            ? `Structured 2D C-grid · ${gciResult.turbulence_model ?? 'kOmegaSST'}`
+                            : `OpenFOAM 3-mesh · ${gciResult.turbulence_model ?? 'RANS'}`}
                       </span>
                       <span style={{ color: gciMatches ? '#6EE7B7' : '#FDBA74' }}>
                         {gciMatches ? 'matches current inputs' : 'stale: rerun for current inputs'}
                       </span>
                     </div>
                     {gciResult.note && <p style={{ margin: 0 }}>{gciResult.note}</p>}
+                    {gciResult.verification && (
+                      <p style={{ margin: 0, color: '#93C5FD' }}>
+                        2D section verification: chord {gciResult.verification.chord_m} m ·
+                        U {gciResult.verification.speed_ms?.toFixed(4)} m/s ·
+                        Re {gciResult.verification.reynolds?.toFixed(0)} ·
+                        α {gciResult.verification.angle_of_attack_deg?.toFixed(1)}° · {gciResult.verification.note}
+                      </p>
+                    )}
                     {gciResult.levels.length > 0 && (
                       <div style={{ overflowX: 'auto' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>

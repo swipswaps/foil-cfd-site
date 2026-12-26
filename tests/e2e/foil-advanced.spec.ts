@@ -273,6 +273,12 @@ test.describe('advanced: backend API', () => {
     expect(gciBody.synthetic).toBe(true);
     expect(gciBody.levels).toHaveLength(3);
     expect(gciBody.gci.cd.status).toMatch(/ok|inconclusive/);
+    const structured = await request.post(`${API}/api/hydrofoil/gci`, { data: { ...spec, mode: 'structured2d', iterations: 120 } });
+    expect(structured.ok()).toBeTruthy();
+    const structuredBody = await structured.json();
+    expect(structuredBody.mesh_mode).toBe('structured2d');
+    expect(structuredBody.synthetic).toBe(true);
+    expect(structuredBody.levels).toHaveLength(3);
   });
 });
 

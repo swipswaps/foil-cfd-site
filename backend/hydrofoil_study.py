@@ -40,7 +40,7 @@ RANGES: dict[str, tuple[float, float]] = {
     "water_temp_c": (0.0, 40.0),
     "salinity_psu": (0.0, 45.0),
     "mesh_level": (1, 3),
-    "iterations": (20, 600),
+    "iterations": (20, 2000),
 }
 
 NORMAL_BLOCKS = {1: (40, 28, 28), 2: (48, 32, 32), 3: (64, 44, 44)}
@@ -425,13 +425,11 @@ def build_hydrofoil_case(
     return meta
 
 
-_YPLUS_RE = re.compile(
-    r"patch\s+body\s+y\+\s*:\s*min\s*=\s*([0-9.eE+-]+),\s*max\s*=\s*([0-9.eE+-]+),\s*average\s*=\s*([0-9.eE+-]+)"
-)
-
-
-def parse_y_plus_log(text: str) -> dict[str, float] | None:
-    matches = _YPLUS_RE.findall(text or "")
+def parse_y_plus_log(text: str, patch: str = "body") -> dict[str, float] | None:
+    pattern = re.compile(
+        rf"patch\s+{re.escape(patch)}\s+y\+\s*:\s*min\s*=\s*([0-9.eE+-]+),\s*max\s*=\s*([0-9.eE+-]+),\s*average\s*=\s*([0-9.eE+-]+)"
+    )
+    matches = pattern.findall(text or "")
     if not matches:
         return None
     lo, hi, avg = matches[-1]
