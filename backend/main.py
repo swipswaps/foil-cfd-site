@@ -666,7 +666,8 @@ def hydrofoil_gci(req: GciRequest):
                 compact=True,
                 level=level,
                 iterations=iterations,
-                turbulence="kOmegaSST",
+                turbulence="kEpsilon",
+                wall_layers=True,
             )
             started = time.time()
             rc, _, _ = _run_tool(
@@ -737,11 +738,12 @@ def hydrofoil_gci(req: GciRequest):
             spec_values,
             levels,
             synthetic=False,
-            method="OpenFOAM three-grid GCI (kOmegaSST blended wall functions)",
-            note="OpenFOAM blockMesh + snappyHexMesh + simpleFoam with kOmegaSST and blended low/high-Re wall functions on three nested meshes.",
+            method="OpenFOAM three-grid GCI (prism layers, kEpsilon)",
+            note="OpenFOAM blockMesh + snappyHexMesh with 5 prism layers + simpleFoam kEpsilon on three nested meshes.",
             iterations=iterations,
         )
-        result["turbulence_model"] = "kOmegaSST"
+        result["turbulence_model"] = "kEpsilon"
+        result["wall_layers"] = True
         result["root"] = str(root)
         (root / "gci.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         return result

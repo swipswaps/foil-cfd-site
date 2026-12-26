@@ -1,0 +1,52 @@
+{
+  "measured_at": "2026-12-26T02:10:00Z",
+  "host": "192.168.4.24",
+  "api": "POST /api/hydrofoil/gci",
+  "source": "OpenFOAM v2312 blockMesh + snappyHexMesh(5 prism layers) + checkMesh + simpleFoam",
+  "synthetic": false,
+  "turbulence_model": "kEpsilon",
+  "wall_layers": true,
+  "method": "OpenFOAM three-grid GCI (prism layers, kEpsilon)",
+  "method_note": "OpenFOAM blockMesh + snappyHexMesh with 5 prism layers + simpleFoam kEpsilon on three nested meshes.",
+  "status": "inconclusive",
+  "attempt": "prism layers attached on ~91% of foil faces (Mesh OK), wall y+ averages 176 / 97 / 81 (target <=300), intermediate fine grids, 100 iterations",
+  "geometry": {
+    "span_m": 0.92,
+    "chord_m": 0.14,
+    "aoa_deg": 4.5,
+    "speed_ms": 10.29,
+    "depth_m": 0.65,
+    "water_temp_c": 18.0,
+    "salinity_psu": 35.0
+  },
+  "iterations_per_level": 100,
+  "wall_time_s": 1257.35179,
+  "levels": [
+    { "level": 1, "blocks": [36, 24, 24], "cells": 42074, "h_m": 0.029300745899613498, "cd": 0.0888965712, "cl": 0.275775562, "mesh_ok": true, "elapsed_s": 228.0, "y_plus": { "body_min": 4.15396, "body_max": 3749.04, "body_avg": 176.115 } },
+    { "level": 2, "blocks": [44, 30, 30], "cells": 72515, "h_m": 0.02443846889711859, "cd": 0.0580138284, "cl": 0.218715706, "mesh_ok": true, "elapsed_s": 418.4, "y_plus": { "body_min": 0.871983, "body_max": 2869.09, "body_avg": 96.521 } },
+    { "level": 3, "blocks": [54, 36, 36], "cells": 119516, "h_m": 0.020689083887001424, "cd": 0.046878369, "cl": 0.351492742, "mesh_ok": true, "elapsed_s": 610.7, "y_plus": { "body_min": 7.63244, "body_max": 2497.44, "body_avg": 80.5644 } }
+  ],
+  "gci": {
+    "cd": {
+      "status": "inconclusive",
+      "warning": "outside the asymptotic range; report GCI as provisional",
+      "monotonic": true,
+      "converged": false,
+      "r21": 1.1812252795046587,
+      "r32": 1.1989599685219312,
+      "order": 5.3349756317266035,
+      "extrapolated": 0.03910007496044298,
+      "gci_fine_percent": 20.740626768491598,
+      "gci_medium_percent": 40.752683371343004,
+      "asymptotic_ratio": 0.8080550843288252
+    },
+    "cl": {
+      "status": "inconclusive",
+      "warning": "oscillatory convergence; apparent order cannot be trusted",
+      "monotonic": false,
+      "r21": 1.1812252795046587,
+      "r32": 1.1989599685219312
+    }
+  },
+  "note": "Wall-resolution target met on average (body y+ 80-176 <=300; 5 prism layers on ~91% of patch faces, all checkMesh OK). GCI still inconclusive: Cd is now monotonic but has p=5.33, GCI fine 20.7%, asymptotic ratio 0.808 (outside 0.9-1.1); Cl oscillates (0.276 / 0.219 / 0.351). Local max y+ remains 2497-3749 on the ~9% unlayered faces. Next need finer grid family (or fixed layer coverage) and longer/steady convergence before an asymptotic GCI claim."
+}

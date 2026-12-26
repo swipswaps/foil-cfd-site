@@ -98,6 +98,30 @@ class ParametricCaseTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 hs.build_hydrofoil_case(Path(tmp) / "bad", {"span_m": 0.92, "chord_m": 0.14}, TEMPLATE, turbulence="bogus")
 
+    def test_wall_layers_enable_prism_stack_and_blended_nut(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "case-layers"
+            meta = hs.build_hydrofoil_case(
+                dest,
+                {"span_m": 0.92, "chord_m": 0.14, "aoa_deg": 4.5, "speed_ms": 10.29,
+                 "iterations": 20},
+                TEMPLATE,
+                compact=True,
+                level=1,
+                iterations=20,
+                turbulence="kEpsilon",
+                wall_layers=True,
+            )
+            self.assertTrue(meta["wall_layers"])
+            snappy = (dest / "system" / "snappyHexMeshDict").read_text()
+            self.assertIn("addLayers       true;", snappy)
+            self.assertIn("body { nSurfaceLayers 5; }", snappy)
+            self.assertIn("firstLayerThickness 0.00012;", snappy)
+            self.assertIn("maxInternalSkewness 4", snappy)
+            self.assertIn("nutUSpaldingWallFunction", (dest / "0" / "nut").read_text())
+            self.assertIn("kqRWallFunction", (dest / "0" / "k").read_text())
+            self.assertIn("kEpsilon", (dest / "constant" / "turbulenceProperties").read_text())
+
     def test_compact_gci_domains_and_block_counts_differ_by_level(self):
         spec = hs.normalize_spec({"span_m": 0.92, "chord_m": 0.14})
         normal = hs.domain_for(spec, compact=False)

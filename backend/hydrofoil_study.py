@@ -279,6 +279,7 @@ def build_hydrofoil_case(
     level: int | None = None,
     iterations: int | None = None,
     turbulence: str = "kEpsilon",
+    wall_layers: bool = False,
 ) -> dict[str, Any]:
     if turbulence not in ("kEpsilon", "kOmegaSST"):
         raise ValueError("turbulence must be kEpsilon or kOmegaSST")
@@ -321,6 +322,28 @@ def build_hydrofoil_case(
     snappy = re.sub(
         r"locationInMesh\s+\([^)]*\);", f"locationInMesh {location};", snappy
     )
+    if wall_layers:
+        snappy = snappy.replace("addLayers       false;", "addLayers       true;")
+        snappy = snappy.replace(
+            "    layers\n    {\n    }",
+            "    layers\n    {\n        body { nSurfaceLayers 5; }\n    }",
+        )
+        snappy = snappy.replace(
+            "    relativeSizes true;",
+            "    relativeSizes false;\n    thicknessModel firstAndExpansion;\n    firstLayerThickness 0.00012;",
+        )
+        snappy = snappy.replace("    finalLayerThickness     0.3;", "")
+        snappy = snappy.replace("    minThickness            0.1;", "    minThickness            0.00005;")
+        snappy = snappy.replace(
+            "    nRelaxIter              3;",
+            "    nRelaxIter              10;\n    nRelaxedIter            0;",
+        )
+        snappy = snappy.replace("    nLayerIter              50;", "    nLayerIter              100;")
+        snappy = snappy.replace("    featureAngle            60;", "    featureAngle            180;")
+        snappy = snappy.replace(
+            "meshQualityControls\n{",
+            "meshQualityControls\n{\n    relaxed { maxNonOrtho 80; minVolRatio 1e-4; minTriangleTwist -1; minFaceWeight 1e-3; minDeterminant 1e-5; maxInternalSkewness 4; maxBoundarySkewness 20; }",
+        )
     (dest / "system" / "snappyHexMeshDict").write_text(snappy, encoding="utf-8")
     write_interval = 50 if iteration_count >= 100 else max(1, iteration_count // 4)
     control = (dest / "system" / "controlDict").read_text(encoding="utf-8")
@@ -343,6 +366,12 @@ def build_hydrofoil_case(
     for name, value in (("k", k), ("epsilon", epsilon)):
         text = (dest / "0" / name).read_text(encoding="utf-8")
         (dest / "0" / name).write_text(_replace_uniform(text, f"{value:.6g}"), encoding="utf-8")
+    if turbulence == "kEpsilon" and wall_layers:
+        nut = (dest / "0" / "nut").read_text(encoding="utf-8").replace(
+            "type            nutkWallFunction;",
+            "type            nutUSpaldingWallFunction;",
+        )
+        (dest / "0" / "nut").write_text(nut, encoding="utf-8")
     if turbulence == "kOmegaSST":
         omega = math.sqrt(k) / (0.09 ** 0.25 * 0.07 * chord)
         (dest / "0" / "omega").write_text(_omega_field(omega), encoding="utf-8")
@@ -385,6 +414,7 @@ def build_hydrofoil_case(
         "iterations": iteration_count,
         "mesh_level": mesh_level,
         "turbulence_model": turbulence,
+        "wall_layers": bool(wall_layers),
         "blocks": list(blocks),
         "domain": domain,
         "domain_volume_m3": volume,
