@@ -86,6 +86,8 @@ test.describe('CI computer-use UX audit', () => {
     await expect(gciPanel).toContainText(/GCI COMPLETE|GCI INCONCLUSIVE/i, { timeout: 20_000 });
     await expect(gciPanel).toContainText(/SYNTHETIC PREVIEW/i);
     expect(await gciPanel.locator('tbody tr').count()).toBe(3);
+    await workbench.getByRole('button', { name: 'Run structured 2D GCI' }).click();
+    await expect(gciPanel).toContainText(/synthetic preview of the structured 2D section GCI response shape/i, { timeout: 20_000 });
     await gciPanel.scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(dir, '07-gci-panel.png'), fullPage: false });
 

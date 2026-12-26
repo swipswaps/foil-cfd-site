@@ -654,9 +654,20 @@ export interface GciField {
   warning?: string | null;
 }
 
+export interface GciVerification {
+  chord_m?: number;
+  speed_ms?: number;
+  reynolds?: number;
+  angle_of_attack_deg?: number;
+  span_thickness_m?: number;
+  note?: string;
+}
+
 export interface GciResult {
   status: string;
   synthetic?: boolean;
+  mesh_mode?: string;
+  verification?: GciVerification;
   turbulence_model?: string;
   method?: string;
   note?: string;

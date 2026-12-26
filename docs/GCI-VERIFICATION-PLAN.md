@@ -1,6 +1,7 @@
 # GCI verification plan and failure audit
 
 Measured 2026-12-26 on `foil-cfd-site` `main` `4bfaa67` and host probes below.
+Updated after implementing and passing the structured 2D section verification.
 
 ## Answer audit
 
@@ -45,13 +46,29 @@ returns `inconclusive`.
   skewness 4.0177 (2 faces) failed `checkMesh`, and layer addition took >5 min
   before aborting. Explicit feature snapping is not viable with this layer stack.
 
+## Implemented: structured 2D section verification (passed)
+
+- Added `backend/gci_structured.py` and `backend/cases/naca0012-2d/` using the
+  standard body-fitted C-grid topology (projected NACA 0012 STL, one empty
+  extrusion layer), scaled to chord 1 m, matched Reynolds number 1.404e6 and
+  4.5° incidence.
+- `POST /api/hydrofoil/gci` with `mode: "structured2d"` runs three grids
+  (4,000 / 10,240 / 25,200 cells, 1200 iterations) and the UI has **Run
+  structured 2D GCI**. Real host result
+  (`docs/evidence/hydrofoil-gci-structured-2d.json`, 955 s):
+  - All three meshes **Mesh OK**, y+ avg **124 / 86 / 58** (max 175 / 120 / 84).
+  - Cd GCI: **ok**, p=4.25, GCI fine **0.94%**, asymptotic ratio **0.981**.
+  - Cl GCI: **ok**, p=3.19, GCI fine **0.29%**, asymptotic ratio **1.004**.
+  - Chrome UI verified: `docs/evidence/screenshots/gci-structured-2d-real-ui.png`.
+- Boundary: 2D infinite span at matched Re/alpha (no wing-tip effects); it
+  verifies the section discretization, not the finite-span 3D source term.
+
 ## Fix plan
 
-1. **Add a body-fitted GCI mesh path** (preferred): generate a structured C/O-grid
-   around the NACA 0012 section with `blockMesh`/extruded span, nested cell counts
-   at ratio ~1.2–1.3, with the trailing edge resolved by ≥2 cells in every grid.
-   Use it only for the three-mesh GCI study; keep the snappy case for parametric
-   solves. This removes snapping-dependent topology and TE ambiguity.
+1. **Body-fitted GCI mesh path — done for the 2D section** (structured C-grid,
+   matched Re/alpha, GCI ok for Cd and Cl). Still to do: finite-span 3D
+   structured/periodic wing path with the same nested-ratio discipline; keep the
+   snappy case for parametric 3D solves.
 2. **If snappy is retained:** use a finite, mesh-resolved trailing-edge thickness
    (truncated/closed blunt TE with base ≥2 local cells) and a uniform surface
    refinement policy; screen candidate block counts mesh-only (`checkMesh`,

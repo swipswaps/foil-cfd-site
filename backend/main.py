@@ -24,6 +24,7 @@ from hydrofoil_study import (
     parse_y_plus_log,
     synthetic_gci_response,
 )
+from gci_structured import build_structured_case
 from job_retention import DEFAULT_MAX_JOBS, DEFAULT_TTL_DAYS, prune_jobs
 import job_telemetry
 from solver_diagnostics import tool_failure
@@ -243,7 +244,8 @@ class SolveRequest(BaseModel):
 
 
 class GciRequest(HydrofoilSpecRequest):
-    iterations: int = Field(200, ge=30, le=600)
+    iterations: int = Field(200, ge=30, le=2000)
+    mode: str = Field("snappy3d", pattern="^(snappy3d|structured2d)$")
 
 
 async def _read_limited_body(request: Request, limit: int) -> bytes:
@@ -639,9 +641,124 @@ def solve(req: SolveRequest):
             SOLVE_SLOTS.release()
 
 
+def _structured_gci(req: GciRequest, spec_values: dict) -> dict:
+    tools = ["blockMesh", "transformPoints", "extrudeMesh", "checkMesh", "simpleFoam"]
+    if not all(shutil.which(tool) for tool in tools):
+        result = synthetic_gci_response(spec_values)
+        result["mesh_mode"] = "structured2d"
+        result["method"] = "synthetic-preview (structured 2D)"
+        result["note"] = (
+            "OpenFOAM tools are not on PATH in this backend; this is a synthetic preview of the "
+            "structured 2D section GCI response shape, not mesh-convergence evidence."
+        )
+        return result
+    if not SOLVE_SLOTS.acquire(blocking=False):
+        raise HTTPException(
+            429,
+            f"Solver is busy ({MAX_CONCURRENT_SOLVES} concurrent job max); wait before running a structured GCI study.",
+        )
+    root = JOBS / f"gci2d-{uuid.uuid4()}"
+    try:
+        root.mkdir(parents=True, exist_ok=False)
+        iterations = int(req.iterations)
+        solver_timeout = int(_env_number("FOIL_GCI_SOLVER_TIMEOUT", 1800))
+        levels = []
+        verification_meta = None
+        from forces_reader import summarize_force_coefficients
+        for level in (1, 2, 3):
+            case_dir = root / f"level-{level}"
+            meta = build_structured_case(case_dir, spec_values, level=level, iterations=iterations)
+            verification_meta = meta
+            started = time.time()
+            steps = [
+                (["blockMesh", "-case", str(case_dir)], "log.blockMesh", 180),
+                (["transformPoints", "-case", str(case_dir), "-scale", "(1 0 1)"], "log.transform", 120),
+                (["extrudeMesh", "-case", str(case_dir)], "log.extrude", 120),
+            ]
+            for command, log_name, limit in steps:
+                rc, _, _ = _run_tool(command, limit, log_path=case_dir / log_name)
+                if rc != 0:
+                    raise HTTPException(500, f"Structured GCI level {level} {command[0]} failed rc={rc}; log {case_dir / log_name}")
+            check_rc, _, _ = _run_tool(
+                ["checkMesh", "-case", str(case_dir)],
+                int(_env_number("FOIL_CHECKMESH_TIMEOUT", 180)),
+                log_path=case_dir / "log.checkMesh",
+            )
+            check_text = (case_dir / "log.checkMesh").read_text(encoding="utf-8", errors="replace")
+            cells_match = re.search(r"cells:\s+(\d+)", check_text)
+            cells = int(cells_match.group(1)) if cells_match else 0
+            mesh_ok = check_rc == 0 and "Mesh OK" in check_text and cells > 0
+            if not mesh_ok:
+                raise HTTPException(500, f"Structured GCI level {level} checkMesh failed; log {case_dir / 'log.checkMesh'}")
+            rc, _, _ = _run_tool(
+                ["simpleFoam", "-case", str(case_dir)],
+                solver_timeout,
+                log_path=case_dir / "log.simpleFoam",
+            )
+            if rc != 0:
+                raise HTTPException(500, f"Structured GCI level {level} simpleFoam failed rc={rc}; log {case_dir / 'log.simpleFoam'}")
+            yp_rc, _, _ = _run_tool(
+                ["simpleFoam", "-case", str(case_dir), "-postProcess", "-time", str(iterations), "-func", "yPlus"],
+                120,
+                log_path=case_dir / "log.yPlus",
+            )
+            y_plus = parse_y_plus_log(
+                (case_dir / "log.yPlus").read_text(encoding="utf-8", errors="replace"), patch="aerofoil"
+            ) if yp_rc == 0 else None
+            coefficients = summarize_force_coefficients(case_dir) or {}
+            cd = coefficients.get("Cd")
+            cl = coefficients.get("Cl")
+            if cd is None or cl is None:
+                raise HTTPException(500, f"Structured GCI level {level} produced no force coefficients; log {case_dir / 'log.simpleFoam'}")
+            levels.append({
+                "level": level,
+                "cells": cells,
+                "blocks": meta["blocks"],
+                "cd": float(cd),
+                "cl": float(cl),
+                "mesh_ok": mesh_ok,
+                "iterations": iterations,
+                "elapsed_s": round(time.time() - started, 1),
+                "y_plus": y_plus,
+            })
+        result = finalize_gci(
+            spec_values,
+            levels,
+            synthetic=False,
+            method="OpenFOAM structured 2D C-grid GCI (NACA 0012, kOmegaSST)",
+            note=(
+                "Structured body-fitted 2D C-grid at chord 1 scaled to the study Reynolds number "
+                "and angle of attack (infinite span; no 3D wing-tip effects); prism-free graded wall cells."
+            ),
+            iterations=iterations,
+        )
+        result["turbulence_model"] = "kOmegaSST"
+        result["wall_layers"] = False
+        result["mesh_mode"] = "structured2d"
+        result["verification"] = {
+            "chord_m": verification_meta["verification_chord_m"],
+            "speed_ms": verification_meta["verification_speed_ms"],
+            "reynolds": verification_meta["reynolds"],
+            "angle_of_attack_deg": verification_meta["angle_of_attack_deg"],
+            "span_thickness_m": verification_meta["span_thickness_m"],
+            "note": "2D infinite-span section verification at matched Reynolds number; not the finite-span 3D case.",
+        }
+        result["root"] = str(root)
+        (root / "gci.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+        return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(500, f"Structured GCI study failed: {exc}") from exc
+    finally:
+        SOLVE_SLOTS.release()
+
+
 @app.post("/api/hydrofoil/gci")
 def hydrofoil_gci(req: GciRequest):
     spec_values = normalize_spec(req.model_dump())
+    if req.mode == "structured2d":
+        return _structured_gci(req, spec_values)
     tools = ["blockMesh", "snappyHexMesh", "checkMesh", "simpleFoam"]
     if not all(shutil.which(tool) for tool in tools):
         return synthetic_gci_response(spec_values)
@@ -656,6 +773,7 @@ def hydrofoil_gci(req: GciRequest):
         iterations = int(spec_values["iterations"])
         solver_timeout = int(_env_number("FOIL_GCI_SOLVER_TIMEOUT", 1800))
         levels = []
+        verification_meta = None
         from forces_reader import summarize_force_coefficients, summarize_forces
         for level in (1, 2, 3):
             case_dir = root / f"level-{level}"
