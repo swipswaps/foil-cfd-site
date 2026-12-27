@@ -461,7 +461,10 @@ NACA 0012 section verification **completed** (Cd/Cl GCI ok, y+ ≤175, all Mesh
 OK) and is labelled infinite-span/no-tip-effects. Treat the 3D snappy path and
 all physics screens as provisional screening evidence, not validation.
 Root-cause probes (B58–B70), trailing-edge measurements, and the fixed-mesh
-plan are in [`docs/GCI-VERIFICATION-PLAN.md`](docs/GCI-VERIFICATION-PLAN.md).
+plan are in [`docs/GCI-VERIFICATION-PLAN.md`](docs/GCI-VERIFICATION-PLAN.md);
+the deterministic finite-span 3D structured-wing handoff (topology, citations,
+determinism contract, milestones and testing protocol) is in
+[`docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md`](docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md).
 
 ## What it can screen, and the standards boundary
 

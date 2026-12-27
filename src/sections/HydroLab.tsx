@@ -351,7 +351,7 @@ export function HydroApp() {
     setStep(0);
   };
 
-  const runGci = async (mode: 'snappy3d' | 'structured2d' = 'snappy3d') => {
+  const runGci = async (mode: 'snappy3d' | 'structured2d' | 'structuredX3d' = 'snappy3d') => {
     if (!backend.backendOrigin) {
       setGciError('Connect a local or remote backend before running a GCI study.');
       return;
@@ -637,6 +637,10 @@ export function HydroApp() {
                       style={{ padding: '0.5rem 0.95rem', borderRadius: '6px', background: '#0F2942', color: gciLoading || backend.status === 'offline' ? '#64748B' : '#7DD3FC', border: '1px solid #1E4976', font: 'inherit', fontWeight: 600, cursor: gciLoading || backend.status === 'offline' ? 'not-allowed' : 'pointer', fontSize: '0.86rem' }}>
                       Run structured 2D GCI
                     </button>
+                    <button type="button" onClick={() => runGci('structuredX3d')} disabled={gciLoading || backend.status === 'offline'}
+                      style={{ padding: '0.5rem 0.95rem', borderRadius: '6px', background: '#0F2942', color: gciLoading || backend.status === 'offline' ? '#64748B' : '#7DD3FC', border: '1px solid #1E4976', font: 'inherit', fontWeight: 600, cursor: gciLoading || backend.status === 'offline' ? 'not-allowed' : 'pointer', fontSize: '0.86rem' }}>
+                      Run finite‑span 3D GCI
+                    </button>
                   </div>
                 </div>
                 {!backend.solverAvailable && (
@@ -656,7 +660,9 @@ export function HydroApp() {
                           ? 'SYNTHETIC PREVIEW · not OpenFOAM'
                           : gciResult.mesh_mode === 'structured2d'
                             ? `Structured 2D C-grid · ${gciResult.turbulence_model ?? 'kOmegaSST'}`
-                            : `OpenFOAM 3-mesh · ${gciResult.turbulence_model ?? 'RANS'}`}
+                            : gciResult.mesh_mode === 'structuredX3d'
+                              ? `OpenFOAM finite‑span 3D structured · ${gciResult.turbulence_model ?? 'kOmegaSST'}`
+                              : `OpenFOAM 3-mesh · ${gciResult.turbulence_model ?? 'RANS'}`}
                       </span>
                       <span style={{ color: gciMatches ? '#6EE7B7' : '#FDBA74' }}>
                         {gciMatches ? 'matches current inputs' : 'stale: rerun for current inputs'}
@@ -725,9 +731,19 @@ export function HydroApp() {
                         Section verification passed (Cd/Cl GCI ok) at matched Re/AoA. Finite-span 3D wing-tip and 3D separation effects remain outstanding; the 3D snappy run stays screening only.
                       </p>
                     )}
-                    {!gciResult.synthetic && gciResult.status !== 'completed' && gciResult.mesh_mode !== 'structured2d' && (
+                    {!gciResult.synthetic && gciResult.status === 'completed' && gciResult.mesh_mode === 'structuredX3d' && (
+                      <p role="note" style={{ margin: 0, color: '#6EE7B7' }}>
+                        Finite‑span 3D GCI completed (Cd/Cl GCI ok) at matched Re/AoA. Review the level table and y+ report; wing‑tip and root effects are now included in the convergence assessment.
+                      </p>
+                    )}
+                    {!gciResult.synthetic && gciResult.status !== 'completed' && gciResult.mesh_mode !== 'structured2d' && gciResult.mesh_mode !== 'structuredX3d' && (
                       <p role="note" style={{ margin: 0, color: '#93C5FD' }}>
-                        The 3D snappy mesh did not enter the asymptotic range; run the structured 2D NACA 0012 section verification (same Re and angle; infinite span, no tip effects) for a completed GCI benchmark.
+                        The 3D mesh did not enter the asymptotic range; run the structured 2D NACA 0012 section verification (same Re and angle; infinite span, no tip effects) for a completed GCI benchmark.
+                      </p>
+                    )}
+                    {!gciResult.synthetic && gciResult.mesh_mode === 'structuredX3d' && gciResult.status !== 'completed' && (
+                      <p role="note" style={{ margin: 0, color: '#93C5FD' }}>
+                        Finite‑span 3D GCI in progress (not yet converged). Three nested meshes are being computed; view the level table for partial Cd/Cl values.
                       </p>
                     )}
                     {gciResult.synthetic && (

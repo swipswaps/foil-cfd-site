@@ -2,6 +2,8 @@
 
 Measured 2026-12-26 on `foil-cfd-site` `main` `4bfaa67` and host probes below.
 Updated after implementing and passing the structured 2D section verification.
+Deterministic finite-span 3D structured-wing implementation handoff:
+[`docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md`](HANDOFF-2026-12-26-finite-span-3d-structured-gci.md).
 
 ## Answer audit
 
@@ -79,8 +81,10 @@ benchmark for now.
 
 1. **Body-fitted GCI mesh path — done for the 2D section** (structured C-grid,
    matched Re/alpha, GCI ok for Cd and Cl). Still to do: finite-span 3D
-   structured/periodic wing path with the same nested-ratio discipline; keep the
-   snappy case for parametric 3D solves.
+   structured/periodic wing path with the same nested-ratio discipline; the
+   concrete half-wing topology, determinism contract, milestones and test gates
+   are in [`HANDOFF-2026-12-26-finite-span-3d-structured-gci.md`](HANDOFF-2026-12-26-finite-span-3d-structured-gci.md);
+   keep the snappy case for parametric 3D solves.
 2. **If snappy is retained:** use a finite, mesh-resolved trailing-edge thickness
    (truncated/closed blunt TE with base ≥2 local cells) and a uniform surface
    refinement policy; screen candidate block counts mesh-only (`checkMesh`,

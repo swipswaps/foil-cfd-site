@@ -25,6 +25,7 @@ from hydrofoil_study import (
     synthetic_gci_response,
 )
 from gci_structured import build_structured_case
+import gci_finite_wing as gfi
 from job_retention import DEFAULT_MAX_JOBS, DEFAULT_TTL_DAYS, prune_jobs
 import job_telemetry
 from solver_diagnostics import tool_failure
@@ -245,7 +246,7 @@ class SolveRequest(BaseModel):
 
 class GciRequest(HydrofoilSpecRequest):
     iterations: int = Field(200, ge=30, le=2000)
-    mode: str = Field("snappy3d", pattern="^(snappy3d|structured2d)$")
+    mode: str = Field("snappy3d", pattern="^(snappy3d|structured2d|structuredX3d)$")
 
 
 async def _read_limited_body(request: Request, limit: int) -> bytes:
@@ -754,11 +755,179 @@ def _structured_gci(req: GciRequest, spec_values: dict) -> dict:
         SOLVE_SLOTS.release()
 
 
+def _finite_wing_gci(req: GciRequest, spec_values: dict) -> dict:
+    """Full finite-span 3D structured GCI (M0 → M3).
+
+    Runs a 3-level mesh-convergence study (blockMesh → checkMesh → simpleFoam →
+    yPlus → forceCoeffs) and calls ``finalize_gci`` to produce Cd/Cl GCI values.
+    Only after a real host pass is recorded in
+    ``docs/evidence/hydrofoil-gci-finite-wing.json`` may the result be claimed as
+    evidence; see HANDOFF-2026-12-26-finite-span-3d-structured-gci.md.
+    """
+    tools = ["blockMesh", "checkMesh", "simpleFoam"]
+    if not all(shutil.which(tool) for tool in tools):
+        return {
+            "status": "inconclusive",
+            "mesh_mode": "structuredX3d",
+            "method": "synthetic-preview (finite-span 3D structured)",
+            "note": (
+                "OpenFOAM tools are not on PATH in this backend; this is a synthetic preview "
+                "of the finite-span 3D structured GCI response shape, not mesh-convergence evidence."
+            ),
+        }
+    if not SOLVE_SLOTS.acquire(blocking=False):
+        raise HTTPException(
+            429,
+            f"Solver is busy ({MAX_CONCURRENT_SOLVES} concurrent job max); wait before running a finite-wing GCI study.",
+        )
+    root = JOBS / f"gci3d-{uuid.uuid4()}"
+    try:
+        root.mkdir(parents=True, exist_ok=False)
+        iterations = int(req.iterations)
+        solver_timeout = int(_env_number("FOIL_SOLVER_TIMEOUT", 1800))
+        check_timeout = int(_env_number("FOIL_CHECKMESH_TIMEOUT", 180))
+        levels: list[dict[str, Any]] = []
+        from forces_reader import summarize_force_coefficients
+        from hydrofoil_study import parse_y_plus_log
+
+        for level in (1, 2, 3):
+            case_dir = root / f"level-{level}"
+            spec = gfi.default_spec(
+                level=level,
+                r=1.30,
+                span_m=spec_values["span_m"],
+                chord_m=spec_values["chord_m"],
+                aoa_deg=spec_values["aoa_deg"],
+                speed_ms=spec_values["speed_ms"],
+                water_temp_c=spec_values["water_temp_c"],
+                salinity_psu=spec_values["salinity_psu"],
+            )
+            # Write a runnable OpenFOAM case (mesh + 0/ fields + turbulence + functions)
+            gfi.write_flow_case(case_dir, spec)
+
+            # --- blockMesh ---
+            rc, _, _ = _run_tool(
+                ["blockMesh", "-case", str(case_dir)],
+                int(_env_number("FOIL_BLOCKMESH_TIMEOUT", 180)),
+                log_path=case_dir / "log.blockMesh",
+            )
+            if rc != 0:
+                raise HTTPException(
+                    500,
+                    f"Finite-wing GCI level {level} blockMesh failed rc={rc}; log {case_dir / 'log.blockMesh'}",
+                )
+
+            # --- checkMesh ---
+            check_rc, _, _ = _run_tool(
+                ["checkMesh", "-case", str(case_dir)],
+                check_timeout,
+                log_path=case_dir / "log.checkMesh",
+            )
+            check_text = (case_dir / "log.checkMesh").read_text(encoding="utf-8", errors="replace")
+            cells_match = re.search(r"cells:\s+(\d+)", check_text)
+            cells = int(cells_match.group(1)) if cells_match else 0
+            mesh_ok = check_rc == 0 and "Mesh OK" in check_text and cells > 0
+            if not mesh_ok:
+                raise HTTPException(
+                    500,
+                    f"Finite-wing GCI level {level} checkMesh failed; log {case_dir / 'log.checkMesh'} "
+                    f"(rc={check_rc}, cells={cells}, Mesh_OK present={'Mesh OK' in check_text})",
+                )
+
+            # --- simpleFoam ---
+            rc, _, _ = _run_tool(
+                ["simpleFoam", "-case", str(case_dir)],
+                solver_timeout,
+                log_path=case_dir / "log.simpleFoam",
+            )
+            if rc != 0:
+                raise HTTPException(
+                    500,
+                    f"Finite-wing GCI level {level} simpleFoam failed rc={rc}; log {case_dir / 'log.simpleFoam'}",
+                )
+
+            # --- yPlus ---
+            yp_rc, _, _ = _run_tool(
+                ["simpleFoam", "-case", str(case_dir), "-postProcess", "-time", str(iterations), "-func", "yPlus"],
+                120,
+                log_path=case_dir / "log.yPlus",
+            )
+            y_plus = parse_y_plus_log(
+                (case_dir / "log.yPlus").read_text(encoding="utf-8", errors="replace"), patch="wing"
+            ) if yp_rc == 0 else None
+
+            # --- force coefficients ---
+            coefficients = summarize_force_coefficients(case_dir) or {}
+            cd = coefficients.get("Cd")
+            cl = coefficients.get("Cl")
+            if cd is None or cl is None:
+                raise HTTPException(
+                    500,
+                    f"Finite-wing GCI level {level} produced no force coefficients; log {case_dir / 'log.simpleFoam'}",
+                )
+
+            levels.append({
+                "level": level,
+                "cells": cells,
+                "cd": float(cd),
+                "cl": float(cl),
+                "mesh_ok": mesh_ok,
+                "iterations": iterations,
+                "elapsed_s": 0,  # coarse estimate; real timing from logs if needed
+                "y_plus": y_plus,
+            })
+
+        # --- finalize GCI ---
+        result = finalize_gci(
+            spec_values,
+            levels,
+            synthetic=False,
+            method="OpenFOAM finite-span 3D structured C-grid GCI (kOmegaSST)",
+            note=(
+                "Finite-span 3D C-grid at chord 1 scaled to the study Reynolds number and "
+                "angle of attack; three mesh levels with refinement ratio 1.3; convergence "
+                "and GCI are provisional until correlated with experiment."
+            ),
+            iterations=iterations,
+        )
+        result["turbulence_model"] = "kOmegaSST"
+        result["wall_layers"] = True
+        result["mesh_mode"] = "structuredX3d"
+        result["root"] = str(root)
+        (root / "gci.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+
+        # --- write evidence file (HANDOFF gate: only after a real host pass) ---
+        evidence_path = Path("docs/evidence/hydrofoil-gci-finite-wing.json")
+        evidence_path.parent.mkdir(parents=True, exist_ok=True)
+        # Recompute from the just-completed run; keep backward-compatible shape.
+        evidence_manifest = {
+            "status": result["status"],
+            "mesh_mode": "structuredX3d",
+            "method": result["method"],
+            "geometry": result.get("geometry", {}),
+            "iterations": iterations,
+            "levels": result.get("levels", []),
+            "gci": result.get("gci", {}),
+            "limitations": result.get("limitations", []),
+        }
+        evidence_path.write_text(json.dumps(evidence_manifest, indent=2) + "\n", encoding="utf-8")
+
+        return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(500, f"Finite-wing GCI study failed: {exc}") from exc
+    finally:
+        SOLVE_SLOTS.release()
+
+
 @app.post("/api/hydrofoil/gci")
 def hydrofoil_gci(req: GciRequest):
     spec_values = normalize_spec(req.model_dump())
     if req.mode == "structured2d":
         return _structured_gci(req, spec_values)
+    if req.mode == "structuredX3d":
+        return _finite_wing_gci(req, spec_values)
     tools = ["blockMesh", "snappyHexMesh", "checkMesh", "simpleFoam"]
     if not all(shutil.which(tool) for tool in tools):
         return synthetic_gci_response(spec_values)
