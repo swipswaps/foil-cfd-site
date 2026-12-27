@@ -464,7 +464,10 @@ Root-cause probes (B58–B70), trailing-edge measurements, and the fixed-mesh
 plan are in [`docs/GCI-VERIFICATION-PLAN.md`](docs/GCI-VERIFICATION-PLAN.md);
 the deterministic finite-span 3D structured-wing handoff (topology, citations,
 determinism contract, milestones and testing protocol) is in
-[`docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md`](docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md).
+[`docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md`](docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md);
+the arbitrary STL/OBJ 3D GCI handoff (source-file contract, snappy family,
+async API, provenance/evidence gate) is in
+[`docs/HANDOFF-2026-12-27-arbitrary-stl-obj-gci.md`](docs/HANDOFF-2026-12-27-arbitrary-stl-obj-gci.md).
 
 ## What it can screen, and the standards boundary
 

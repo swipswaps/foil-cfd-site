@@ -84,7 +84,10 @@ benchmark for now.
    structured/periodic wing path with the same nested-ratio discipline; the
    concrete half-wing topology, determinism contract, milestones and test gates
    are in [`HANDOFF-2026-12-26-finite-span-3d-structured-gci.md`](HANDOFF-2026-12-26-finite-span-3d-structured-gci.md);
-   keep the snappy case for parametric 3D solves.
+   keep the snappy case for parametric 3D solves. The arbitrary STL/OBJ source
+   path (validation via `inspect_mesh_bytes`, source SHA-256, snappy family,
+   async progress) is specified in
+   [`HANDOFF-2026-12-27-arbitrary-stl-obj-gci.md`](HANDOFF-2026-12-27-arbitrary-stl-obj-gci.md).
 2. **If snappy is retained:** use a finite, mesh-resolved trailing-edge thickness
    (truncated/closed blunt TE with base ≥2 local cells) and a uniform surface
    refinement policy; screen candidate block counts mesh-only (`checkMesh`,
