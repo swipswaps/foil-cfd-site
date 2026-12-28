@@ -190,6 +190,13 @@ class SourceContractTest(unittest.TestCase):
         self.assertEqual(manifest["triangles"], 225106)
         self.assertTrue(manifest["watertight"])
         self.assertEqual(manifest["license"], "CC0 1.0 Universal (public domain) per https://3dbenchy.com/3dbenchy")
+        refs = manifest["reference_values"]
+        self.assertEqual(refs["units"], "mm")
+        self.assertEqual(refs["reference_length_m"], 0.02)
+        self.assertEqual(refs["refinement_box_level"], 2)
+        self.assertEqual(refs["iterations"], 20)
+        self.assertEqual(refs["turbulence"], "laminar")
+        self.assertFalse(refs["surface_features"])
 
     def test_accepts_ascii_binary_stl_and_obj(self):
         for data, name in (
