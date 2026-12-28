@@ -1,0 +1,836 @@
+{
+  "checkmesh_policy": {
+    "advisory": "checkMesh -allGeometry -allTopology (concave cells recorded, not a gate failure)",
+    "primary": "checkMesh (standard) Mesh OK",
+    "sources": [
+      "https://www.openfoam.com/documentation/user-guide/4-mesh-generation-and-conversion/4.4-mesh-generation-with-the-snappyhexmesh-utility",
+      "https://www.cfd-online.com/Forums/openfoam-meshing/257368-resolving-high-concave-cells-after-snappyhexmesh-question-about-checkmesh.html"
+    ]
+  },
+  "domain_volume_m3": 874.1199999999999,
+  "evidence_file": "docs/evidence/gci-stl-benchmark.json",
+  "evidence_written": false,
+  "fixture": "gci-ellipsoid.stl",
+  "gate_failures": [],
+  "gci": {
+    "cd": {
+      "asymptotic_ratio": 1.025926345678376,
+      "cells": [
+        90352,
+        34473,
+        11769
+      ],
+      "coarse": 3.73912523272,
+      "converged": true,
+      "extrapolated": 4.185658652491464,
+      "field": "cd",
+      "fine": 4.045563465520001,
+      "gci_fine_percent": 4.328667321792219,
+      "gci_medium_percent": 7.681687056900651,
+      "levels_ordered_fine_to_coarse": [
+        3,
+        2,
+        1
+      ],
+      "medium": 3.9433273963199995,
+      "monotonic": true,
+      "order": 1.706162807672218,
+      "r21": 1.3787522378188388,
+      "r32": 1.430802989344901,
+      "status": "ok",
+      "warning": null
+    },
+    "cl": {
+      "asymptotic_ratio": 1.0365727745979647,
+      "cells": [
+        90352,
+        34473,
+        11769
+      ],
+      "coarse": 0.17533155788799998,
+      "converged": true,
+      "extrapolated": 0.2119095028779988,
+      "field": "cl",
+      "fine": 0.2080048129759999,
+      "gci_fine_percent": 2.3465141540074996,
+      "gci_medium_percent": 7.0039295119985825,
+      "levels_ordered_fine_to_coarse": [
+        3,
+        2,
+        1
+      ],
+      "medium": 0.20066590409600002,
+      "monotonic": true,
+      "order": 3.2929328534149587,
+      "r21": 1.3787522378188388,
+      "r32": 1.430802989344901,
+      "status": "ok",
+      "warning": null
+    }
+  },
+  "geometry": {
+    "reference_values": {
+      "aoa_deg": 4.0,
+      "base_drag_dir": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "base_lift_dir": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "defaulted_fields": [],
+      "derived_fields": [],
+      "drag_dir": [
+        0.9975640502598243,
+        0.0,
+        0.06975647374412532
+      ],
+      "iterations": 250,
+      "lift_dir": [
+        -0.06975647374412532,
+        0.0,
+        0.9975640502598243
+      ],
+      "moment_center_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "nu_m2_s": 1.0257765027275857e-06,
+      "pitch_axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "reference_area_m2": 0.031415926535897934,
+      "reference_length_m": 1.0,
+      "reference_values_source": "explicit",
+      "refinement_box_level": 4,
+      "refinement_box_margin": 0.15,
+      "reynolds": 97.48712291039571,
+      "rho_kg_m3": 1025.9248465877643,
+      "rotation_matrix": [
+        [
+          0.9975640502598242,
+          0.0,
+          -0.0697564737441253
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0697564737441253,
+          0.0,
+          0.9975640502598242
+        ]
+      ],
+      "salinity_psu": 35.0,
+      "speed_ms": 0.0001,
+      "surface_features": false,
+      "turbulence": "laminar",
+      "u_inf_vector": [
+        9.975640502598244e-05,
+        0.0,
+        6.975647374412532e-06
+      ],
+      "wall_layers": false,
+      "warnings": [],
+      "water_temp_c": 18.0
+    },
+    "source": {
+      "bounds": {
+        "max": [
+          0.5,
+          0.1,
+          0.1
+        ],
+        "min": [
+          -0.5,
+          -0.1,
+          -0.1
+        ]
+      },
+      "bounds_m": {
+        "max": [
+          0.5,
+          0.1,
+          0.1
+        ],
+        "min": [
+          -0.5,
+          -0.1,
+          -0.1
+        ]
+      },
+      "bytes": 309473,
+      "components": 1,
+      "dimensions": [
+        1.0,
+        0.2,
+        0.2
+      ],
+      "dimensions_m": [
+        1.0,
+        0.2,
+        0.2
+      ],
+      "filename": "gci-ellipsoid.stl",
+      "format": "stl",
+      "geometry_manifest": {
+        "boundary_edges": 0,
+        "bounds": {
+          "max": [
+            0.5,
+            0.1,
+            0.1
+          ],
+          "min": [
+            -0.5,
+            -0.1,
+            -0.1
+          ]
+        },
+        "components": 1,
+        "degenerate_triangles": 0,
+        "dimensions": [
+          1.0,
+          0.2,
+          0.2
+        ],
+        "dimensions_m": [
+          1.0,
+          0.2,
+          0.2
+        ],
+        "format": "stl",
+        "inconsistent_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation": "positive",
+        "scale_to_m": 1.0,
+        "signed_volume": 0.008752451053223005,
+        "source": {
+          "bytes": 309473,
+          "filename": "gci-ellipsoid.stl",
+          "sha256": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506"
+        },
+        "surface_area": 1.3911266768072383,
+        "surface_area_m2": 1.3911266768072383,
+        "triangles": 1280,
+        "units": "m",
+        "vertices": 642,
+        "volume": 0.008752451053223005,
+        "volume_m3": 0.008752451053223005,
+        "warnings": [],
+        "watertight": true
+      },
+      "orientation": "positive",
+      "scale_to_m": 1.0,
+      "sha256": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506",
+      "surface_area_m2": 1.3911266768072383,
+      "units": "m",
+      "volume_m3": 0.008752451053223005,
+      "warnings": [],
+      "watertight": true
+    }
+  },
+  "h_basis": "actual_checkMesh_cells_and_blockMesh_domain_volume",
+  "h_ratios": {
+    "h_coarse_m": 0.42034946409987933,
+    "h_fine_m": 0.21308085408951927,
+    "h_medium_m": 0.29378570441227414,
+    "ok": true,
+    "r21": 1.3787522378188388,
+    "r32": 1.430802989344901
+  },
+  "host_date_utc": "20261227T235012Z",
+  "iterations": 250,
+  "level_manifests": [
+    {
+      "case_file_hashes": {
+        "0/U": "2e944d9861b1cf356398598292d3c8c6fd4e919c61d88b50bde71a4ce7b5fb59",
+        "0/p": "96120db79340d3e01557d695ea35c53471dd3985ba6e2134b44b18de971dc949",
+        "constant/transportProperties": "5a107f7927f380509df423313338771e415cb3b9e34373a29bb3b1d344e6073d",
+        "constant/triSurface/body.stl": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506",
+        "constant/turbulenceProperties": "38af1236de1ef43c46984b26b1ebf9b09cf68f0247f497d5d841b41294bc4a34",
+        "source/body.stl": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506",
+        "system/blockMeshDict": "fc25e4a0c3e2c2049983c6544e8d76c959776d6341d6250a5fd0b4e76dfb85dd",
+        "system/controlDict": "a3e06aebb7b651a6a9fcfbd1c267c63c60ef4ae1a9dfabf77342b3fb0a0087b8",
+        "system/fvSchemes": "a71e2402eaee987df2b3a68160fd68a001b6943ceeb73b1833b8a1713d5eb024",
+        "system/fvSolution": "bc7dc73fe78ae9cba69f2090fef3b39c0a38eac443ccaa93c00a7c18cc9068b6",
+        "system/snappyHexMeshDict": "c0f9455488f05bf70a30fc15fd1e216c1b2ecab428a6c23363e7b3ec1e0ce561"
+      },
+      "domain_volume_m3": 874.1199999999999,
+      "level": 1,
+      "planned_cells": 3380,
+      "surface_refinement_levels": [
+        0,
+        0
+      ]
+    },
+    {
+      "case_file_hashes": {
+        "0/U": "2e944d9861b1cf356398598292d3c8c6fd4e919c61d88b50bde71a4ce7b5fb59",
+        "0/p": "96120db79340d3e01557d695ea35c53471dd3985ba6e2134b44b18de971dc949",
+        "constant/transportProperties": "5a107f7927f380509df423313338771e415cb3b9e34373a29bb3b1d344e6073d",
+        "constant/triSurface/body.stl": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506",
+        "constant/turbulenceProperties": "38af1236de1ef43c46984b26b1ebf9b09cf68f0247f497d5d841b41294bc4a34",
+        "source/body.stl": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506",
+        "system/blockMeshDict": "6b4cca2bdd73d684f04c9bab68688a182395b2e2a63833d85fb5f0ffe94412e7",
+        "system/controlDict": "a3e06aebb7b651a6a9fcfbd1c267c63c60ef4ae1a9dfabf77342b3fb0a0087b8",
+        "system/fvSchemes": "a71e2402eaee987df2b3a68160fd68a001b6943ceeb73b1833b8a1713d5eb024",
+        "system/fvSolution": "bc7dc73fe78ae9cba69f2090fef3b39c0a38eac443ccaa93c00a7c18cc9068b6",
+        "system/snappyHexMeshDict": "c0f9455488f05bf70a30fc15fd1e216c1b2ecab428a6c23363e7b3ec1e0ce561"
+      },
+      "domain_volume_m3": 874.1199999999999,
+      "level": 2,
+      "planned_cells": 10108,
+      "surface_refinement_levels": [
+        0,
+        0
+      ]
+    },
+    {
+      "case_file_hashes": {
+        "0/U": "2e944d9861b1cf356398598292d3c8c6fd4e919c61d88b50bde71a4ce7b5fb59",
+        "0/p": "96120db79340d3e01557d695ea35c53471dd3985ba6e2134b44b18de971dc949",
+        "constant/transportProperties": "5a107f7927f380509df423313338771e415cb3b9e34373a29bb3b1d344e6073d",
+        "constant/triSurface/body.stl": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506",
+        "constant/turbulenceProperties": "38af1236de1ef43c46984b26b1ebf9b09cf68f0247f497d5d841b41294bc4a34",
+        "source/body.stl": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506",
+        "system/blockMeshDict": "734dd322720bcf6fe4b229204ff87dd4e73278fd0d285d12c5ffce3ebf37eb1b",
+        "system/controlDict": "a3e06aebb7b651a6a9fcfbd1c267c63c60ef4ae1a9dfabf77342b3fb0a0087b8",
+        "system/fvSchemes": "a71e2402eaee987df2b3a68160fd68a001b6943ceeb73b1833b8a1713d5eb024",
+        "system/fvSolution": "bc7dc73fe78ae9cba69f2090fef3b39c0a38eac443ccaa93c00a7c18cc9068b6",
+        "system/snappyHexMeshDict": "c0f9455488f05bf70a30fc15fd1e216c1b2ecab428a6c23363e7b3ec1e0ce561"
+      },
+      "domain_volume_m3": 874.1199999999999,
+      "level": 3,
+      "planned_cells": 29160,
+      "surface_refinement_levels": [
+        0,
+        0
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "boundary_patches": {
+        "body": {
+          "n_faces": 282,
+          "start_face": 37597,
+          "type": "wall"
+        },
+        "farfield": {
+          "n_faces": 1040,
+          "start_face": 36557,
+          "type": "patch"
+        },
+        "inlet": {
+          "n_faces": 169,
+          "start_face": 36219,
+          "type": "patch"
+        },
+        "outlet": {
+          "n_faces": 169,
+          "start_face": 36388,
+          "type": "patch"
+        }
+      },
+      "cd": 3.73912523272,
+      "cells": 11769,
+      "checkmesh": {
+        "cells": 11769,
+        "concave_cells": 0,
+        "failed_mesh_checks": 0,
+        "has_mesh_ok": true,
+        "max_non_orthogonality": 26.707183,
+        "max_skewness": 1.3091047,
+        "mesh_ok": true
+      },
+      "checkmesh_all_advisory": {
+        "cells": 11769,
+        "concave_cells": 722,
+        "failed_mesh_checks": 1,
+        "has_mesh_ok": false,
+        "max_non_orthogonality": 26.707183,
+        "max_skewness": 1.3091047,
+        "mesh_ok": false
+      },
+      "cl": 0.17533155788799998,
+      "coefficient_drift": {
+        "cd_drift_percent": 0.0003562478512764372,
+        "cd_last": 3.73896992,
+        "cd_window_start": 3.73898324,
+        "cl_drift_percent": 0.0002247296960837182,
+        "cl_last": 0.175321734,
+        "cl_window_start": 0.175322128,
+        "rows": 250,
+        "window": 20
+      },
+      "coefficient_source": "forceCoeffs",
+      "domain_volume_m3": 874.1199999999999,
+      "elapsed_s": 58.0,
+      "h_basis": "actual_checkMesh_cells_and_blockMesh_domain_volume",
+      "h_m": 0.42034946409987933,
+      "iterations": 250,
+      "level": 1,
+      "log_hashes": {
+        "log.blockMesh": "62de2b47613001398863d074f364437f315cde23d9904926c214e3a48b983038",
+        "log.checkMesh": "6f0383f711a2291c951f7b93f96794cb6f2732dee6e39c75f4a6f300960df603",
+        "log.checkMeshAll": "41ff41d2965d455ca44e5d07033b1b5402c642aed6de6705938f8edee0c89d57",
+        "log.simpleFoam": "68eb10319beda3b2bdec843c06c18055641b4e2e781fb6832ac06961d5110d9c",
+        "log.snappyHexMesh": "46987e5acf1252fd3b438a8cb429b624af55322c200b50ec557973044a79ef5c",
+        "log.yPlus": "a5f906d9d8c30e3b18c5fe417d5921bc99e57e5d36acb61bd4cc38cddcce3a88"
+      },
+      "mesh_ok": true,
+      "patches": [
+        "body",
+        "farfield",
+        "inlet",
+        "outlet"
+      ],
+      "residuals": {
+        "Ux": {
+          "first": 1.0,
+          "last": 7.9447696e-08,
+          "orders_decrease": 7.09991869290588,
+          "samples": 250
+        },
+        "Uy": {
+          "first": 1.0,
+          "last": 1.9794786e-06,
+          "orders_decrease": 5.703449189012636,
+          "samples": 250
+        },
+        "Uz": {
+          "first": 1.0,
+          "last": 2.4227234e-07,
+          "orders_decrease": 6.6156961660155105,
+          "samples": 250
+        },
+        "p": {
+          "first": 1.0,
+          "last": 3.2063113e-07,
+          "orders_decrease": 6.493994314387072,
+          "samples": 500
+        }
+      },
+      "wall_patch": "body",
+      "y_plus": {
+        "body_avg": 0.7335192,
+        "body_max": 1.4536342,
+        "body_min": 0.26148362
+      }
+    },
+    {
+      "boundary_patches": {
+        "body": {
+          "n_faces": 534,
+          "start_face": 107736,
+          "type": "wall"
+        },
+        "farfield": {
+          "n_faces": 2128,
+          "start_face": 105608,
+          "type": "patch"
+        },
+        "inlet": {
+          "n_faces": 361,
+          "start_face": 104886,
+          "type": "patch"
+        },
+        "outlet": {
+          "n_faces": 361,
+          "start_face": 105247,
+          "type": "patch"
+        }
+      },
+      "cd": 3.9433273963199995,
+      "cells": 34473,
+      "checkmesh": {
+        "cells": 34473,
+        "concave_cells": 0,
+        "failed_mesh_checks": 0,
+        "has_mesh_ok": true,
+        "max_non_orthogonality": 26.381102,
+        "max_skewness": 1.5252092,
+        "mesh_ok": true
+      },
+      "checkmesh_all_advisory": {
+        "cells": 34473,
+        "concave_cells": 1512,
+        "failed_mesh_checks": 1,
+        "has_mesh_ok": false,
+        "max_non_orthogonality": 26.381102,
+        "max_skewness": 1.5252092,
+        "mesh_ok": false
+      },
+      "cl": 0.20066590409600002,
+      "coefficient_drift": {
+        "cd_drift_percent": 0.006927321448646026,
+        "cd_last": 3.9417833,
+        "cd_window_start": 3.94205636,
+        "cl_drift_percent": 0.012360689588883854,
+        "cl_last": 0.200571334,
+        "cl_window_start": 0.200596126,
+        "rows": 250,
+        "window": 20
+      },
+      "coefficient_source": "forceCoeffs",
+      "domain_volume_m3": 874.1199999999999,
+      "elapsed_s": 179.9,
+      "h_basis": "actual_checkMesh_cells_and_blockMesh_domain_volume",
+      "h_m": 0.29378570441227414,
+      "iterations": 250,
+      "level": 2,
+      "log_hashes": {
+        "log.blockMesh": "9459405d7980f76d3630f270fc045a96bc18adbc414c5a00e9b53934d8cbada5",
+        "log.checkMesh": "c067449d183a93d8cef9de28e7f4b2cd26fd80322c57fa1ddb4ff1c90b4a943d",
+        "log.checkMeshAll": "204e842cb95a32895c8941b722dc819c20eec386d3d290b86135a42e3ced5e5d",
+        "log.simpleFoam": "4d40c524a24cb23fc6a85cb6a630057d2806cb660d06a82f6842702ae1a3093c",
+        "log.snappyHexMesh": "8a27ad3f62178660b560d791a6e954cd5a4f45eefefcd8116237376ba24493f1",
+        "log.yPlus": "b79a8fcfbb64c7529fd48f33006d9750010c1d538d1c9bfcc48d9418f7c6fb82"
+      },
+      "mesh_ok": true,
+      "patches": [
+        "body",
+        "farfield",
+        "inlet",
+        "outlet"
+      ],
+      "residuals": {
+        "Ux": {
+          "first": 1.0,
+          "last": 1.7264457e-06,
+          "orders_decrease": 5.762847076486966,
+          "samples": 250
+        },
+        "Uy": {
+          "first": 1.0,
+          "last": 1.1313226e-05,
+          "orders_decrease": 4.946413537052871,
+          "samples": 250
+        },
+        "Uz": {
+          "first": 1.0,
+          "last": 4.1695735e-06,
+          "orders_decrease": 5.379908366146026,
+          "samples": 250
+        },
+        "p": {
+          "first": 1.0,
+          "last": 9.8554951e-07,
+          "orders_decrease": 6.0063215536476475,
+          "samples": 500
+        }
+      },
+      "wall_patch": "body",
+      "y_plus": {
+        "body_avg": 0.44126555,
+        "body_max": 1.068241,
+        "body_min": 0.12976249
+      }
+    },
+    {
+      "boundary_patches": {
+        "body": {
+          "n_faces": 1172,
+          "start_face": 279072,
+          "type": "wall"
+        },
+        "farfield": {
+          "n_faces": 4320,
+          "start_face": 274752,
+          "type": "patch"
+        },
+        "inlet": {
+          "n_faces": 729,
+          "start_face": 273294,
+          "type": "patch"
+        },
+        "outlet": {
+          "n_faces": 729,
+          "start_face": 274023,
+          "type": "patch"
+        }
+      },
+      "cd": 4.045563465520001,
+      "cells": 90352,
+      "checkmesh": {
+        "cells": 90352,
+        "concave_cells": 0,
+        "failed_mesh_checks": 0,
+        "has_mesh_ok": true,
+        "max_non_orthogonality": 38.269844,
+        "max_skewness": 2.8559142,
+        "mesh_ok": true
+      },
+      "checkmesh_all_advisory": {
+        "cells": 90352,
+        "concave_cells": 2341,
+        "failed_mesh_checks": 1,
+        "has_mesh_ok": false,
+        "max_non_orthogonality": 38.269844,
+        "max_skewness": 2.8559142,
+        "mesh_ok": false
+      },
+      "cl": 0.2080048129759999,
+      "coefficient_drift": {
+        "cd_drift_percent": 0.027661002477234492,
+        "cd_last": 4.03521167,
+        "cd_window_start": 4.03632785,
+        "cl_drift_percent": 0.017387267515199294,
+        "cl_last": 0.207433399,
+        "cl_window_start": 0.207469466,
+        "rows": 250,
+        "window": 20
+      },
+      "coefficient_source": "forceCoeffs",
+      "domain_volume_m3": 874.1199999999999,
+      "elapsed_s": 540.9,
+      "h_basis": "actual_checkMesh_cells_and_blockMesh_domain_volume",
+      "h_m": 0.21308085408951927,
+      "iterations": 250,
+      "level": 3,
+      "log_hashes": {
+        "log.blockMesh": "3bfe4d6b9de441ee1076c239c685a5f138f5d69f1c388325fbf8f9b3dafae28d",
+        "log.checkMesh": "d8cb7e6da7f4fa1d94ab9acecd53f57ccf2f76a3b01a71cc6e96d50d1f016c4f",
+        "log.checkMeshAll": "9f4476ad8acf313736399b9428a48ab44d52cf027df45228e5e7fb9e2dfeebfa",
+        "log.simpleFoam": "1a4c5de6956d50bd72082289575dcfde24aa0198eb9cdb79ec2395d484c0c7fd",
+        "log.snappyHexMesh": "98dd83f4d91ba01120400d9609b76ee8d789024eb2b013ade5fd74c471ef5c2b",
+        "log.yPlus": "8b0a602fe1bd138d82ff2ac4bdb368aac7999267ae66f218f91392e18e674636"
+      },
+      "mesh_ok": true,
+      "patches": [
+        "body",
+        "farfield",
+        "inlet",
+        "outlet"
+      ],
+      "residuals": {
+        "Ux": {
+          "first": 1.0,
+          "last": 6.8478256e-06,
+          "orders_decrease": 5.164447308775138,
+          "samples": 250
+        },
+        "Uy": {
+          "first": 1.0,
+          "last": 4.0855789e-05,
+          "orders_decrease": 4.388746398063528,
+          "samples": 250
+        },
+        "Uz": {
+          "first": 0.99999999,
+          "last": 1.0105748e-05,
+          "orders_decrease": 4.995431531318862,
+          "samples": 250
+        },
+        "p": {
+          "first": 1.0,
+          "last": 2.5287355e-06,
+          "orders_decrease": 5.59709659449817,
+          "samples": 500
+        }
+      },
+      "wall_patch": "body",
+      "y_plus": {
+        "body_avg": 0.28331115,
+        "body_max": 0.79975523,
+        "body_min": 0.061422805
+      }
+    }
+  ],
+  "limitations": [
+    "Three-grid GCI checks discretization sensitivity only; it does not validate turbulence, cavitation, or geometry.",
+    "Steady RANS coefficients remain screening evidence; correlate with experiment before design decisions.",
+    "Use the same geometry, flow conditions, solver settings, and iteration count on all three meshes.",
+    "Arbitrary uploaded geometry is screening-only unless it matches a recorded benchmark fixture SHA-256.",
+    "Self-intersection is not detected by the geometry adapter; snappyHexMesh/checkMesh may still fail on it.",
+    "Multi-body components and inward-oriented normals are rejected rather than silently repaired.",
+    "Mesh gate uses standard checkMesh Mesh OK; the stricter -allGeometry/-allTopology pass is run and its concave-cell count is recorded as advisory only (split-hex snappy transition/snap cells commonly flag there while the solver runs on standard checkMesh).",
+    "The named fixture is a laminar low-Reynolds-number (Re about 97) verification case; it verifies mesh/solver discretization convergence, not turbulence-model or marine-scale accuracy.",
+    "Wall layers are off by default for arbitrary uploads; wall-function y+ may exceed 300 unless wall_layers is enabled or a finer near-wall mesh is used."
+  ],
+  "mesh_mode": "snappyStl3d",
+  "method": "OpenFOAM snappyHexMesh + simpleFoam arbitrary STL/OBJ GCI (laminar low-Re verification fixture)",
+  "note": "Geometry-driven snappyHexMesh family: fixed outer domain from source bounds, background block-count refinement with r=1.4, body-box refinement level 4, surface refinement fixed at [0, 0], feature snapping=False. Primary mesh gate is standard checkMesh Mesh OK; -allGeometry/-allTopology concave cells are recorded as advisory (common in split-hex snappy meshes; CFD-Online and OpenFOAM practice gate single-phase solves on standard checkMesh).",
+  "openfoam_image": "opencfd/openfoam-default:2312",
+  "openfoam_version": "v2312",
+  "reference_values": {
+    "aoa_deg": 4.0,
+    "base_drag_dir": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "base_lift_dir": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "defaulted_fields": [],
+    "derived_fields": [],
+    "drag_dir": [
+      0.9975640502598243,
+      0.0,
+      0.06975647374412532
+    ],
+    "iterations": 250,
+    "lift_dir": [
+      -0.06975647374412532,
+      0.0,
+      0.9975640502598243
+    ],
+    "moment_center_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "nu_m2_s": 1.0257765027275857e-06,
+    "pitch_axis": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "reference_area_m2": 0.031415926535897934,
+    "reference_length_m": 1.0,
+    "reference_values_source": "explicit",
+    "refinement_box_level": 4,
+    "refinement_box_margin": 0.15,
+    "reynolds": 97.48712291039571,
+    "rho_kg_m3": 1025.9248465877643,
+    "rotation_matrix": [
+      [
+        0.9975640502598242,
+        0.0,
+        -0.0697564737441253
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0697564737441253,
+        0.0,
+        0.9975640502598242
+      ]
+    ],
+    "salinity_psu": 35.0,
+    "speed_ms": 0.0001,
+    "surface_features": false,
+    "turbulence": "laminar",
+    "u_inf_vector": [
+      9.975640502598244e-05,
+      0.0,
+      6.975647374412532e-06
+    ],
+    "wall_layers": false,
+    "warnings": [],
+    "water_temp_c": 18.0
+  },
+  "source": {
+    "bounds": {
+      "max": [
+        0.5,
+        0.1,
+        0.1
+      ],
+      "min": [
+        -0.5,
+        -0.1,
+        -0.1
+      ]
+    },
+    "bounds_m": {
+      "max": [
+        0.5,
+        0.1,
+        0.1
+      ],
+      "min": [
+        -0.5,
+        -0.1,
+        -0.1
+      ]
+    },
+    "bytes": 309473,
+    "components": 1,
+    "dimensions": [
+      1.0,
+      0.2,
+      0.2
+    ],
+    "dimensions_m": [
+      1.0,
+      0.2,
+      0.2
+    ],
+    "filename": "gci-ellipsoid.stl",
+    "format": "stl",
+    "geometry_manifest": {
+      "boundary_edges": 0,
+      "bounds": {
+        "max": [
+          0.5,
+          0.1,
+          0.1
+        ],
+        "min": [
+          -0.5,
+          -0.1,
+          -0.1
+        ]
+      },
+      "components": 1,
+      "degenerate_triangles": 0,
+      "dimensions": [
+        1.0,
+        0.2,
+        0.2
+      ],
+      "dimensions_m": [
+        1.0,
+        0.2,
+        0.2
+      ],
+      "format": "stl",
+      "inconsistent_edges": 0,
+      "nonmanifold_edges": 0,
+      "orientation": "positive",
+      "scale_to_m": 1.0,
+      "signed_volume": 0.008752451053223005,
+      "source": {
+        "bytes": 309473,
+        "filename": "gci-ellipsoid.stl",
+        "sha256": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506"
+      },
+      "surface_area": 1.3911266768072383,
+      "surface_area_m2": 1.3911266768072383,
+      "triangles": 1280,
+      "units": "m",
+      "vertices": 642,
+      "volume": 0.008752451053223005,
+      "volume_m3": 0.008752451053223005,
+      "warnings": [],
+      "watertight": true
+    },
+    "orientation": "positive",
+    "scale_to_m": 1.0,
+    "sha256": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506",
+    "stored_sha256": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506",
+    "surface_area_m2": 1.3911266768072383,
+    "units": "m",
+    "volume_m3": 0.008752451053223005,
+    "warnings": [],
+    "watertight": true
+  },
+  "status": "completed",
+  "synthetic": false
+}

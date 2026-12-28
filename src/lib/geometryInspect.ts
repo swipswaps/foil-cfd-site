@@ -8,6 +8,10 @@ export interface GeometryManifest {
   triangles: number;
   dimensions: number[];
   dimensions_m: number[] | null;
+  bounds?: { min: number[]; max: number[] };
+  surface_area?: number;
+  surface_area_m2?: number | null;
+  signed_volume?: number;
   volume: number;
   volume_m3: number | null;
   watertight: boolean;
@@ -15,6 +19,8 @@ export interface GeometryManifest {
   nonmanifold_edges: number;
   inconsistent_edges: number;
   degenerate_triangles: number;
+  orientation?: 'positive' | 'negative' | 'zero';
+  components?: number;
   warnings: string[];
   source: { filename: string; bytes: number; sha256: string };
 }

@@ -161,15 +161,43 @@ def _parse_obj(data: bytes):
     return vertices, triangles
 
 
+def _connected_components(triangles) -> int:
+    """Count connected triangle components (shells) via shared vertices."""
+    parent: dict[int, int] = {}
+
+    def find(node: int) -> int:
+        root = node
+        while parent[root] != root:
+            root = parent[root]
+        while parent[node] != root:
+            parent[node], node = root, parent[node]
+        return root
+
+    def union(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    for tri in triangles:
+        for index in tri:
+            parent.setdefault(index, index)
+        union(tri[0], tri[1])
+        union(tri[0], tri[2])
+    return len({find(node) for node in parent})
+
+
 def _stats(points, triangles, units: str):
+    if not points:
+        raise GeometryError("mesh has no vertices")
+    for point in points:
+        if not all(math.isfinite(float(value)) for value in point):
+            raise GeometryError("mesh has non-finite coordinates")
     bounds_min = [math.inf, math.inf, math.inf]
     bounds_max = [-math.inf, -math.inf, -math.inf]
     for point in points:
         for axis in range(3):
             bounds_min[axis] = min(bounds_min[axis], point[axis])
             bounds_max[axis] = max(bounds_max[axis], point[axis])
-    if not points:
-        raise GeometryError("mesh has no vertices")
 
     area = 0.0
     signed_volume = 0.0
@@ -239,19 +267,15 @@ def _stats(points, triangles, units: str):
         "nonmanifold_edges": nonmanifold_edges,
         "inconsistent_edges": inconsistent_edges,
         "degenerate_triangles": degenerate,
+        "components": _connected_components(triangles),
         "orientation": "positive" if signed_volume > 0 else "negative" if signed_volume < 0 else "zero",
         "warnings": warnings,
     }
     return manifest
 
 
-def inspect_mesh_bytes(data: bytes, filename: str = "mesh.stl", units: str = "unknown") -> dict:
-    """Return a deterministic manifest for an STL or OBJ byte string.
-
-    The manifest is the proof that a CAD export is the geometry we think it is:
-    source checksum, units, bounds, triangle/vertex counts, closure, and
-    orientation. It is deliberately independent of the solver.
-    """
+def parse_mesh_geometry(data: bytes, filename: str = "mesh.stl"):
+    """Parse and weld an STL/OBJ byte string into ``(points, triangles, format)``."""
     if not data:
         raise GeometryError("file is empty")
     if len(data) > MAX_BYTES:
@@ -269,6 +293,17 @@ def inspect_mesh_bytes(data: bytes, filename: str = "mesh.stl", units: str = "un
         raise GeometryError("unsupported format: export STL or OBJ; STEP needs a CAD kernel")
     vertices, triangles = parsed
     points, welded = _weld(vertices, triangles)
+    return points, welded, fmt
+
+
+def inspect_mesh_bytes(data: bytes, filename: str = "mesh.stl", units: str = "unknown") -> dict:
+    """Return a deterministic manifest for an STL or OBJ byte string.
+
+    The manifest is the proof that a CAD export is the geometry we think it is:
+    source checksum, units, bounds, triangle/vertex counts, closure, and
+    orientation. It is deliberately independent of the solver.
+    """
+    points, welded, fmt = parse_mesh_geometry(data, filename)
     manifest = _stats(points, welded, units)
     manifest["format"] = fmt
     manifest["source"] = {

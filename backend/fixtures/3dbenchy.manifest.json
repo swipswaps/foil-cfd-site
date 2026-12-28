@@ -1,0 +1,35 @@
+{
+  "bytes": 11255384,
+  "components": 1,
+  "description": "Public-domain 3DBenchy single-part STL (CreativeTools/3DBenchy) repaired for CFD ingestion: zero-area triangles removed and 9 zero-area boundary loops collapsed; watertight manifold preserved.",
+  "dimensions_m": [
+    0.060001002,
+    0.031004,
+    0.048
+  ],
+  "fixture": "3dbenchy.stl",
+  "format": "stl",
+  "license": "CC0 1.0 Universal (public domain) per https://3dbenchy.com/3dbenchy",
+  "orientation": "positive",
+  "original_sha256": "6ab57f1c3f8e86bc3cbd302c6fa6270acf06277c6335454e922419c25d42e97e",
+  "reference_values": {
+    "aoa_deg": 4.0,
+    "iterations": 20,
+    "refinement_box_level": 3,
+    "refinement_box_margin": 0.15,
+    "salinity_psu": 35.0,
+    "speed_ms": 0.01,
+    "surface_features": false,
+    "turbulence": "laminar",
+    "units": "mm",
+    "wall_layers": false,
+    "water_temp_c": 18.0
+  },
+  "repaired_sha256": "3cde89693c5a12734646fcac77edfe5c68f866ae1ae4ba73bab846b4cc218a16",
+  "source_3mf_url": "https://github.com/CreativeTools/3DBenchy/blob/master/Single-part/3DBenchy.3mf",
+  "source_url": "https://github.com/CreativeTools/3DBenchy/blob/master/Single-part/3DBenchy.stl",
+  "triangles": 225106,
+  "units": "mm",
+  "vertices": 112545,
+  "watertight": true
+}

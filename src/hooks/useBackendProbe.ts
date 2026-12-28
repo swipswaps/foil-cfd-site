@@ -203,9 +203,17 @@ export function useBackendProbe() {
     const sameOrigin = typeof window !== 'undefined' ? window.location.origin : '';
     const explicitEnvFirst = hostClass === 'loopback';
     let blocked = false;
-    for (const base of candidateBases(isHttps, preferSameOrigin, explicitEnvFirst)) {
+    const bases = candidateBases(isHttps, preferSameOrigin, explicitEnvFirst);
+    for (const [index, base] of bases.entries()) {
+      // First paint can block the main thread long enough to abort the first
+      // probe after its response already arrived (see SAME_ORIGIN_TIMEOUT_MS).
+      // Give the first loopback/private candidate (env backend or same origin)
+      // the same grace; later fallbacks keep the short local timeout.
+      const firstCandidateGrace = preferSameOrigin && index === 0;
       const perBaseTimeout =
-        preferSameOrigin && base === sameOrigin ? SAME_ORIGIN_TIMEOUT_MS : timeoutMs;
+        firstCandidateGrace || (preferSameOrigin && base === sameOrigin)
+          ? SAME_ORIGIN_TIMEOUT_MS
+          : timeoutMs;
       const result = await probeUrl(base, perBaseTimeout);
       if (result.online) {
         setState({

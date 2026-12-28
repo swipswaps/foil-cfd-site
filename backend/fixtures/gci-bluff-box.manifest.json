@@ -1,0 +1,42 @@
+{
+  "bytes": 11539,
+  "description": "Closed 2:1:1 bluff rectangular prism (48 planar triangles, axes aligned) for arbitrary STL/OBJ GCI validation and benchmark attempts",
+  "dimensions_m": [
+    2.0,
+    1.0,
+    1.0
+  ],
+  "fixture": "gci-bluff-box.stl",
+  "format": "stl",
+  "reference_values": {
+    "aoa_deg": 4.0,
+    "drag_dir": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "iterations": 200,
+    "lift_dir": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "moment_center_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pitch_axis": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "reference_area_m2": 1.0,
+    "reference_length_m": 1.0,
+    "salinity_psu": 35.0,
+    "speed_ms": 10.0,
+    "water_temp_c": 18.0
+  },
+  "sha256": "8056512b095f963e7bb2d6e72cc6609b64b23c3af5a72478cc690b4472b041ba",
+  "units": "m"
+}

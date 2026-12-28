@@ -2,6 +2,8 @@
 
 Measured 2026-12-26 on `foil-cfd-site` `main` `4bfaa67` and host probes below.
 Updated after implementing and passing the structured 2D section verification.
+Deterministic finite-span 3D structured-wing implementation handoff:
+[`docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md`](HANDOFF-2026-12-26-finite-span-3d-structured-gci.md).
 
 ## Answer audit
 
@@ -46,6 +48,48 @@ returns `inconclusive`.
   skewness 4.0177 (2 faces) failed `checkMesh`, and layer addition took >5 min
   before aborting. Explicit feature snapping is not viable with this layer stack.
 
+## Implemented and passed: arbitrary STL/OBJ snappy path
+
+The geometry-driven path from
+[`docs/HANDOFF-2026-12-27-arbitrary-stl-obj-gci.md`](HANDOFF-2026-12-27-arbitrary-stl-obj-gci.md)
+now passes its named benchmark on the OpenFOAM 2312 host
+(`docs/evidence/gci-stl-benchmark.json`, fixture `gci-ellipsoid.stl`, laminar
+Re≈97, 250 iterations):
+
+| Level | Cells | h (m) | Cd | Cl | y+ max | Mesh |
+|---|---|---|---|---|---|---|
+| 1 | 11,769 | 0.4203 | 3.7391 | 0.1753 | 1.45 | OK |
+| 2 | 34,473 | 0.2938 | 3.9433 | 0.2007 | 1.07 | OK |
+| 3 | 90,352 | 0.2131 | 4.0456 | 0.2080 | 0.80 | OK |
+
+h ratios **1.379 / 1.431**, Cd GCI **ok** (p=1.71, fine GCI 4.33%, asym 1.026),
+Cl GCI **ok** (p=3.29, fine GCI 2.35%, asym 1.037), all standard `checkMesh`
+Mesh OK, residuals >3 orders, last-20 drift <0.5%, all wall y+ ≤300.
+
+Fixes applied from official docs, forum guidance and GitHub code:
+
+1. **Sharp features:** `surfaceFeatureExtract` (includedAngle 150) +
+   `features ("body.eMesh")` preserves sharp edges (fixed box/wedge volume and
+   force consistency); official OpenFOAM user guide and OpenFOAM-dev
+   `surfaceFeatureExtractDict.cfg`, matching a public snappyHexMesh example
+   (links in `backend/fixtures/README.md`). Smooth profiles disable it via
+   `surface_features: false`.
+2. **Refinement policy:** body-box `refinementRegions` level 4 with 0.15 L
+   margin resolves curved geometry without local surface refinement; counts
+   scale geometrically (r=1.4, integer-safe) so actual h ratios exceed 1.3.
+3. **Laminar low-Re verification fixture:** smooth closed 5:1 prolate spheroid
+   (`gci-ellipsoid.stl`), laminar, Re≈97, y+ ≤1.5 without wall layers, so the
+   verification target is discretization convergence (not turbulence-model
+   validation). Mixture of mild `checkMesh -allGeometry` concave cells is
+   advisory per CFD-Online guidance; standard `checkMesh` Mesh OK is the gate.
+4. **Adapter/builder:** deterministic refinement box + feature dict, laminar
+   field/turbulence manifests, `surfaceFeatureExtract` step in runner/API,
+   evidence regression test `test_gci_stl_evidence_recomputes`.
+
+UI evidence: `docs/evidence/screenshots/gci-stl-synthetic-ui.png` / `.mp4`
+(light synthetic path) and `docs/evidence/screenshots/gci-stl-host-ui.png` /
+`.mp4` (real OpenFOAM host run in Chrome, three solved levels and provenance).
+
 ## Implemented: structured 2D section verification (passed)
 
 - Added `backend/gci_structured.py` and `backend/cases/naca0012-2d/` using the
@@ -79,8 +123,15 @@ benchmark for now.
 
 1. **Body-fitted GCI mesh path — done for the 2D section** (structured C-grid,
    matched Re/alpha, GCI ok for Cd and Cl). Still to do: finite-span 3D
-   structured/periodic wing path with the same nested-ratio discipline; keep the
-   snappy case for parametric 3D solves.
+   structured/periodic wing path with the same nested-ratio discipline; the
+   concrete half-wing topology, determinism contract, milestones and test gates
+   are in [`HANDOFF-2026-12-26-finite-span-3d-structured-gci.md`](HANDOFF-2026-12-26-finite-span-3d-structured-gci.md);
+   keep the snappy case for parametric 3D solves. The arbitrary STL/OBJ source
+   path (validation via `inspect_mesh_bytes`, source SHA-256, snappy family,
+   async progress) is implemented per
+   [`HANDOFF-2026-12-27-arbitrary-stl-obj-gci.md`](HANDOFF-2026-12-27-arbitrary-stl-obj-gci.md)
+   and its named laminar low-Re benchmark now passes
+   (`docs/evidence/gci-stl-benchmark.json`).
 2. **If snappy is retained:** use a finite, mesh-resolved trailing-edge thickness
    (truncated/closed blunt TE with base ≥2 local cells) and a uniform surface
    refinement policy; screen candidate block counts mesh-only (`checkMesh`,

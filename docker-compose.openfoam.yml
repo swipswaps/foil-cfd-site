@@ -19,6 +19,7 @@ services:
       - "100.119.125.16:8002:8000"
     volumes:
       - ./backend/jobs:/app/jobs
+      - ./docs/evidence:/app/evidence:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
       interval: 30s
