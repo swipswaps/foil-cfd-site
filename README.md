@@ -1021,14 +1021,15 @@ Python geometry and backend tests (no browser, no Docker, no user):
 ```bash
 python3 -m unittest discover -s backend -p 'test_*.py' -v
 ```
-The suite now covers 124 tests: the geometry adapter (ASCII/binary STL, OBJ
+The suite now covers 128 tests: the geometry adapter (ASCII/binary STL, OBJ
 quads, unit conversion, watertight vs open meshes, connected components,
 finite-coordinate checks, deterministic manifests, invalid inputs), the
 arbitrary STL/OBJ GCI source contract, fixture manifests (including 3DBenchy),
 evidence recompute (`test_gci_stl_evidence_recomputes`), case-builder
 determinism, non-metre unit scaling, OBJ conversion hashes, angle-of-attack
-rotation, refinement-box/feature/laminar options, Cd/Cl finalize gating and log
-parsers, job retention, the OpenFOAM force parser (six-group and four-group
+rotation, refinement-box/feature/laminar options, finite-wing flow-case
+iteration/rho/field/patch dictionary coverage, both-Cd/Cl finalize gating and
+log parsers, job retention, the OpenFOAM force parser (six-group and four-group
 rows, latest-time selection, reference-area gating), the case catalog's
 unverified-screening flag, and structural gates on the external template
 (required dictionaries, `body` patches, closed body STL, and an evidence-file

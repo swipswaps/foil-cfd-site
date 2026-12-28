@@ -471,6 +471,70 @@ class BuilderTest(unittest.TestCase):
         velocity = (dest / "0/U").read_text(encoding="utf-8")
         self.assertIn("9.96917333733 0 0.784590957278", velocity)
 
+    def test_laminar_box_refinement_and_surface_feature_options(self):
+        spec = cube_spec()
+        spec.update({
+            "refinement_box_level": 2,
+            "refinement_box_margin": 0.1,
+            "surface_features": False,
+            "turbulence": "laminar",
+        })
+        data = ascii_stl(CUBE_FACES)
+        dest, man = self._build(
+            name="lamopt",
+            level=1,
+            data=data,
+            filename="cube.stl",
+            spec=spec,
+        )
+        self.assertEqual(man["turbulence_model"], "laminar")
+        self.assertEqual(man["refinement_box"]["level"], 2)
+        self.assertEqual(man["refinement_box"]["box"]["min"], [-0.1, -0.1, -0.1])
+        self.assertEqual(man["refinement_box"]["box"]["max"], [1.1, 1.1, 1.1])
+        self.assertFalse(man["surface_features"])
+        self.assertTrue((dest / "0/U").is_file())
+        self.assertTrue((dest / "0/p").is_file())
+        for absent in ("0/k", "0/omega", "0/epsilon", "0/nut"):
+            self.assertFalse((dest / absent).exists(), absent)
+        self.assertFalse((dest / "system/surfaceFeatureExtractDict").exists())
+        turb = (dest / "constant/turbulenceProperties").read_text(encoding="utf-8")
+        self.assertIn("simulationType  laminar;", turb)
+        snappy = (dest / "system/snappyHexMeshDict").read_text(encoding="utf-8")
+        self.assertIn("bodyBox", snappy)
+        self.assertIn("levels ((1e15 2));", snappy)
+        self.assertIn("features ();", snappy)
+        self.assertNotIn("body.eMesh", snappy)
+
+        dest2 = self.root / "featopt"
+        spec2 = cube_spec()
+        spec2.update({"refinement_box_level": 0, "surface_features": True})
+        man2 = gci_stl.build_stl_gci_case(
+            dest2, data, "cube.stl", "m", spec2, level=1
+        )
+        self.assertTrue(man2["surface_features"])
+        self.assertIsNone(man2["refinement_box"])
+        self.assertTrue((dest2 / "system/surfaceFeatureExtractDict").is_file())
+        snappy2 = (dest2 / "system/snappyHexMeshDict").read_text(encoding="utf-8")
+        self.assertIn('file "body.eMesh";', snappy2)
+
+    def test_obj_mm_units_are_scaled_in_converted_trisurface(self):
+        data = obj_cube()
+        spec = cube_spec()
+        spec["reference_length_m"] = 0.001
+        spec["reference_area_m2"] = 1e-6
+        spec["moment_center_m"] = [0.0005, 0.0005, 0.0005]
+        spec["speed_ms"] = 0.01
+        dest, man = self._build(
+            name="objmm", level=1, data=data, filename="cube.obj", units="mm", spec=spec
+        )
+        self.assertEqual(
+            man["source"]["conversion"], "obj_to_ascii_stl_v1+unit_scale_to_m"
+        )
+        self.assertEqual((dest / "source/body.obj").read_bytes(), data)
+        converted = (dest / "constant/triSurface/body.stl").read_bytes()
+        scaled = gci_stl.inspect_source(converted, "body.stl", "m")
+        self.assertEqual(scaled["dimensions_m"], [0.001, 0.001, 0.001])
+
     def test_kepsilon_variant_writes_epsilon(self):
         dest, man = self._build(
             name="keps",

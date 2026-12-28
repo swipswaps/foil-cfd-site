@@ -48,6 +48,19 @@ returns `inconclusive`.
   skewness 4.0177 (2 faces) failed `checkMesh`, and layer addition took >5 min
   before aborting. Explicit feature snapping is not viable with this layer stack.
 
+## Outstanding: finite-span 3D structured path audit (2026-12-28)
+
+`backend/gci_finite_wing.py` flow-case generation was corrected (iterations
+honored in `controlDict`, `rho rhoInf`, complete field patch lists including
+`farfield_tip`, balanced dictionaries, required `div((nuEff*...))` scheme,
+Cd+Cl both required by `finalize_gci`, and pass-only evidence writing). However
+the host `blockMesh`/`checkMesh` audit still fails: the generator emits a
+`defaultFaces` patch (1652 faces) and three disconnected mesh regions; the
+wingTip/tip-cap block interfaces are not conformal. `docs/evidence/hydrofoil-gci-finite-wing.json`
+therefore remains intentionally absent until the finite-span topology is fixed
+and a real host M3 pass is run. This is separate from the now-passing arbitrary
+STL/OBJ snappy path.
+
 ## Implemented and passed: arbitrary STL/OBJ snappy path
 
 The geometry-driven path from

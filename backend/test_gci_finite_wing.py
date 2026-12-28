@@ -168,6 +168,35 @@ class FiniteWingCaseTest(unittest.TestCase):
             self.assertIn(key, man, f"missing manifest key {key}")
         self.assertEqual(man["mode"], "structuredX3d")
 
+    def test_flow_case_honors_iterations_and_rho_dictionary(self):
+        dest = self.tmp / "flow-case"
+        spec = gfw.default_spec(level=2, iterations=250)
+        self.assertEqual(spec.iterations, 250)
+        gfw.write_flow_case(dest, spec)
+        control = (dest / "system" / "controlDict").read_text(encoding="utf-8")
+        self.assertIn("endTime         250;", control)
+        self.assertIn("writeInterval   250;", control)
+        self.assertRegex(control, r"rho\s+rhoInf;")
+        self.assertIn(f"rhoInf          {spec.rho_kg_m3:.8g};", control)
+        self.assertNotRegex(control, rf"rho\s+{re.escape(f'{spec.rho_kg_m3:.8g}')};")
+        self.assertTrue(_balanced(control), "controlDict unbalanced")
+        for field_name in ("U", "p", "k", "omega", "nut"):
+            field_text = (dest / "0" / field_name).read_text(encoding="utf-8")
+            self.assertTrue(_balanced(field_text), f"0/{field_name} unbalanced")
+            for patch in (
+                "inlet", "outlet", "wing", "wingTip", "root",
+                "farfield_top", "farfield_bottom", "farfield_tip",
+                "farfield_back", "farfield_inlet", "farfield_outlet",
+            ):
+                self.assertIn(f"    {patch}\n    {{", field_text, f"{field_name} missing {patch}")
+        for name in ("fvSchemes", "fvSolution"):
+            text = (dest / "system" / name).read_text(encoding="utf-8")
+            self.assertTrue(_balanced(text), f"{name} unbalanced")
+        self.assertIn(
+            "div((nuEff*dev2(T(grad(U))))) Gauss linear;",
+            (dest / "system" / "fvSchemes").read_text(encoding="utf-8"),
+        )
+
     def test_cli_runs(self):
         import sys
 

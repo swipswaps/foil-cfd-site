@@ -1434,6 +1434,7 @@ def _finite_wing_gci(req: GciRequest, spec_values: dict) -> dict:
                 speed_ms=spec_values["speed_ms"],
                 water_temp_c=spec_values["water_temp_c"],
                 salinity_psu=spec_values["salinity_psu"],
+                iterations=iterations,
             )
             # Write a runnable OpenFOAM case (mesh + 0/ fields + turbulence + functions)
             gfi.write_flow_case(case_dir, spec)
@@ -1543,7 +1544,8 @@ def _finite_wing_gci(req: GciRequest, spec_values: dict) -> dict:
             "gci": result.get("gci", {}),
             "limitations": result.get("limitations", []),
         }
-        evidence_path.write_text(json.dumps(evidence_manifest, indent=2) + "\n", encoding="utf-8")
+        if result["status"] == "completed":
+            evidence_path.write_text(json.dumps(evidence_manifest, indent=2) + "\n", encoding="utf-8")
 
         return result
     except HTTPException:

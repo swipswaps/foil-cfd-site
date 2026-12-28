@@ -136,6 +136,7 @@ class WingSpec:
     speed_ms: float
     rho_kg_m3: float
     nu_m2_s: float
+    iterations: int = 1200
 
     def counts(self, level: int) -> dict[str, int]:
         """Geometrically similar linear counts for ``level`` (r**level scaling)."""
@@ -160,6 +161,7 @@ def default_spec(
     speed_ms: float = 10.29,
     water_temp_c: float = 18.0,
     salinity_psu: float = 35.0,
+    iterations: int = 1200,
 ) -> WingSpec:
     from hydrofoil_study import (
         normalize_spec,
@@ -176,7 +178,7 @@ def default_spec(
             "water_temp_c": water_temp_c,
             "salinity_psu": salinity_psu,
             "mesh_level": level,
-            "iterations": 1200,
+            "iterations": iterations,
         }
     )
     rho = water_density(spec["water_temp_c"], spec["salinity_psu"])
@@ -201,6 +203,7 @@ def default_spec(
         speed_ms=u_inf,
         rho_kg_m3=rho,
         nu_m2_s=nu,
+        iterations=int(spec["iterations"]),
     )
 
 
@@ -762,33 +765,27 @@ nu              nu [0 2 -1 0 0 0 0] 1e-6;
 
 def _fv_schemes() -> str:
     """Minimal fvSchemes so checkMesh/readers can load the case."""
-    return '''FoamFile
-{
-    version     2.0;
-    format      ascii;
-    class       dictionary;
-    object      fvSchemes;
-}
-// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
-
-ddtSchemes    { default steadyState; }
-
-gradSchemes   { default Gauss linear; }
-
-divSchemes    { default none; }
-
-laplacianSchemes { default Gauss linear corrected; }
-
-interpolationSchemes { default linear; }
-
-snGradSchemes { default corrected; }
-
-wallDist      { method meshWave; }
-
-// ************************************************************************* //
-
-
-'''
+    return (
+        "FoamFile\n{\n"
+        "    version     2.0;\n"
+        "    format      ascii;\n"
+        "    class       dictionary;\n"
+        "    object      fvSchemes;\n"
+        "}\n"
+        "ddtSchemes          { default steadyState; }\n"
+        "gradSchemes         { default Gauss linear; grad(U) cellLimited Gauss linear 1; }\n"
+        "divSchemes\n{\n"
+        "    default                 none;\n"
+        "    div(phi,U)              bounded Gauss linearUpwind grad(U);\n"
+        "    div(phi,k)              bounded Gauss upwind;\n"
+        "    div(phi,omega)          bounded Gauss upwind;\n"
+        "    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n"
+        "}\n"
+        "laplacianSchemes    { default Gauss linear corrected; }\n"
+        "interpolationSchemes { default linear; }\n"
+        "snGradSchemes       { default corrected; }\n"
+        "wallDist            { method meshWave; }\n"
+    )
 
 
 def _fv_solution() -> str:
@@ -846,8 +843,117 @@ def _write(dest: Path, text: str) -> None:
     dest.write_text(text, encoding="utf-8")
 
 
+def _files_patches() -> tuple[str, ...]:
+    """All patch names emitted by the finite-span wing blockMesh family."""
+    return (
+        "inlet", "outlet", "wing", "wingTip", "root",
+        "farfield_top", "farfield_bottom", "farfield_tip",
+        "farfield_back", "farfield_inlet", "farfield_outlet",
+    )
+
+
+def _foam_header(cls: str, obj: str) -> str:
+    return (
+        "FoamFile\n{\n"
+        "    version     2.0;\n"
+        "    format      ascii;\n"
+        f"    class       {cls};\n"
+        f"    object      {obj};\n"
+        "}\n"
+    )
+
+
+def _render_patches(entries: list[tuple[str, list[str]]]) -> str:
+    out = ["boundaryField\n{\n"]
+    for name, lines in entries:
+        out.append(f"    {name}\n    {{\n")
+        for line in lines:
+            out.append(f"        {line}\n")
+        out.append("    }\n")
+    out.append("}\n")
+    return "".join(out)
+
+
+def _field_u_text(ux: float, uz: float) -> str:
+    vec = f"({ux:.8g} 0 {uz:.8g})"
+    entries: list[tuple[str, list[str]]] = [
+        ("inlet", ["type fixedValue;", f"value uniform {vec};"]),
+        ("outlet", ["type inletOutlet;", "inletValue uniform (0 0 0);", f"value uniform {vec};"]),
+        ("wing", ["type noSlip;"]),
+        ("wingTip", ["type noSlip;"]),
+        ("root", ["type symmetry;"]),
+        ("farfield_top", ["type fixedValue;", f"value uniform {vec};"]),
+        ("farfield_bottom", ["type fixedValue;", f"value uniform {vec};"]),
+        ("farfield_tip", ["type fixedValue;", f"value uniform {vec};"]),
+        ("farfield_back", ["type fixedValue;", f"value uniform {vec};"]),
+        ("farfield_inlet", ["type fixedValue;", f"value uniform {vec};"]),
+        ("farfield_outlet", ["type zeroGradient;"]),
+    ]
+    return (
+        _foam_header("volVectorField", "U")
+        + "dimensions      [0 1 -1 0 0 0 0];\n"
+        + f"internalField   uniform {vec};\n"
+        + _render_patches(entries)
+        + "// ************************************************************************* //\n"
+    )
+
+
+def _field_p_text() -> str:
+    entries: list[tuple[str, list[str]]] = []
+    for name in _files_patches():
+        if name == "root":
+            entries.append((name, ["type symmetry;"]))
+        elif name in ("wing", "wingTip"):
+            entries.append((name, ["type zeroGradient;"]))
+        elif name in ("outlet", "farfield_outlet"):
+            entries.append((name, ["type fixedValue;", "value uniform 0;"]))
+        else:
+            entries.append((name, ["type zeroGradient;"]))
+    return (
+        _foam_header("volScalarField", "p")
+        + "dimensions      [0 2 -2 0 0 0 0];\n"
+        + "internalField   uniform 0;\n"
+        + _render_patches(entries)
+        + "// ************************************************************************* //\n"
+    )
+
+
+def _scalar_field_text(
+    name: str, dims: str, value: float, wall_type: str,
+    *, turbulent_inlet: bool = True,
+) -> str:
+    v = f"{value:.8g}"
+    entries: list[tuple[str, list[str]]] = []
+    for patch_name in _files_patches():
+        if patch_name == "root":
+            entries.append((patch_name, ["type symmetry;"]))
+        elif patch_name in ("wing", "wingTip"):
+            entries.append((patch_name, ["type " + wall_type + ";", f"value uniform {v};"]))
+        elif patch_name in ("outlet", "farfield_outlet"):
+            entries.append((patch_name, ["type zeroGradient;"]))
+        elif patch_name in ("inlet",) or patch_name.startswith("farfield_"):
+            if turbulent_inlet:
+                entries.append((patch_name, [
+                    "type inletOutlet;",
+                    f"inletValue uniform {v};",
+                    f"value uniform {v};",
+                ]))
+            else:
+                entries.append((patch_name, ["type calculated;", "value uniform 0;"]))
+        else:
+            entries.append((patch_name, ["type zeroGradient;"]))
+    return (
+        _foam_header("volScalarField", name)
+        + f"dimensions      {dims};\n"
+        + f"internalField   uniform {v};\n"
+        + _render_patches(entries)
+        + "// ************************************************************************* //\n"
+    )
+
+
 def _field_U(u_inf: float, ux: float, uz: float, aoa_rad: float) -> str:
     """Generate the ``0/U`` field for a freestream at angle-of-attack."""
+    return _field_u_text(ux, uz)
     return (
         'FoamFile\n'
         '{'
@@ -919,6 +1025,7 @@ def _field_U(u_inf: float, ux: float, uz: float, aoa_rad: float) -> str:
 
 def _field_p() -> str:
     """Generate the ``0/p`` field (zero-gradient walls, freestream pressure)."""
+    return _field_p_text()
     return (
         'FoamFile\n'
         '{'
@@ -992,6 +1099,12 @@ def _field_p() -> str:
 
 def _write_k_nut(dest: Path, k: float, omega: float) -> None:
     """Write ``0/k`` and ``0/omega`` with kOmegaSST wall-functions."""
+    _write(dest / "0" / "k", _scalar_field_text("k", "[0 2 -2 0 0 0 0]", k, "kqRWallFunction"))
+    _write(
+        dest / "0" / "omega",
+        _scalar_field_text("omega", "[0 0 -1 0 0 0 0]", omega, "omegaWallFunction"),
+    )
+    return
     k_text = (
         'FoamFile\n'
         '{'
@@ -1146,6 +1259,14 @@ def _write_k_nut(dest: Path, k: float, omega: float) -> None:
 
 def _write_nut(dest: Path) -> None:
     """Write ``0/nut`` with nutUSpaldingWallFunction walls."""
+    _write(
+        dest / "0" / "nut",
+        _scalar_field_text(
+            "nut", "[0 2 -1 0 0 0 0]", 0.0, "nutUSpaldingWallFunction",
+            turbulent_inlet=False,
+        ),
+    )
+    return
     nut_text = (
         'FoamFile\n'
         '{'
@@ -1221,6 +1342,14 @@ def _write_transport_properties(dest: Path, nu: float) -> None:
     """Write ``constant/transportProperties`` with the study-matched ``nu``."""
     _write(
         dest / "constant" / "transportProperties",
+        _foam_header("dictionary", "transportProperties")
+        + "transportModel  Newtonian;\n"
+        + f"nu              nu [0 2 -1 0 0 0 0] {nu:.8g};\n"
+        + "// ************************************************************************* //\n",
+    )
+    return
+    _write(
+        dest / "constant" / "transportProperties",
         (
             'FoamFile\n'
             '{'
@@ -1262,13 +1391,66 @@ def _write_turbulence_properties(dest: Path) -> None:
 
 
 def _control_dict_with_functions(
-    u_inf: float, rho: float, aoa_deg: float, chord: float, half_span: float,
+    u_inf: float,
+    rho: float,
+    aoa_deg: float,
+    chord: float,
+    half_span: float,
+    iterations: int,
 ) -> str:
     """Generate ``system/controlDict`` with ``forces`` and ``forceCoeffs`` functions."""
     alpha = math.radians(aoa_deg)
     cos_a, sin_a = math.cos(alpha), math.sin(alpha)
     lift_dir = f"({-sin_a:.8g} 0 {cos_a:.8g})"
     drag_dir = f"({cos_a:.8g} 0 {sin_a:.8g})"
+    iterations = max(1, int(iterations))
+    return (
+        _foam_header("dictionary", "controlDict")
+        + "application     simpleFoam;\n"
+        + "startFrom       startTime;\n"
+        + "startTime       0;\n"
+        + "stopAt          endTime;\n"
+        + f"endTime         {iterations};\n"
+        + "deltaT          1;\n"
+        + "writeControl    timeStep;\n"
+        + f"writeInterval   {iterations};\n"
+        + "purgeWrite      0;\n"
+        + "writeFormat     ascii;\n"
+        + "writePrecision  8;\n"
+        + "writeCompression  off;\n"
+        + "timeFormat      general;\n"
+        + "timePrecision   6;\n"
+        + "runTimeModifiable  true;\n"
+        + "functions\n{\n"
+        + "    forces\n    {\n"
+        + "        type            forces;\n"
+        + '        libs            ("libforces.so");\n'
+        + '        patches         ("wing" "wingTip");\n'
+        + "        rho             rhoInf;\n"
+        + f"        rhoInf          {rho:.8g};\n"
+        + "        CofR            (0.25 0 0);\n"
+        + "        writeControl    timeStep;\n"
+        + "        writeInterval   1;\n"
+        + "    }\n"
+        + "    forceCoeffs\n    {\n"
+        + "        type            forceCoeffs;\n"
+        + '        libs            ("libforces.so");\n'
+        + '        patches         ("wing" "wingTip");\n'
+        + "        rho             rhoInf;\n"
+        + f"        rhoInf          {rho:.8g};\n"
+        + f"        liftDir         {lift_dir};\n"
+        + f"        dragDir         {drag_dir};\n"
+        + "        CofR            (0.25 0 0);\n"
+        + "        pitchAxis       (0 1 0);\n"
+        + f"        magUInf         {u_inf:.8g};\n"
+        + f"        lRef            {chord:.8g};\n"
+        + f"        Aref            {chord * half_span:.8g};\n"
+        + "        writeControl    timeStep;\n"
+        + "        writeInterval   1;\n"
+        + "    }\n"
+        + "}\n"
+        + "// ************************************************************************* //\n"
+    )
     return (
         'FoamFile\n'
         '{'
@@ -1282,10 +1464,10 @@ def _control_dict_with_functions(
         '\nstartFrom       startTime;'
         '\nstartTime       0;'
         '\nstopAt          endTime;'
-        '\nendTime         100;'
+        f'\nendTime         {iterations};'
         '\ndeltaT          1;'
         '\nwriteControl    timeStep;'
-        '\nwriteInterval   100;'
+        f'\nwriteInterval   {iterations};'
         '\npurgeWrite      0;'
         '\nwriteFormat     ascii;'
         '\nwritePrecision  8;'
@@ -1301,7 +1483,7 @@ def _control_dict_with_functions(
         '\n        type forces;'
         '\n        libs ("libforces.so");'
         '\n        patches ("wing" "wingTip");'
-        '\n        rho {:.8g};'
+        '\n        rho rhoInf;'
         '\n        rhoInf {:.8g};'
         '\n        CofR (0.25 0 0);'
         '\n        writeControl timeStep;'
@@ -1312,7 +1494,7 @@ def _control_dict_with_functions(
         '\n        type forceCoeffs;'
         '\n        libs ("libforces.so");'
         '\n        patches ("wing" "wingTip");'
-        '\n        rho {:.8g};'
+        '\n        rho rhoInf;'
         '\n        rhoInf {:.8g};'
         '\n        liftDir {:s};'
         '\n        dragDir {:s};'
@@ -1357,12 +1539,13 @@ def write_flow_case(
     cos_a, sin_a = math.cos(alpha), math.sin(alpha)
 
     # --- 3. 0/ fields ---
-    _write(dest / "0", _field_U(u_inf, u_inf * cos_a, u_inf * (-sin_a), alpha))
-    _write(dest / "0", _field_p())
+    _write(dest / "0" / "U", _field_U(u_inf, u_inf * cos_a, u_inf * (-sin_a), alpha))
+    _write(dest / "0" / "p", _field_p())
 
     k_val = 1.5 * (0.05 * u_inf) ** 2
     omega_val = math.sqrt(k_val) / (0.09 ** 0.25 * 0.07 * spec.chord_m)
     _write_k_nut(dest, k_val, omega_val)
+    _write_nut(dest)
 
     # --- 4. constant/transportProperties ---
     _write_transport_properties(dest, spec.nu_m2_s)
@@ -1373,7 +1556,10 @@ def write_flow_case(
     # --- 6. system/controlDict with functions ---
     _write(
         dest / "system" / "controlDict",
-        _control_dict_with_functions(u_inf, spec.rho_kg_m3, spec.aoa_deg, spec.chord_m, spec.half_span_m),
+        _control_dict_with_functions(
+            u_inf, spec.rho_kg_m3, spec.aoa_deg, spec.chord_m, spec.half_span_m,
+            spec.iterations,
+        ),
     )
 
     # --- 7. system/fvSchemes, system/fvSolution (reuse existing generators) ---
