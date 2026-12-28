@@ -15,7 +15,8 @@
   "reference_values": {
     "aoa_deg": 4.0,
     "iterations": 20,
-    "refinement_box_level": 3,
+    "reference_length_m": 0.02,
+    "refinement_box_level": 2,
     "refinement_box_margin": 0.15,
     "salinity_psu": 35.0,
     "speed_ms": 0.01,
