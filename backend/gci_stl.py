@@ -16,6 +16,7 @@ import hashlib
 import json
 import math
 import re
+import struct
 from pathlib import Path
 from typing import Any
 
@@ -1079,6 +1080,29 @@ def _render_surface_feature_extract_dict() -> str:
     )
 
 
+def _render_binary_stl(
+    points, triangles, scale: float = 1.0, header: str = "binary unit-scaled gci source"
+) -> bytes:
+    """Deterministic binary STL from welded points/triangles, scaled to metres."""
+    chunks = [header.encode("ascii", errors="replace")[:80].ljust(80, b" ")]
+    chunks.append(struct.pack("<I", len(triangles)))
+    for tri in triangles:
+        a, b, c = points[tri[0]], points[tri[1]], points[tri[2]]
+        a = (a[0] * scale, a[1] * scale, a[2] * scale)
+        b = (b[0] * scale, b[1] * scale, b[2] * scale)
+        c = (c[0] * scale, c[1] * scale, c[2] * scale)
+        ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+        vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+        nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+        length = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if length > 0:
+            nx, ny, nz = nx / length, ny / length, nz / length
+        else:
+            nx = ny = nz = 0.0
+        chunks.append(struct.pack("<12fH", nx, ny, nz, *a, *b, *c, 0))
+    return b"".join(chunks)
+
+
 def _render_ascii_stl(points, triangles, solid_name: str = "gci-source") -> bytes:
     def normal(a, b, c):
         u = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
@@ -1138,17 +1162,30 @@ def build_stl_gci_case(
         (dest / sub).mkdir(parents=True, exist_ok=True)
 
     suffix = source_manifest["format"]
+    scale_to_m = float(source_manifest["scale_to_m"])
     if suffix == "stl":
         source_stored_path = "source/body.stl"
         stored_bytes = source
-        tri_surface_bytes = source
-        conversion = None
+        if scale_to_m == 1.0:
+            tri_surface_bytes = source
+            conversion = None
+        else:
+            points, triangles, _fmt = parse_mesh_geometry(source, filename)
+            tri_surface_bytes = _render_binary_stl(points, triangles, scale=scale_to_m)
+            conversion = "binary_stl_unit_scale_to_m_v1"
     else:
         source_stored_path = "source/body.obj"
         stored_bytes = source
         points, triangles, _fmt = parse_mesh_geometry(source, filename)
-        tri_surface_bytes = _render_ascii_stl(points, triangles)
-        conversion = "obj_to_ascii_stl_v1"
+        scaled_points = [
+            (point[0] * scale_to_m, point[1] * scale_to_m, point[2] * scale_to_m)
+            for point in points
+        ]
+        tri_surface_bytes = _render_ascii_stl(scaled_points, triangles)
+        conversion = (
+            "obj_to_ascii_stl_v1" if scale_to_m == 1.0
+            else "obj_to_ascii_stl_v1+unit_scale_to_m"
+        )
     source_bytes_path = dest / source_stored_path
     source_bytes_path.write_bytes(stored_bytes)
     tri_surface_path = dest / "constant" / "triSurface" / "body.stl"

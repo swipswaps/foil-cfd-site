@@ -179,6 +179,18 @@ class SourceContractTest(unittest.TestCase):
             0,
         )
 
+    def test_3dbenchy_fixture_manifest_hash(self):
+        fixture = Path(__file__).with_name("fixtures") / "3dbenchy.stl"
+        manifest = json.loads(
+            (Path(__file__).with_name("fixtures") / "3dbenchy.manifest.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(hashlib.sha256(fixture.read_bytes()).hexdigest(), manifest["repaired_sha256"])
+        self.assertEqual(manifest["triangles"], 225106)
+        self.assertTrue(manifest["watertight"])
+        self.assertEqual(manifest["license"], "CC0 1.0 Universal (public domain) per https://3dbenchy.com/3dbenchy")
+
     def test_accepts_ascii_binary_stl_and_obj(self):
         for data, name in (
             (ascii_stl(CUBE_FACES), "cube.stl"),
@@ -372,6 +384,29 @@ class BuilderTest(unittest.TestCase):
         self.assertNotEqual(man_a["file_hashes"]["source/body.stl"], man_c["file_hashes"]["source/body.stl"])
         self.assertTrue((dest_c / "source/body.stl").is_file())
         self.assertTrue((dest_a / "manifest.json").is_file())
+
+    def test_mm_source_is_scaled_to_metres_for_openfoam(self):
+        original = ascii_stl(CUBE_FACES)
+        spec = cube_spec()
+        spec["reference_length_m"] = 0.001
+        spec["reference_area_m2"] = 1e-6
+        spec["moment_center_m"] = [0.0005, 0.0005, 0.0005]
+        spec["speed_ms"] = 0.01
+        dest, man = self._build(
+            name="mmcase", level=1, data=original, filename="cube.stl", units="mm", spec=spec
+        )
+        self.assertEqual(man["source"]["conversion"], "binary_stl_unit_scale_to_m_v1")
+        self.assertTrue(man["source"]["converted"])
+        self.assertEqual(man["source"]["sha256"], hashlib.sha256(original).hexdigest())
+        self.assertEqual((dest / "source/body.stl").read_bytes(), original)
+        tri_bytes = (dest / "constant/triSurface/body.stl").read_bytes()
+        self.assertEqual(
+            hashlib.sha256(tri_bytes).hexdigest(), man["source"]["tri_surface_sha256"]
+        )
+        self.assertNotEqual(man["source"]["sha256"], man["source"]["tri_surface_sha256"])
+        scaled = gci_stl.inspect_source(tri_bytes, "body.stl", "m")
+        self.assertEqual(scaled["dimensions_m"], [0.001, 0.001, 0.001])
+        self.assertAlmostEqual(scaled["volume_m3"], 1e-9, places=15)
 
     def test_obj_conversion_records_both_hashes(self):
         data = obj_cube()

@@ -11,6 +11,7 @@ below and in the per-fixture manifests if the generator changes.
 | `gci-sphere.stl` | `d5ebdc729902ee5fa509ba850465d4d3a96a6ce676d5df4d550ccb88bd9fdb92` | 320 | 0.1 × 0.1 × 0.1 | Closed curved validation fixture |
 | `gci-bluff-box.stl` | `8056512b095f963e7bb2d6e72cc6609b64b23c3af5a72478cc690b4472b041ba` | 48 | 2 × 1 × 1 | Axis-aligned validation / browser-upload fixture; preserves sharp features via `surfaceFeatureExtract` |
 | `gci-ellipsoid.stl` | `186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506` | 1280 | 1 × 0.2 × 0.2 | Named laminar low-Re GCI benchmark fixture |
+| `3dbenchy.stl` | `3cde89693c5a12734646fcac77edfe5c68f866ae1ae4ba73bab846b4cc218a16` | 225106 | 0.060 × 0.031 × 0.048 | Public-domain CC0 3DBenchy computer-use fixture, repaired watertight from CreativeTools/3DBenchy (source/repair metadata in `3dbenchy.manifest.json`) |
 
 ## Benchmark fixture and evidence
 

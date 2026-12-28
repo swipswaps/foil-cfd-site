@@ -686,9 +686,22 @@ Implemented:
   same 10 s first-paint grace as same-origin probes; the 2.5 s timer previously
   aborted after the response while the 3D scene blocked the main thread and
   fell through to a stale backend on port 8002.
+- **3DBenchy computer-use walkthrough (2026-12-27):** public-domain 3DBenchy
+  STL (`backend/fixtures/3dbenchy.stl`, 225,106 watertight triangles after
+  prompt-alike repair of zero-area sliver triangles/loops) was uploaded in real
+  Chrome at `mm` units, validated (watertight/one component/positive),
+  configured (0.02 m reference length, laminar, 0.01 m/s, 4°, 20 iterations,
+  refinement-box level 2, features off), run through the real OpenFOAM backend
+  (cells 10,913 / 28,917 / 82,779; Mesh OK; y+ max 5.05 / 4.72 / 3.62; result
+  `GCI INCONCLUSIVE` due 20-iteration drift gates as expected for screening),
+  and captured as six screenshots (`docs/evidence/screenshots/benchy-e2e-01..06-*.png`)
+  plus `public/media/foil-cfd-3dbenchy-e2e.mp4` / `.png`. The builder now scales
+  non-metre STL/OBJ sources to metres for OpenFOAM while preserving the exact
+  original bytes/hash under `source/`. README has the full step-by-step at
+  `README.md` § "3DBenchy end-to-end arbitrary STL walkthrough (computer use)".
 - **Verification:** `python3 -m unittest discover -s backend -p 'test_*.py'`
-  (122 tests, including fixture manifests and evidence recompute),
-  `npm run typecheck`, `npm run lint`, `npm run build`,
+  (124 tests, including fixture manifests, non-metre unit scaling, evidence
+  recompute), `npm run typecheck`, `npm run lint`, `npm run build`,
   `node scripts/check-bundle-budget.mjs` passed on 2026-12-27. Playwright:
   light backend `4 passed` (1.1 m, incl. closed OBJ multipart and recorded
   ellipsoid `verified benchmark fixture` provenance); host OpenFOAM backend

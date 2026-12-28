@@ -10,12 +10,13 @@ buildings, solar arrays, tents, and vegetation, not only aerofoils.
 
 ## Demo
 
-Four recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still to play the clip:
+Five recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still to play the clip:
 
 [![CI UX audit walkthrough](public/media/foil-cfd-ux-audit.png)](public/media/foil-cfd-ux-audit.mp4)
 [![Hydrofoil study walkthrough](public/media/foil-cfd-study-walkthrough.png)](public/media/foil-cfd-study-walkthrough.mp4)
 [![Live solve walkthrough](public/media/foil-cfd-demo-live-solve.png)](public/media/foil-cfd-demo-live-solve.mp4)
 [![Guide tour](public/media/foil-cfd-demo-guide.png)](public/media/foil-cfd-demo-guide.mp4)
+[![3DBenchy end-to-end arbitrary STL GCI walkthrough](public/media/foil-cfd-3dbenchy-e2e.png)](public/media/foil-cfd-3dbenchy-e2e.mp4)
 
 - **CI UX audit (294 s)** — the exact `UX-AUDIT-001` test: intent guide, mission, geometry deltas, envelope, report/manifest downloads, GCI preview, trade-study comparison and exports, physics boundary screens, axe accessibility, parametric lab handoff, and phone sidebar.
 - **Hydrofoil study (70 s)** — clarify intent with the multiple-choice guide, configure an e-foil mission, review geometry deltas, export an operating envelope and screening report, then hand off to the 3D Lab.
@@ -23,10 +24,138 @@ Four recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still t
   case, run simpleFoam, then read the probe, the solved Cp chart, and the
   screening card.
 - **Guide tour (14 s)** — the in-app "How to use every tool" guide and its filter.
+- **3DBenchy arbitrary STL end-to-end (17.8 min host OpenFOAM run, 836 KB MP4)** —
+  browser upload of the public-domain 3DBenchy model, geometry validation,
+  low-Re laminar screening configuration, asynchronous 3-level snappyHexMesh +
+  simpleFoam run, progress polling, and result/GCI/provenance table. Full
+  step-by-step screenshots and commands are below.
 
-Recorded with `bash scripts/record-ux-audit.sh`, `bash scripts/record-study-demo.sh`, and `bash scripts/record-demo.sh` against
-`http://127.0.0.1:4174/foil-cfd-site/`; the clips live in `public/media/` and are
+Recorded with `bash scripts/record-ux-audit.sh`, `bash scripts/record-study-demo.sh`, `bash scripts/record-demo.sh`, and `bash scripts/record-benchy-e2e.sh` against
+`http://127.0.0.1:4174/foil-cfd-site/` (the Benchy script uses
+`http://127.0.0.1:4173/foil-cfd-site/` by default); the clips live in `public/media/` and are
 also linked from the in-app guide.
+
+## 3DBenchy end-to-end arbitrary STL walkthrough (computer use)
+
+Full MP4: [`public/media/foil-cfd-3dbenchy-e2e.mp4`](public/media/foil-cfd-3dbenchy-e2e.mp4)
+(1280 px wide, 17.8 min host OpenFOAM run). It was captured by the Playwright/Chrome
+spec [`tests/e2e/foil-benchy-walkthrough.spec.ts`](tests/e2e/foil-benchy-walkthrough.spec.ts)
+with real Chrome, video recording on, axe-core accessibility checks, and
+zero non-benign console errors.
+
+### Model provenance and preparation
+
+- Source: **CreativeTools/3DBenchy**, public domain (CC0 1.0),
+  <https://github.com/CreativeTools/3DBenchy> (single-part STL and 3MF).
+- The raw STL has a binary header starting with `solid` (so some readers treat it
+  as ASCII) and contains zero-area sliver triangles/boundary loops. The committed
+  fixture [`backend/fixtures/3dbenchy.stl`](backend/fixtures/3dbenchy.stl) is the
+  same model repaired for CFD ingestion: zero-area triangles removed, 9
+  zero-area boundary loops collapsed, watertight/outward/single-component
+  preserved. Original SHA-256 `6ab57f1c...d42e97e`; repaired SHA-256
+  `3cde8969...4bcc218a16`; 225,106 triangles; 112,545 vertices;
+  60.0 × 31.0 × 48.0 mm; 1.555 cm³.
+- [`backend/fixtures/3dbenchy.manifest.json`](backend/fixtures/3dbenchy.manifest.json)
+  records both hashes, source URLs, license, dimensions and the exact screening
+  inputs used in this walkthrough.
+- The builder now scales non-metre STL/OBJ sources to metres in the OpenFOAM
+  case (`binary_stl_unit_scale_to_m_v1`) while preserving the exact uploaded
+  bytes and original SHA-256 under `source/`, and records both hashes.
+
+### Step-by-step reproduction
+
+**Step 0 — start the real OpenFOAM backend and browser app** (run from repo root):
+
+```bash
+docker compose -f docker-compose.openfoam.yml up -d --build backend
+VITE_BACKEND_URL=http://127.0.0.1:8002 npm run build
+npx vite preview --port 4173 --strictPort --host 127.0.0.1 &
+# wait for both /api/health and http://127.0.0.1:4173/foil-cfd-site/hydro.html
+```
+
+**Step 1 — open the Hydro workbench at step Solver & report.** The existing
+GCI panel stays visible and the new **Arbitrary STL/OBJ 3D GCI (snappyHexMesh)**
+panel sits below it with file/units/turbulence/refinement controls.
+
+![Step 1: open Hydro Solver & report panel](docs/evidence/screenshots/benchy-e2e-01-lab-solver-report.png)
+
+**Step 2 — select units `mm`, upload `backend/fixtures/3dbenchy.stl`, and wait
+for validation.** The status line must report `Watertight · 225106 triangles ·
+1 component · orientation positive · units mm · sha256 3cde89693c5a1273...`.
+If validation rejects the mesh, stop and fix the source; do not run.
+
+![Step 2: 3DBenchy uploaded and validated watertight](docs/evidence/screenshots/benchy-e2e-02-3dbenchy-validated.png)
+
+**Step 3 — set the screening configuration.** In the panel set:
+
+| Field | Value |
+|---|---|
+| Units | `mm` |
+| Reference length (m) | `0.02` (tightens the 12 L domain so the 60 mm boat spans several cells) |
+| Turbulence model | `laminar (low-Re)` |
+| Speed (m/s) | `0.01` |
+| Angle of attack (deg) | `4` |
+| Water temp (°C) / Salinity (PSU) | `18` / `35` (study defaults) |
+| Iterations | `20` |
+| Body refinement box level | `2` |
+| Wall layers | off |
+| Extract sharp surface features | off |
+
+Leave Reference area, Moment center, Lift/Drag/Pitch directions blank: the
+panel shows the yellow warning that those values are derived from geometry
+bounds / documented defaults and tagged `derived_from_bounds`. This keeps the
+run clearly labelled as screening.
+
+![Step 3: 3DBenchy configuration before run](docs/evidence/screenshots/benchy-e2e-03-3dbenchy-config.png)
+
+**Step 4 — press `Run STL/OBJ 3D GCI`.** The UI queues the job and polls
+`GET /api/jobs/{job_id}` every second. The progress line shows the current
+level/tool (`level 1 blockMesh`, `snappyHexMesh`, `checkMesh`, `simpleFoam`,
+`yPlus`, then levels 2 and 3). Do not close the tab while it polls.
+
+![Step 4: 3DBenchy job running and polling progress](docs/evidence/screenshots/benchy-e2e-04-3dbenchy-running.png)
+
+**Step 5 — read the final result/provenance.** For this 20-iteration screening
+run the result is **GCI INCONCLUSIVE** (expected: iteration/drift gates are
+short of convergence), with provenance **screening / unverified geometry** and
+the exact source SHA-256. The 20-iteration host run produced:
+
+| Level | Cells | h (m) | Cd | Cl | y+ max | Mesh | Elapsed |
+|---|---|---|---|---|---|---|---|
+| 1 | 10,913 | 0.0103 | 0.30650 | -0.08048 | 5.05 | OK | 30.7 s |
+| 2 | 28,917 | 0.0074 | 0.32448 | -0.08288 | 4.72 | OK | 64.8 s |
+| 3 | 82,779 | 0.0052 | 0.34669 | -0.07950 | 3.62 | OK | 181.4 s |
+
+h ratios were 1.42 / 1.38; Mesh OK on all levels; gate failures show the
+short 20-iteration drift/residual gates. This walkthrough proves the arbitrary
+3DBenchy pipeline completes end to end; it is **not** a convergence pass (the
+named passing benchmark is the separate `gci-ellipsoid.stl` evidence above).
+
+![Step 5: 3DBenchy result status and provenance](docs/evidence/screenshots/benchy-e2e-05-3dbenchy-result-top.png)
+
+**Step 6 — inspect the level table, y+/Cd/Cl, GCI cards and gate failures.**
+The source SHA-256, units, watertight flag and derived-reference warnings stay
+visible above the table; `Limits and what this does not prove` is available
+under the result.
+
+![Step 6: 3DBenchy level table, GCI cards and gate failures](docs/evidence/screenshots/benchy-e2e-06-3dbenchy-result-table.png)
+
+### Re-record the walkthrough (screenshots + MP4)
+
+```bash
+# with the backend (8002) and preview (4173) running from Step 0:
+FOIL_API=http://127.0.0.1:8002 \
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:4173/foil-cfd-site \
+bash scripts/record-benchy-e2e.sh
+```
+
+The script runs `tests/e2e/foil-benchy-walkthrough.spec.ts` with
+`BENCHY_E2E=1`, copies the six `benchy-e2e-*.png` screenshots into
+`docs/evidence/screenshots/`, and converts the WebM recording to
+`public/media/foil-cfd-3dbenchy-e2e.mp4` plus the poster
+`public/media/foil-cfd-3dbenchy-e2e.png`. The run uses real OpenFOAM when
+`solver_available=true` and still labels the light-backend path as a synthetic
+preview when OpenFOAM is absent.
 
 ## How it works
 
@@ -886,17 +1015,18 @@ Python geometry and backend tests (no browser, no Docker, no user):
 ```bash
 python3 -m unittest discover -s backend -p 'test_*.py' -v
 ```
-The suite now covers 122 tests: the geometry adapter (ASCII/binary STL, OBJ
+The suite now covers 124 tests: the geometry adapter (ASCII/binary STL, OBJ
 quads, unit conversion, watertight vs open meshes, connected components,
 finite-coordinate checks, deterministic manifests, invalid inputs), the
-arbitrary STL/OBJ GCI source contract, fixture manifests, evidence recompute
-(`test_gci_stl_evidence_recomputes`), case-builder determinism, OBJ conversion
-hashes, angle-of-attack rotation, refinement-box/feature/laminar options, Cd/Cl
-finalize gating and log parsers, job retention, the OpenFOAM force parser
-(six-group and four-group rows, latest-time selection, reference-area gating),
-the case catalog's unverified-screening flag, and structural gates on the
-external template (required dictionaries, `body` patches, closed body STL, and
-an evidence-file requirement before an external case may be marked verified).
+arbitrary STL/OBJ GCI source contract, fixture manifests (including 3DBenchy),
+evidence recompute (`test_gci_stl_evidence_recomputes`), case-builder
+determinism, non-metre unit scaling, OBJ conversion hashes, angle-of-attack
+rotation, refinement-box/feature/laminar options, Cd/Cl finalize gating and log
+parsers, job retention, the OpenFOAM force parser (six-group and four-group
+rows, latest-time selection, reference-area gating), the case catalog's
+unverified-screening flag, and structural gates on the external template
+(required dictionaries, `body` patches, closed body STL, and an evidence-file
+requirement before an external case may be marked verified).
 
 Playwright browser tests:
 

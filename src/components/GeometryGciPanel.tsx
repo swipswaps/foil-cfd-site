@@ -112,6 +112,8 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
   const [iterations, setIterations] = useState(String(defaultStudy.iterations ?? 200));
   const [turbulence, setTurbulence] = useState('kOmegaSST');
   const [wallLayers, setWallLayers] = useState(false);
+  const [refinementBoxLevel, setRefinementBoxLevel] = useState('0');
+  const [surfaceFeatures, setSurfaceFeatures] = useState(true);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [events, setEvents] = useState<string[]>([]);
@@ -210,6 +212,8 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
         ['iterations', iterations],
         ['turbulence', turbulence],
         ['wall_layers', wallLayers ? 'true' : 'false'],
+        ['refinement_box_level', refinementBoxLevel],
+        ['surface_features', surfaceFeatures ? 'true' : 'false'],
       ];
       for (const [key, value] of values) {
         if (value.trim() !== '') form.append(key, value.trim());
@@ -315,6 +319,23 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: '#B8D8E6', paddingTop: '1.2rem' }}>
           <input type="checkbox" checked={wallLayers} onChange={(event) => setWallLayers(event.target.checked)} />
           <span>Wall layers (default off)</span>
+        </label>
+        <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8rem', color: '#B8D8E6' }}>
+          <span>Body refinement box level (0–6)</span>
+          <input
+            type="number"
+            min={0}
+            max={6}
+            step={1}
+            aria-label="Body refinement box level"
+            value={refinementBoxLevel}
+            onChange={(event) => setRefinementBoxLevel(event.target.value)}
+            style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem' }}
+          />
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: '#B8D8E6', paddingTop: '1.2rem' }}>
+          <input type="checkbox" checked={surfaceFeatures} onChange={(event) => setSurfaceFeatures(event.target.checked)} />
+          <span>Extract sharp surface features</span>
         </label>
       </div>
 
