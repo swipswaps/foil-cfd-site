@@ -1,5 +1,6 @@
 """FOIL.CFD OpenFOAM/PyVista backend."""
 from __future__ import annotations
+import hashlib
 import json
 import os
 import re
@@ -10,6 +11,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -26,6 +28,7 @@ from hydrofoil_study import (
 )
 from gci_structured import build_structured_case
 import gci_finite_wing as gfi
+import gci_stl as gci_stl
 from job_retention import DEFAULT_MAX_JOBS, DEFAULT_TTL_DAYS, prune_jobs
 import job_telemetry
 from solver_diagnostics import tool_failure
@@ -113,7 +116,11 @@ def _persist_job(job_id: str) -> None:
         return
     meta = {
         key: state.get(key)
-        for key in ("id", "status", "case_id", "tool", "started_at", "timeout", "error", "synthetic", "study")
+        for key in (
+            "id", "status", "case_id", "tool", "started_at", "timeout", "error",
+            "synthetic", "study", "kind", "mesh_mode", "source", "reference_values",
+            "result", "levels",
+        )
     }
     try:
         (Path(directory) / "job.json").write_text(
@@ -163,6 +170,12 @@ def _load_registry() -> None:
             "tool": meta.get("tool"),
             "synthetic": bool(meta.get("synthetic", False)),
             "study": meta.get("study"),
+            "kind": meta.get("kind"),
+            "mesh_mode": meta.get("mesh_mode"),
+            "source": meta.get("source"),
+            "reference_values": meta.get("reference_values"),
+            "result": meta.get("result"),
+            "levels": meta.get("levels"),
             "progress": None,
             "system": None,
             "events": events,
@@ -262,6 +275,82 @@ async def _read_limited_body(request: Request, limit: int) -> bytes:
     return b"".join(chunks)
 
 
+def _parse_multipart_form(content_type: str, body: bytes) -> dict[str, dict]:
+    match = re.search(r'boundary=("?)([^";]+)\1', content_type or "")
+    if not match:
+        raise HTTPException(400, "multipart/form-data boundary is missing")
+    boundary = match.group(2).encode("ascii", errors="ignore")
+    delimiter = b"--" + boundary
+    parts = body.split(delimiter)
+    parsed: dict[str, dict] = {}
+    for raw in parts[1:]:
+        if raw.startswith(b"--"):
+            break
+        if raw.startswith(b"\r\n"):
+            raw = raw[2:]
+        if raw.endswith(b"\r\n"):
+            raw = raw[:-2]
+        separator = raw.find(b"\r\n\r\n")
+        if separator < 0:
+            continue
+        header_text = raw[:separator].decode("utf-8", errors="replace")
+        payload = raw[separator + 4:]
+        headers: dict[str, str] = {}
+        for line in header_text.splitlines():
+            if ":" in line:
+                key, value = line.split(":", 1)
+                headers[key.strip().lower()] = value.strip()
+        disposition = headers.get("content-disposition", "")
+        name_match = re.search(r'name="([^"]*)"', disposition)
+        if not name_match:
+            continue
+        filename_match = re.search(r'filename="([^"]*)"', disposition)
+        parsed[name_match.group(1)] = {
+            "filename": filename_match.group(1) if filename_match else None,
+            "content_type": headers.get("content-type"),
+            "data": payload,
+        }
+    return parsed
+
+
+def _extract_geometry_form(request: Request, body: bytes) -> tuple[bytes, str, dict[str, str]]:
+    content_type = request.headers.get("content-type", "")
+    fields: dict[str, str] = {}
+    file_data: bytes | None = None
+    filename: str | None = None
+    if content_type.lower().startswith("multipart/form-data"):
+        parts = _parse_multipart_form(content_type, body)
+        for name, part in parts.items():
+            if part.get("filename") is not None:
+                if name == "file" or file_data is None:
+                    file_data = part["data"]
+                    filename = part["filename"]
+            else:
+                fields[name] = part["data"].decode("utf-8", errors="replace")
+        if file_data is None or filename is None:
+            raise HTTPException(400, "multipart field 'file' is required")
+    else:
+        file_data = body
+        filename = request.query_params.get("filename") or "mesh.stl"
+        for key, value in request.query_params.items():
+            if key != "filename":
+                fields[key] = value
+        if "spec" in fields:
+            try:
+                spec_value = json.loads(fields["spec"])
+            except ValueError as exc:
+                raise HTTPException(400, "spec query parameter must be valid JSON") from exc
+            if isinstance(spec_value, dict):
+                fields.update({
+                    str(key): json.dumps(value) if isinstance(value, (list, dict)) else str(value)
+                    for key, value in spec_value.items()
+                })
+    cleaned_name = Path(str(filename).replace("\\", "/")).name
+    if not cleaned_name:
+        raise HTTPException(400, "source filename is required")
+    return file_data, cleaned_name, fields
+
+
 @app.post("/api/geometry/inspect")
 async def geometry_inspect(request: Request, filename: str = "mesh.stl", units: str = "unknown"):
     """Validate a CAD export before it becomes a CFD case."""
@@ -278,6 +367,112 @@ async def geometry_inspect(request: Request, filename: str = "mesh.stl", units: 
         return inspect_mesh_bytes(data, filename=filename, units=units)
     except GeometryError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/geometry/gci")
+async def geometry_gci(request: Request):
+    """Start an asynchronous 3-level snappyHexMesh GCI for an uploaded STL/OBJ."""
+    content_length = request.headers.get("content-length")
+    body_limit = MAX_GEOMETRY_UPLOAD + 256 * 1024
+    if content_length:
+        try:
+            if int(content_length) > body_limit:
+                raise HTTPException(413, f"Geometry exceeds {MAX_GEOMETRY_UPLOAD} bytes")
+        except ValueError:
+            pass
+    body = await _read_limited_body(request, body_limit)
+    source_bytes, filename, fields = _extract_geometry_form(request, body)
+    if len(source_bytes) > MAX_GEOMETRY_UPLOAD:
+        raise HTTPException(413, f"Geometry exceeds {MAX_GEOMETRY_UPLOAD} bytes")
+    units = str(fields.get("units", "")).strip()
+    if not units:
+        raise HTTPException(400, "units is required (m, cm, mm, in, ft)")
+    try:
+        source = gci_stl.inspect_source(source_bytes, filename, units)
+    except GeometryError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    spec: dict[str, Any] = {}
+    for key in (
+        "reference_length_m", "reference_area_m2", "moment_center_m",
+        "lift_dir", "drag_dir", "pitch_axis", "speed_ms", "aoa_deg",
+        "water_temp_c", "salinity_psu", "iterations", "turbulence", "wall_layers",
+        "refinement_box_level", "refinement_box_margin", "surface_features",
+    ):
+        if key in fields and str(fields[key]).strip() != "":
+            spec[key] = str(fields[key]).strip()
+    try:
+        reference = gci_stl.normalize_reference_values(spec, source)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if not SOLVE_SLOTS.acquire(blocking=False):
+        raise HTTPException(
+            429,
+            f"Solver is busy ({MAX_CONCURRENT_SOLVES} concurrent job max); wait for the running job to finish.",
+        )
+    started = False
+    try:
+        _prune_jobs()
+        job_id = str(uuid.uuid4())
+        job_dir = JOBS / job_id
+        job_dir.mkdir(parents=True, exist_ok=False)
+        (job_dir / "source").mkdir(exist_ok=True)
+        extension = source["format"]
+        stored_relative = f"source/body.{extension}"
+        stored = job_dir / stored_relative
+        stored.write_bytes(source_bytes)
+        stored_sha = hashlib.sha256(stored.read_bytes()).hexdigest()
+        if stored_sha != source["sha256"]:
+            raise HTTPException(500, "Stored geometry SHA-256 mismatch")
+        source_record = {
+            **source,
+            "stored_path": stored_relative,
+            "stored_sha256": stored_sha,
+        }
+        REGISTRY[job_id] = {
+            "id": job_id,
+            "status": "queued",
+            "directory": job_dir,
+            "case_id": None,
+            "tool": None,
+            "synthetic": False,
+            "study": None,
+            "kind": "geometry-gci",
+            "mesh_mode": "snappyStl3d",
+            "source": source_record,
+            "reference_values": reference,
+            "result": None,
+            "levels": [],
+            "progress": None,
+            "system": None,
+            "events": [],
+            "stalled": False,
+            "stall_seconds": 0,
+            "last_progress_at": None,
+            "log_tail": "",
+            "started_at": None,
+            "timeout": None,
+            "pid": None,
+            "error": None,
+        }
+        _persist_job(job_id)
+        threading.Thread(
+            target=_run_stl_gci_job,
+            args=(job_id, job_dir, source_bytes, filename, units, spec),
+            daemon=True,
+        ).start()
+        started = True
+        return {
+            "job_id": job_id,
+            "status": "queued",
+            "kind": "geometry-gci",
+            "mesh_mode": "snappyStl3d",
+            "source": source_record,
+            "reference_values": reference,
+            "links": {"job": f"/api/jobs/{job_id}", "result": f"/api/jobs/{job_id}"},
+        }
+    finally:
+        if not started:
+            SOLVE_SLOTS.release()
 
 
 @app.get("/api/health")
@@ -575,6 +770,444 @@ def _run_solver(job_id: str, case_dir: Path) -> None:
         SOLVE_SLOTS.release()
 
 
+def _geometry_provenance(source: dict) -> dict:
+    """Mark uploaded geometry verified only when it matches recorded evidence."""
+    evidence_paths = [
+        BASE / "evidence" / "gci-stl-benchmark.json",
+        Path("docs/evidence/gci-stl-benchmark.json"),
+        BASE.parent / "docs" / "evidence" / "gci-stl-benchmark.json",
+    ]
+    for path in evidence_paths:
+        try:
+            if not path.is_file():
+                continue
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        recorded = (data.get("source") or {}).get("sha256")
+        if recorded and recorded == source.get("sha256") and data.get("synthetic") is False:
+            return {
+                "source_sha256": source.get("sha256"),
+                "verified": True,
+                "label": "verified benchmark fixture",
+                "evidence_file": "docs/evidence/gci-stl-benchmark.json",
+            }
+    return {
+        "source_sha256": source.get("sha256"),
+        "verified": False,
+        "label": "screening / unverified geometry",
+        "evidence_file": None,
+    }
+
+
+def _stl_synthetic_response(source: dict, reference: dict) -> dict:
+    return {
+        "status": "inconclusive",
+        "synthetic": True,
+        "mesh_mode": "snappyStl3d",
+        "method": "synthetic-preview (arbitrary STL/OBJ snappy)",
+        "note": (
+            "OpenFOAM tools are not on PATH in this backend; this is a labelled synthetic "
+            "preview of the arbitrary STL/OBJ GCI response shape, not mesh-convergence evidence."
+        ),
+        "source": source,
+        "reference_values": reference,
+        "domain_volume_m3": None,
+        "h_basis": "actual_checkMesh_cells_and_blockMesh_domain_volume",
+        "levels": [],
+        "gci": {
+            "cd": {"status": "inconclusive", "warning": "synthetic preview only"},
+            "cl": {"status": "inconclusive", "warning": "synthetic preview only"},
+        },
+        "limitations": [
+            "Synthetic preview only; OpenFOAM tools are not on PATH.",
+            "No evidence file was written and this is not a convergence claim.",
+        ],
+        "provenance": _geometry_provenance(source),
+    }
+
+
+def _stl_gate_failures(levels: list[dict], result: dict) -> list[str]:
+    failures: list[str] = []
+    ordered = sorted(levels, key=lambda row: row.get("h_m", 0.0))
+    if len(ordered) == 3:
+        h1, h2, h3 = (float(row["h_m"]) for row in ordered)
+        r21 = h2 / h1 if h1 else 0.0
+        r32 = h3 / h2 if h2 else 0.0
+        result["h_ratios"] = {
+            "ok": r21 >= 1.3 and r32 >= 1.3,
+            "r21": r21,
+            "r32": r32,
+            "h_fine_m": h1,
+            "h_medium_m": h2,
+            "h_coarse_m": h3,
+        }
+        if r21 < 1.3 or r32 < 1.3:
+            failures.append(f"h ratios below 1.3: r21={r21:.3f} r32={r32:.3f}")
+    else:
+        failures.append(f"expected three processed levels, got {len(ordered)}")
+    if result.get("gci", {}).get("cd", {}).get("status") != "ok":
+        failures.append("Cd GCI not ok")
+    if result.get("gci", {}).get("cl", {}).get("status") != "ok":
+        failures.append("Cl GCI not ok")
+    for row in levels:
+        y_plus = row.get("y_plus") or {}
+        if not y_plus:
+            failures.append(f"level {row.get('level')} missing y+")
+        elif float(y_plus.get("body_max", 0)) > 300:
+            failures.append(
+                f"level {row.get('level')} wall y+ max {y_plus.get('body_max'):.1f} > 300 "
+                "(unlayered faces; record exception, not a pass)"
+            )
+        drift = row.get("coefficient_drift") or {}
+        for key in ("cd_drift_percent", "cl_drift_percent"):
+            if key in drift and float(drift[key]) >= 0.5:
+                failures.append(f"level {row.get('level')} {key}={float(drift[key]):.3f}% >= 0.5%")
+        residuals = row.get("residuals") or {}
+        for field_name in ("Ux", "Uy", "Uz", "p", "k"):
+            info = residuals.get(field_name)
+            orders = info.get("orders_decrease") if isinstance(info, dict) else None
+            if orders is not None and orders < 3.0:
+                failures.append(
+                    f"level {row.get('level')} {field_name} residual reduction {orders:.2f} orders < 3"
+                )
+    return failures
+
+
+def _run_stl_gci_job(
+    job_id: str,
+    job_dir: Path,
+    source_bytes: bytes,
+    filename: str,
+    units: str,
+    spec: dict,
+) -> None:
+    state = REGISTRY[job_id]
+    state["status"] = "running"
+    state["started_at"] = time.time()
+    source = state.get("source") or {}
+    source_sha = source.get("sha256", "")
+    reference = state.get("reference_values") or {}
+    _append_event(job_id, {
+        "kind": "status", "level": "info", "status": "running",
+        "source_sha256": source_sha, "source_filename": source.get("filename"),
+        "message": f"geometry GCI started (sha256={source_sha[:12]}, {source.get('format')})",
+    })
+    _persist_job(job_id)
+
+    def emit_tool(level: int, tool: str, phase: str, message: str, **extra) -> None:
+        _append_event(job_id, {
+            "kind": "progress", "level": "info", "gci_level": level, "tool": tool,
+            "phase": phase, "source_sha256": source_sha, "message": message, **extra,
+        })
+        state["progress"] = {
+            "level": level, "tool": tool, "phase": phase,
+            "source_sha256": source_sha, "message": message, **extra,
+        }
+
+    try:
+        tools = ["blockMesh", "snappyHexMesh", "checkMesh", "simpleFoam"]
+        missing = [tool for tool in tools if shutil.which(tool) is None]
+        if missing:
+            result = _stl_synthetic_response(source, reference)
+            state["synthetic"] = True
+            state["result"] = result
+            state["status"] = "completed"
+            (job_dir / "gci.json").write_text(
+                json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
+            _append_event(job_id, {
+                "kind": "completed", "level": "ok", "source_sha256": source_sha,
+                "message": "geometry GCI synthetic preview only (OpenFOAM tools missing)",
+            })
+            return
+
+        iterations = int(reference["iterations"])
+        total_timeout = int(_env_number("FOIL_STL_TOTAL_TIMEOUT", 5400))
+        started = time.time()
+        levels: list[dict] = []
+        domain_volume = 0.0
+        from forces_reader import (
+            summarize_force_coefficients,
+            summarize_forces,
+            find_latest_coefficient_file,
+        )
+        from gci_stl import parse_checkmesh_log, parse_boundary_patches, validate_wall_patch
+
+        def run_tool(level: int, tool: str, args: list[str], timeout: int, log_name: str) -> None:
+            if time.time() - started > total_timeout:
+                raise TimeoutError(
+                    f"geometry GCI total timeout of {total_timeout}s exceeded before level {level} {tool}"
+                )
+            log_path = job_dir / f"level-{level}" / log_name
+            state["tool"] = f"level-{level}:{tool}"
+            state["timeout"] = timeout
+            state["pid"] = None
+            emit_tool(level, tool, "start", f"level {level} {tool} started", log=str(log_path))
+            tool_started = time.time()
+
+            def on_start(pid: int) -> None:
+                state["pid"] = pid
+
+            rc, out, err = _run_tool(args, timeout, log_path=log_path, on_start=on_start)
+            state["pid"] = None
+            elapsed = round(time.time() - tool_started, 1)
+            if rc == 124:
+                _append_event(job_id, {
+                    "kind": "timeout", "level": "error", "tool": tool, "gci_level": level,
+                    "source_sha256": source_sha, "timeout_s": timeout, "elapsed_s": elapsed,
+                    "log": str(log_path), "message": f"level {level} {tool} timed out after {timeout}s",
+                })
+                raise TimeoutError(
+                    f"level {level} {tool} timed out after {timeout}s; log {log_path}"
+                )
+            if rc != 0:
+                _append_event(job_id, {
+                    "kind": "event", "level": "error", "phase": tool, "status": "failed",
+                    "gci_level": level, "source_sha256": source_sha, "rc": rc,
+                    "elapsed_s": elapsed, "log": str(log_path),
+                    "message": f"level {level} {tool} failed rc={rc}; log {log_path}",
+                })
+                raise RuntimeError(f"level {level} {tool} failed rc={rc}; log {log_path}")
+            emit_tool(level, tool, "finished", f"level {level} {tool} finished rc=0",
+                      rc=0, elapsed_s=elapsed, log=str(log_path))
+
+        for level in (1, 2, 3):
+            case_dir = job_dir / f"level-{level}"
+            manifest = gci_stl.build_stl_gci_case(
+                case_dir,
+                source_bytes,
+                filename,
+                units,
+                spec,
+                level=level,
+                iterations=iterations,
+                turbulence=reference.get("turbulence", "kOmegaSST"),
+                wall_layers=bool(reference.get("wall_layers", False)),
+            )
+            domain_volume = float(manifest["domain_volume_m3"])
+            emit_tool(level, "build", "finished", f"level {level} case generated",
+                      case_dir=str(case_dir), planned_cells=manifest["planned_cells"])
+            level_started = time.time()
+            run_tool(
+                level, "blockMesh", ["blockMesh", "-case", str(case_dir)],
+                int(_env_number("FOIL_STL_BLOCKMESH_TIMEOUT", _env_number("FOIL_BLOCKMESH_TIMEOUT", 180))),
+                "log.blockMesh",
+            )
+            if (case_dir / "system" / "surfaceFeatureExtractDict").is_file():
+                run_tool(
+                    level, "surfaceFeatureExtract",
+                    ["surfaceFeatureExtract", "-case", str(case_dir)],
+                    int(_env_number("FOIL_STL_FEATURE_TIMEOUT", 120)),
+                    "log.surfaceFeatureExtract",
+                )
+            run_tool(
+                level, "snappyHexMesh",
+                ["snappyHexMesh", "-case", str(case_dir), "-overwrite"],
+                int(_env_number("FOIL_STL_SNAPPY_TIMEOUT", _env_number("FOIL_SNAPPY_TIMEOUT", 1200))),
+                "log.snappyHexMesh",
+            )
+            run_tool(
+                level, "checkMesh",
+                ["checkMesh", "-case", str(case_dir)],
+                int(_env_number("FOIL_STL_CHECKMESH_TIMEOUT", _env_number("FOIL_CHECKMESH_TIMEOUT", 300))),
+                "log.checkMesh",
+            )
+            check_text = (case_dir / "log.checkMesh").read_text(encoding="utf-8", errors="replace")
+            check = parse_checkmesh_log(check_text)
+            if not check["mesh_ok"] or check["cells"] <= 0:
+                raise RuntimeError(
+                    f"level {level} checkMesh gate failed: mesh_ok={check['mesh_ok']} "
+                    f"cells={check['cells']} failed_checks={check['failed_mesh_checks']}"
+                )
+            check_all = None
+            if shutil.which("checkMesh"):
+                run_tool(
+                    level, "checkMeshAll",
+                    ["checkMesh", "-case", str(case_dir), "-allGeometry", "-allTopology"],
+                    int(_env_number("FOIL_STL_CHECKMESH_TIMEOUT", _env_number("FOIL_CHECKMESH_TIMEOUT", 300))),
+                    "log.checkMeshAll",
+                )
+                check_all = parse_checkmesh_log(
+                    (case_dir / "log.checkMeshAll").read_text(encoding="utf-8", errors="replace")
+                )
+            boundary_text = (case_dir / "constant" / "polyMesh" / "boundary").read_text(
+                encoding="utf-8", errors="replace"
+            )
+            patches = parse_boundary_patches(boundary_text)
+            wall_patch = validate_wall_patch(patches, manifest.get("wall_patch", "body"))
+            run_tool(
+                level, "simpleFoam",
+                ["simpleFoam", "-case", str(case_dir)],
+                int(_env_number("FOIL_STL_SOLVER_TIMEOUT", _env_number("FOIL_GCI_SOLVER_TIMEOUT", 1800))),
+                "log.simpleFoam",
+            )
+            time_dirs = [p.name for p in case_dir.iterdir() if p.is_dir() and p.name.isdigit()]
+            last_time = max(time_dirs, key=lambda value: float(value)) if time_dirs else str(iterations)
+            log_path = case_dir / "log.yPlus"
+            emit_tool(level, "yPlus", "start", f"level {level} yPlus started", log=str(log_path))
+            yp_rc, _yp_out, _yp_err = _run_tool(
+                ["simpleFoam", "-case", str(case_dir), "-postProcess", "-time", last_time, "-func", "yPlus"],
+                int(_env_number("FOIL_STL_YPLUS_TIMEOUT", _env_number("FOIL_YPLUS_TIMEOUT", 120))),
+                log_path=log_path,
+            )
+            y_plus = (
+                parse_y_plus_log(
+                    log_path.read_text(encoding="utf-8", errors="replace"), patch=wall_patch
+                )
+                if yp_rc == 0
+                else None
+            )
+            emit_tool(level, "yPlus", "finished", f"level {level} yPlus finished rc={yp_rc}",
+                      rc=yp_rc, y_plus=y_plus)
+            coefficients = summarize_force_coefficients(case_dir) or {}
+            cd = coefficients.get("Cd")
+            cl = coefficients.get("Cl")
+            coefficient_source = "forceCoeffs"
+            if cd is None or cl is None:
+                forces = summarize_forces(
+                    case_dir,
+                    reference_area_m2=reference["reference_area_m2"],
+                    speed_ms=reference["speed_ms"],
+                    density_kg_m3=reference["rho_kg_m3"],
+                ) or {}
+                cd = forces.get("drag_coefficient")
+                cl = forces.get("lift_coefficient")
+                coefficient_source = "forces"
+            if cd is None or cl is None:
+                raise RuntimeError(f"level {level} produced no force coefficients")
+            coefficient_path = find_latest_coefficient_file(case_dir)
+            drift = (
+                gci_stl.coefficient_drift(coefficient_path)
+                if coefficient_path is not None
+                else {}
+            )
+            residuals = gci_stl.parse_residual_history(
+                (case_dir / "log.simpleFoam").read_text(encoding="utf-8", errors="replace")
+            )
+            h_m = (domain_volume / float(check["cells"])) ** (1.0 / 3.0)
+            log_hashes = {
+                name: hashlib.sha256((case_dir / name).read_bytes()).hexdigest()
+                for name in (
+                    "log.blockMesh", "log.surfaceFeatureExtract", "log.snappyHexMesh",
+                    "log.checkMesh", "log.checkMeshAll", "log.simpleFoam", "log.yPlus",
+                )
+                if (case_dir / name).is_file()
+            }
+            row = {
+                "level": level,
+                "cells": check["cells"],
+                "h_m": h_m,
+                "h_basis": "actual_checkMesh_cells_and_blockMesh_domain_volume",
+                "domain_volume_m3": domain_volume,
+                "cd": float(cd),
+                "cl": float(cl),
+                "coefficient_source": coefficient_source,
+                "mesh_ok": check["mesh_ok"],
+                "checkmesh": check,
+                "checkmesh_all_advisory": check_all,
+                "boundary_patches": patches,
+                "wall_patch": wall_patch,
+                "patches": sorted(patches),
+                "iterations": iterations,
+                "elapsed_s": round(time.time() - level_started, 1),
+                "y_plus": y_plus,
+                "residuals": residuals,
+                "coefficient_drift": drift,
+                "log_hashes": log_hashes,
+                "source_sha256": source_sha,
+            }
+            levels.append(row)
+            state["levels"] = list(levels)
+            (case_dir / "gci-level.json").write_text(
+                json.dumps(row, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
+            emit_tool(
+                level, "level", "finished",
+                f"level {level} finished cells={check['cells']} cd={float(cd):.5g} cl={float(cl):.5g}",
+                cells=check["cells"], h_m=h_m, cd=float(cd), cl=float(cl),
+                y_plus=y_plus,
+            )
+            _persist_job(job_id)
+
+        result = gci_stl.finalize_stl_gci(
+            source,
+            reference,
+            levels,
+            synthetic=False,
+            method=(
+                "OpenFOAM snappyHexMesh + simpleFoam arbitrary STL/OBJ GCI"
+                + (" (laminar)" if reference.get("turbulence") == "laminar" else
+                   f" ({reference.get('turbulence', 'RANS')})")
+            ),
+            note=(
+                "Geometry-driven snappyHexMesh family: fixed outer domain from source bounds, "
+                f"background block-count refinement with r={gci_stl.R}, body-box refinement level "
+                f"{reference.get('refinement_box_level', 0)}, surface refinement fixed at "
+                f"{list(gci_stl.SURFACE_REFINEMENT_LEVELS)}, feature snapping="
+                f"{reference.get('surface_features', True)}. Primary mesh gate is standard "
+                "checkMesh Mesh OK; -allGeometry/-allTopology concave cells are recorded as advisory."
+            ),
+            iterations=iterations,
+            domain_volume_m3=domain_volume,
+            limitations=[
+                "Mesh gate uses standard checkMesh Mesh OK; -allGeometry/-allTopology concave counts are "
+                "recorded as advisory (split-hex snappy transition/snap cells commonly flag there).",
+                "Wall layers are off by default; wall-function y+ may exceed 300 unless wall_layers is enabled "
+                "or a finer near-wall mesh is used.",
+                "Uploaded geometry is screening-only unless its SHA-256 matches a recorded benchmark evidence file.",
+            ],
+        )
+        result["source"] = {**source, "stored_sha256": source_sha}
+        result["reference_values"] = reference
+        result["openfoam_version"] = gci_stl.OPENFOAM_VERSION
+        result["openfoam_image"] = gci_stl.OPENFOAM_IMAGE
+        result["provenance"] = _geometry_provenance(source)
+        failures = _stl_gate_failures(levels, result)
+        result["gate_failures"] = failures
+        if failures:
+            result["status"] = "inconclusive"
+        state["result"] = result
+        state["synthetic"] = False
+        state["status"] = "completed"
+        (job_dir / "gci.json").write_text(
+            json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        _append_event(job_id, {
+            "kind": "completed", "level": "ok", "source_sha256": source_sha,
+            "result_status": result["status"],
+            "message": f"geometry GCI finished: {result['status']}",
+        })
+    except Exception as exc:
+        state["status"] = "failed"
+        state["error"] = str(exc)
+        result = {
+            "status": "failed",
+            "synthetic": False,
+            "mesh_mode": "snappyStl3d",
+            "error": str(exc),
+            "source": state.get("source"),
+            "reference_values": state.get("reference_values"),
+            "levels": state.get("levels") or [],
+            "provenance": _geometry_provenance(state.get("source") or {}),
+        }
+        state["result"] = result
+        try:
+            (job_dir / "gci.json").write_text(
+                json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
+        except OSError:
+            pass
+        _append_event(job_id, {
+            "kind": "failed", "level": "error", "source_sha256": source_sha,
+            "error": str(exc)[:2000], "message": str(exc)[:240],
+        })
+    finally:
+        state["pid"] = None
+        try:
+            _persist_job(job_id)
+        finally:
+            SOLVE_SLOTS.release()
 
 
 @app.post("/api/solve")
@@ -1055,6 +1688,12 @@ def job_status(job_id: str):
         "tool": j.get("tool"),
         "synthetic": bool(j.get("synthetic", False)),
         "study": j.get("study"),
+        "kind": j.get("kind"),
+        "mesh_mode": j.get("mesh_mode"),
+        "source": j.get("source"),
+        "reference_values": j.get("reference_values"),
+        "result": j.get("result"),
+        "levels": j.get("levels") or [],
         "progress": j.get("progress"),
         "system": j.get("system"),
         "stalled": j.get("stalled", False),

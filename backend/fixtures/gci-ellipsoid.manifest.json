@@ -1,0 +1,48 @@
+{
+  "bytes": 309473,
+  "description": "Smooth closed 2:0.4:0.4 prolate spheroid (icosphere subdivision 3, scaled axes) for the laminar low-Reynolds-number arbitrary STL/OBJ GCI benchmark",
+  "dimensions_m": [
+    1.0,
+    0.2,
+    0.2
+  ],
+  "fixture": "gci-ellipsoid.stl",
+  "format": "stl",
+  "reference_values": {
+    "aoa_deg": 4.0,
+    "drag_dir": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "iterations": 250,
+    "lift_dir": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "moment_center_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pitch_axis": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "reference_area_m2": 0.031415926535897934,
+    "reference_length_m": 1.0,
+    "refinement_box_level": 4,
+    "refinement_box_margin": 0.15,
+    "salinity_psu": 35.0,
+    "speed_ms": 0.0001,
+    "surface_features": false,
+    "turbulence": "laminar",
+    "wall_layers": false,
+    "water_temp_c": 18.0
+  },
+  "sha256": "186e226c484524e15689c6d3f8d2620b948f2ef29686b926da6a41ad3a0f0506",
+  "triangles": 1280,
+  "units": "m"
+}

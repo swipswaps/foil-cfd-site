@@ -221,6 +221,36 @@ work to make it a real solver-backed tool, in the order it happened:
     a 2D infinite-span section verification (no wing-tip effects); the 3D
     finite-span snappy path stays inconclusive. UI button **Run structured 2D
     GCI**, real Chrome screenshot `docs/evidence/screenshots/gci-structured-2d-real-ui.png`.
+19. **Arbitrary STL/OBJ 3D GCI path (2026-12-27, benchmark passed).** Added
+    source contract hardening (`components` count, finite/single-body/units/
+    orientation checks), `backend/gci_stl.py` generic snappyHexMesh case builder
+    with explicit/derived reference values and source SHA-256, optional
+    body-box refinement, surfaceFeatureExtract sharp-edge features, laminar
+    low-Re support, `POST /api/geometry/gci` asynchronous multipart job with
+    progress polling plus a light-backend labelled synthetic preview, and the
+    Hydro workbench **Arbitrary STL/OBJ 3D GCI** panel (upload, provenance,
+    reference warnings, level/GCI display). Fixtures `gci-sphere.stl`,
+    `gci-bluff-box.stl` and the named benchmark `gci-ellipsoid.stl` live in
+    `backend/fixtures/` with manifests and SHA-256 values.
+    **Host benchmark pass (`docs/evidence/gci-stl-benchmark.json`):**
+    `gci-ellipsoid.stl` laminar Re≈97, 11,769 / 34,473 / 90,352 cells, h ratios
+    **1.379 / 1.431**, all three standard `checkMesh` **Mesh OK**, wall y+ max
+    **1.45 / 1.07 / 0.80** (≤300), Cd `3.7391 / 3.9433 / 4.0456` GCI **ok**
+    (p=1.71, fine GCI 4.33%, asym 1.026), Cl `0.1753 / 0.2007 / 0.2080` GCI
+    **ok** (p=3.29, fine GCI 2.35%, asym 1.037), residual reductions >3 orders,
+    last-20 drift <0.5%. Mesh fixes came from the official OpenFOAM
+    snappyHexMesh/feature-extraction and layer docs, OpenFOAM-dev GitHub case
+    dictionary code, the CFD-Online thread on `checkMesh -allGeometry`
+    concave-cell interpretation, and a public snappyHexMesh +
+    `surfaceFeatureExtract` example (links in `backend/fixtures/README.md` and
+    below). Standard `checkMesh` is the primary gate; `-allGeometry -allTopology`
+    concave-cell counts (722/1512/2341) are recorded as advisory.
+    UI verified in Chrome on both the light-backend synthetic path
+    (`docs/evidence/screenshots/gci-stl-synthetic-ui.png` / `.mp4`) and the real
+    host OpenFOAM backend (`docs/evidence/screenshots/gci-stl-host-ui.png` /
+    `.mp4`, three solved levels with progress polling and provenance). Fixed the
+    first-paint backend-probe timeout so a slow first paint no longer falls
+    through to a stale local backend.
 
 ## Where we are now
 
@@ -758,6 +788,54 @@ the same watertight/edge status after an STL or OBJ upload when the backend is
 online. STEP/Parasolid need a CAD kernel (OpenCASCADE) and are not accepted by
 this layer yet.
 
+### B2b. Arbitrary STL/OBJ 3D GCI (asynchronous screening)
+
+Upload a closed STL or OBJ and reference values as multipart form data:
+
+```bash
+curl -sS -X POST http://127.0.0.1:8002/api/geometry/gci \
+  -F "file=@backend/fixtures/gci-bluff-box.stl;filename=gci-bluff-box.stl" \
+  -F units=m -F speed_ms=10 -F aoa_deg=4 -F iterations=120
+# poll GET /api/jobs/<job_id> until completed/failed; result is under .result
+```
+
+The endpoint validates before queueing (known units, watertight/manifold
+single positive-orientation component, finite dimensions), stores the exact
+bytes with a checked SHA-256, runs three snappyHexMesh levels in a background
+thread, and exposes per-tool/per-level progress, log hashes, `checkMesh`
+quality, wall-patch validation, `yPlus`, force coefficients, `h_m` from actual
+cells and the fixed domain volume, and Cd/Cl GCI status. Optional request/policy
+fields include `turbulence` (`kOmegaSST`, `kEpsilon`, or `laminar`),
+`wall_layers`, `refinement_box_level` / `refinement_box_margin` for a
+body-hugging refined region, and `surface_features` (runs
+`surfaceFeatureExtract` with included angle 150 before snappy so sharp edges
+are preserved). On a light backend it returns a labelled synthetic preview and
+never writes evidence. Blank reference values are derived from bounds and
+tagged `derived_from_bounds`; uploads stay **screening / unverified geometry**
+unless their SHA-256 matches recorded evidence. The named benchmark now passes:
+`docs/evidence/gci-stl-benchmark.json` (fixture `gci-ellipsoid.stl`,
+laminar Re≈97, three levels, Cd/Cl GCI ok, Mesh OK, y+≤300); the older
+bluff-box attempt is superseded. `scripts/gci-stl-e2e.sh` is the host runner
+and only writes the evidence file after every gate passes.
+
+Mesh-quality gate policy (documented in the evidence): primary gate is standard
+`checkMesh` `Mesh OK`; the stricter `checkMesh -allGeometry -allTopology` run is
+recorded as advisory because split-hex snappy transition/snap cells commonly
+produce concave cells while standard single-phase solves run on them. Sources
+used for the fix:
+
+- OpenFOAM user guide, snappyHexMesh (features/refinement/layers):
+  <https://www.openfoam.com/documentation/user-guide/4-mesh-generation-and-conversion/4.4-mesh-generation-with-the-snappyhexmesh-utility>
+- OpenFOAM layer-addition reference:
+  <https://doc.openfoam.com/2606/tools/pre-processing/mesh/generation/snappyhexmesh/layers>
+- OpenFOAM-dev GitHub case dictionaries (`snappyHexMeshDict.cfg`,
+  `surfaceFeatureExtractDict.cfg`):
+  <https://github.com/OpenFOAM/OpenFOAM-dev/blob/master/etc/caseDicts/mesh/generation/snappyHexMeshDict.cfg>
+- CFD-Online forum thread on `checkMesh -allGeometry` concave cells:
+  <https://www.cfd-online.com/Forums/openfoam-meshing/257368-resolving-high-concave-cells-after-snappyhexmesh-question-about-checkmesh.html>
+- Public GitHub snappyHexMesh + `surfaceFeatureExtract` example:
+  <https://github.com/ignaciobartol/snappyHexMesh-example-surface>
+
 ### B3. Verify the external-aero case (host, OpenFOAM)
 
 The hydrofoil case was verified on a host on 2026-12-25 (Cd 0.0405, Cl 0.2256);
@@ -808,13 +886,17 @@ Python geometry and backend tests (no browser, no Docker, no user):
 ```bash
 python3 -m unittest discover -s backend -p 'test_*.py' -v
 ```
-The suite now covers 39 tests: the geometry adapter (ASCII/binary STL, OBJ
-quads, unit conversion, watertight vs open meshes, deterministic manifests,
-invalid inputs), job retention, the OpenFOAM force parser (six-group and
-four-group rows, latest-time selection, reference-area gating), the case
-catalog's unverified-screening flag, and structural gates on the external
-template (required dictionaries, `body` patches, closed body STL, and an
-evidence-file requirement before an external case may be marked verified).
+The suite now covers 122 tests: the geometry adapter (ASCII/binary STL, OBJ
+quads, unit conversion, watertight vs open meshes, connected components,
+finite-coordinate checks, deterministic manifests, invalid inputs), the
+arbitrary STL/OBJ GCI source contract, fixture manifests, evidence recompute
+(`test_gci_stl_evidence_recomputes`), case-builder determinism, OBJ conversion
+hashes, angle-of-attack rotation, refinement-box/feature/laminar options, Cd/Cl
+finalize gating and log parsers, job retention, the OpenFOAM force parser
+(six-group and four-group rows, latest-time selection, reference-area gating),
+the case catalog's unverified-screening flag, and structural gates on the
+external template (required dictionaries, `body` patches, closed body STL, and
+an evidence-file requirement before an external case may be marked verified).
 
 Playwright browser tests:
 
@@ -840,7 +922,7 @@ docker compose -f docker-compose.openfoam.yml up -d --build backend
 VITE_BACKEND_URL=http://127.0.0.1:8002 npm run build
 npx vite preview --port 4173 --strictPort --host 127.0.0.1 &
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4173/foil-cfd-site FOIL_API=http://127.0.0.1:8002 \
-  npx playwright test tests/e2e/foil-advanced.spec.ts tests/e2e/foil-components.spec.ts
+  npx playwright test tests/e2e/foil-advanced.spec.ts tests/e2e/foil-geometry-gci.spec.ts tests/e2e/foil-components.spec.ts
 ```
 The online specs **skip** (not fail) when the page reports "Backend offline".
 

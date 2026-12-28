@@ -10,7 +10,9 @@ import math
 import struct
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import geometry_adapter
 from geometry_adapter import GeometryError, inspect_mesh_bytes
 
 CUBE_FACES = [
@@ -73,6 +75,7 @@ class GeometryAdapterTest(unittest.TestCase):
         self.assertEqual(manifest["nonmanifold_edges"], 0)
         self.assertEqual(manifest["inconsistent_edges"], 0)
         self.assertEqual(manifest["degenerate_triangles"], 0)
+        self.assertEqual(manifest["components"], 1)
         self.assertAlmostEqual(manifest["volume"], 1.0, places=6)
         self.assertAlmostEqual(manifest["surface_area"], 6.0, places=6)
         self.assertEqual(manifest["dimensions"], [1.0, 1.0, 1.0])
@@ -129,12 +132,58 @@ class GeometryAdapterTest(unittest.TestCase):
         self.assert_cube(manifest)
         self.assertAlmostEqual(manifest["volume_m3"], 1e-9, places=18)
 
+    def test_committed_gci_sphere_fixture(self):
+        fixture = Path(__file__).with_name("fixtures") / "gci-sphere.stl"
+        manifest = inspect_mesh_bytes(fixture.read_bytes(), fixture.name, "m")
+        self.assertEqual(manifest["vertices"], 162)
+        self.assertEqual(manifest["triangles"], 320)
+        self.assertTrue(manifest["watertight"])
+        self.assertEqual(manifest["components"], 1)
+        self.assertEqual(manifest["orientation"], "positive")
+        self.assertAlmostEqual(manifest["dimensions"][0], 0.1, places=6)
+        self.assertAlmostEqual(manifest["volume_m3"], 4.0 / 3.0 * math.pi * 0.05 ** 3, delta=2e-5)
+
     def test_manifest_is_deterministic(self):
         data = ascii_stl(CUBE_FACES)
         first = inspect_mesh_bytes(data, "cube.stl")
         second = inspect_mesh_bytes(data, "cube.stl")
         self.assertEqual(first, second)
         self.assertFalse(math.isnan(first["volume"]))
+
+    def test_disconnected_closed_shells_report_two_components(self):
+        shifted = []
+        for a, b, c in CUBE_FACES:
+            shifted.append((a, b, c))
+            shifted.append(tuple((x + 3, y, z) for x, y, z in (a, b, c)))
+        manifest = inspect_mesh_bytes(ascii_stl(shifted), "two-cubes.stl")
+        self.assertTrue(manifest["watertight"])
+        self.assertEqual(manifest["components"], 2)
+        self.assertEqual(manifest["orientation"], "positive")
+
+    def test_negative_orientation_is_reported(self):
+        flipped = [(a, c, b) for a, b, c in CUBE_FACES]
+        manifest = inspect_mesh_bytes(ascii_stl(flipped), "flipped.stl")
+        self.assertTrue(manifest["watertight"])
+        self.assertEqual(manifest["components"], 1)
+        self.assertEqual(manifest["orientation"], "negative")
+
+    def test_non_finite_coordinates_rejected(self):
+        data = ascii_stl(CUBE_FACES).replace(
+            b"vertex 0 0 0", b"vertex nan 0 0", 1
+        )
+        with self.assertRaises(GeometryError):
+            inspect_mesh_bytes(data, "nan.stl")
+        data_inf = ascii_stl(CUBE_FACES).replace(
+            b"vertex 0 0 0", b"vertex inf 0 0", 1
+        )
+        with self.assertRaises(GeometryError):
+            inspect_mesh_bytes(data_inf, "inf.stl")
+
+    def test_oversize_input_rejected_with_patched_limit(self):
+        data = ascii_stl(CUBE_FACES)
+        with mock.patch.object(geometry_adapter, "MAX_BYTES", len(data) - 1):
+            with self.assertRaises(GeometryError):
+                inspect_mesh_bytes(data, "cube.stl")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
 **Scope.** Real Google Chrome (SwiftShader WebGL), desktop 1440×900 and phone 390×844 viewports, the local same-origin server, and the light backend in CI. The full OpenFOAM backend is verified separately by `scripts/record-study-demo.sh` and `docs/evidence/external-case-hydrofoil.json`.
 
 **Where it runs.**
-- CI: `.github/workflows/deploy.yml` → `Run advanced e2e` includes `tests/e2e/foil-ux-audit.spec.ts`.
+- CI: `.github/workflows/deploy.yml` → `Run advanced e2e` includes `tests/e2e/foil-ux-audit.spec.ts` and `tests/e2e/foil-geometry-gci.spec.ts`.
 - Artifacts: `Upload CI UX audit artifacts` runs immediately after `Run advanced e2e` and saves `test-results/**/ux-audit/*.png` plus `video.webm` at 1280×800 before the offline suite cleans `test-results`; `Upload Playwright report` saves the combined report.
 - Committed evidence: `public/media/foil-cfd-ux-audit.mp4` (1280×800, h264), `public/media/foil-cfd-ux-audit.png`, and ten `docs/evidence/screenshots/ux-audit-*.png`.
 
@@ -39,6 +39,51 @@ bash scripts/record-ux-audit.sh
 `scripts/record-ux-audit.sh` runs the exact CI test with `--retries=0`, copies the ten screenshots to `docs/evidence/screenshots/ux-audit-*.png`, and converts the Playwright WebM recording to `public/media/foil-cfd-ux-audit.mp4` plus its poster with `ffmpeg` (`libopenh264`). For local recording against the light preview backend, run a `serve_local.py` instance with `--api http://127.0.0.1:8005` and pass its URL as `PLAYWRIGHT_BASE_URL`.
 
 Measured 2026-12-25 in Chrome 159 with SwiftShader: `1 passed`, axe violations `[]` on both pages, phone overflow `0 px`, console errors `[]`; MP4 2,116,190 bytes, 1280×800, 293.76 s. Logs: `logs/ux-closeout/foil-cfd-2026-12-24/live-backend/ux-audit-*.log` in the harness repository. Host GCI evidence: `docs/evidence/hydrofoil-gci-real.json` (inconclusive at 150 iterations), `docs/evidence/hydrofoil-gci-real-v2.json` (better-scaled 120 iterations, also inconclusive), `docs/evidence/hydrofoil-gci-real-v3.json` (kOmegaSST blended wall functions, 100 iterations, body y+ averages 1302 / 1027 / 877, inconclusive), `docs/evidence/hydrofoil-gci-real-v4.json` (5 prism layers + kEpsilon, 42k/73k/120k cells, y+ averages 176 / 97 / 81, Mesh OK; GCI still inconclusive: p=5.33/GCI 20.7%/ratio 0.808, Cl oscillatory), `docs/evidence/hydrofoil-gci-real-v5.json` (0.0015 m first layer, ~99% face coverage, 44,314 / 72,921 / 123,514 cells, Mesh OK, y+ averages 341 / 330 / 314, GCI still inconclusive; real UI screenshot `docs/evidence/screenshots/gci-v5-real-ui.png`), and `docs/evidence/hydrofoil-gci-real-v6.json` (finer 54/62/70-block family, 1.3 mm first layer, 123,696 / 178,646 / 250,033 cells, 99.6-99.9% coverage, all Mesh OK, body-average y+ 269 / 264 / 277 under 300, avg/max UI + local-max warning verified in Chrome `docs/evidence/screenshots/gci-v6-real-ui.png`; GCI still inconclusive); host parametric solve evidence: `docs/evidence/parametric-hydrofoil-solve.json` (64,160 cells, Cd 0.0519, Cl 0.3834 at 60 iterations).
+
+## Arbitrary STL/OBJ GCI spec (2026-12-27)
+
+`tests/e2e/foil-geometry-gci.spec.ts` adds two real-Chrome checks alongside
+`UX-AUDIT-001`:
+
+- **API:** `POST /api/geometry/gci` rejects an empty/open mesh and unknown units
+  with HTTP 400, accepts a multipart upload of `backend/fixtures/gci-bluff-box.stl`,
+  returns a queued job whose source SHA-256 matches the fixture, polls
+  `GET /api/jobs/{job_id}` to completion, and verifies `kind=geometry-gci`,
+  `mesh_mode=snappyStl3d`, `provenance.label = screening / unverified geometry`,
+  and a labelled synthetic preview when the backend has no OpenFOAM
+  (`solver_available=false`, the CI light backend); a host OpenFOAM backend
+  returns `synthetic=false`.
+- **UI + accessibility:** on `hydro.html` at step **Solver & report**, upload
+  the bluff-box STL through the **Arbitrary STL/OBJ 3D GCI** panel, assert the
+  watertight/48-triangle/orientation/units/SHA provenance line, run it, poll to
+  a `GCI COMPLETE|GCI INCONCLUSIVE|FAILED` result, assert the provenance badge
+  `screening / unverified geometry` and `source sha256:` line, screenshot
+  `geometry-gci-result.png` under `test-results/.../geometry-gci/`, run axe-core
+  scoped to `.hydro-stl-gci-panel` (zero serious/critical), and assert zero
+  non-benign console/page errors. Video is forced on and converted for
+  `docs/evidence/screenshots/gci-stl-synthetic-ui.mp4` (+ `.png`).
+
+Measured locally on 2026-12-27 in Chrome 159:
+
+- **Light backend:** `4 passed (1.1m)` — STL API poll, closed OBJ multipart
+  acceptance (materially converted and tagged `format: obj`; light synthetic
+  preview), recorded ellipsoid fixture provenance `verified benchmark fixture`
+  (matching `docs/evidence/gci-stl-benchmark.json` SHA), and the browser UI
+  upload/poll/provenance/axe flow; synthetic screenshot and MP4 written.
+- **Host OpenFOAM backend:** `2 passed, 2 skipped (6.4m)` — the API test and
+  the UI browser test both ran a real three-level `snappyHexMesh` +
+  `simpleFoam` job to completion (the two light-only tests skip by design on a
+  solver host), polled progress, rendered three mesh-level rows with `Mesh OK`,
+  provenance `screening / unverified geometry`, gate failures, axe clean, zero
+  non-benign console errors; host screenshot/MP4 at
+  `docs/evidence/screenshots/gci-stl-host-ui.png` / `.mp4`. The host probe fix
+  gives the first loopback/private backend candidate the 10 s first-paint grace
+  so a busy first paint cannot silently fall through to a stale backend on
+  another port.
+
+The named benchmark now passes: `docs/evidence/gci-stl-benchmark.json`
+(`gci-ellipsoid.stl`, laminar Re≈97, Cd/Cl GCI ok, Mesh OK, y+≤300);
+the earlier bluff-box inconclusive attempt is superseded.
 
 ## What will fail
 

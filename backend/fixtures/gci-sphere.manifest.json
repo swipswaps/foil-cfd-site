@@ -1,0 +1,39 @@
+{
+  "bytes": 77315,
+  "description": "Closed manifold icosphere (subdivisions=2) for arbitrary STL/OBJ GCI validation",
+  "fixture": "gci-sphere.stl",
+  "format": "stl",
+  "radius_m": 0.05,
+  "reference_values": {
+    "aoa_deg": 0.0,
+    "drag_dir": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "iterations": 200,
+    "lift_dir": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "moment_center_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pitch_axis": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "reference_area_m2": 0.007853981633974483,
+    "reference_length_m": 0.1,
+    "salinity_psu": 35.0,
+    "speed_ms": 10.0,
+    "water_temp_c": 18.0
+  },
+  "sha256": "d5ebdc729902ee5fa509ba850465d4d3a96a6ce676d5df4d550ccb88bd9fdb92",
+  "subdivisions": 2,
+  "units": "m"
+}

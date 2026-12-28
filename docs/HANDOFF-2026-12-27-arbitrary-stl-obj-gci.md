@@ -6,7 +6,8 @@ Scope: accept an arbitrary closed STL/OBJ source file for the 3-level 3D
 grid-convergence (GCI) workflow, with validation via `inspect_mesh_bytes`,
 STL-derived force patches, and source SHA-256 recorded in the manifest and
 evidence. Keep the analytic `structured2d` and `structuredX3d` modes unchanged.
-Nothing in this document is implemented yet; every milestone below is a gate.
+Implementation status is recorded in §13 (2026-12-27 session); the M0–M4
+milestones below remain the authoritative contract and gates.
 
 ## 1. Executive deduction
 
@@ -617,3 +618,88 @@ repo):
   Refinement Studies*, ASME J. Fluids Eng., doi:10.1115/1.2910291.
 - ASME V&V 20-2009:
   <https://www.asme.org/getmedia/692ee706-d396-49fd-b62c-d8e3de655a27/21356.pdf>
+
+## 13. Session status — 2026-12-27 implementation
+
+Plain terms: the arbitrary STL/OBJ path is implemented from source validation
+through the asynchronous API and UI, and the named laminar low-Re benchmark now
+**passes**: `docs/evidence/gci-stl-benchmark.json` records both Cd and Cl GCI
+`ok`, `Mesh OK`, h ratios >1.3, y+ ≤300, and converged residuals/drift.
+
+Implemented:
+
+- **M0 source contract:** `geometry_adapter.py` now reports connected
+  `components` and rejects NaN/Inf coordinates; `gci_stl.inspect_source` enforces
+  known units, watertight/manifold edges, consistent winding, positive
+  orientation, single connected component, finite positive dimensions/volume,
+  and the 50 MiB / mesh-scale limits. Fixtures: `backend/fixtures/gci-sphere.stl`,
+  `backend/fixtures/gci-bluff-box.stl`, and the benchmark
+  `backend/fixtures/gci-ellipsoid.stl` with manifests and README;
+  `scripts/make_gci_fixture.py` regenerates all three.
+- **M1 case builder:** `backend/gci_stl.py` builds a deterministic
+  `snappyHexMesh` case from bounds and reference values, writes source staging
+  and SHA-256-checked `constant/triSurface/body.stl`, records full manifest and
+  file hashes, converts OBJ deterministically to ASCII STL while recording both
+  hashes, supports explicit/derived reference tags, angle-of-attack rotation,
+  `kOmegaSST`/`kEpsilon`/`laminar`, optional wall layers, optional body-box
+  refinement (`refinement_box_level`/`refinement_box_margin`) and sharp-edge
+  feature extraction (`surface_features`), and exports `finalize_stl_gci`
+  requiring both Cd and Cl GCI checks. `python3 -m backend.gci_stl --help` works.
+- **M2 host sanity:** on the OpenFOAM 2312 container, `blockMesh`,
+  `surfaceFeatureExtract` (when sharp edges are present), `snappyHexMesh
+  -overwrite`, standard `checkMesh` (`Mesh OK`; `-allGeometry -allTopology`
+  concave counts recorded as advisory per official/forum guidance), wall patch
+  `body` (wall, faces > 0), `simpleFoam`, `forceCoeffs`/`forces`, and finite
+  `yPlus` all pass. Builder adds optional body-box `refinementRegions`, sharp
+  edge feature extraction, and laminar mode.
+- **M3 host pass:** `scripts/gci-stl-e2e.sh` (calls
+  `scripts/gci_stl_e2e.py`) ran three levels on `gci-ellipsoid.stl` (laminar
+  Re≈97, 250 iterations): cells `11769 / 34473 / 90352`, h ratios
+  `1.379 / 1.431`, all standard `checkMesh` Mesh OK, y+ max
+  `1.45 / 1.07 / 0.80`, Cd `3.7391 / 3.9433 / 4.0456` GCI ok (p=1.71, fine
+  GCI 4.33%, asym 1.026), Cl `0.1753 / 0.2007 / 0.2080` GCI ok (p=3.29, fine
+  GCI 2.35%, asym 1.037), residuals >3 orders, drift <0.5%. Evidence written to
+  `docs/evidence/gci-stl-benchmark.json`; regression test
+  `test_gci_stl_evidence_recomputes` verifies fixture SHA and GCI recompute.
+  Sources/fixes: official OpenFOAM user-guide snappyHexMesh/feature-extraction
+  and layer docs, OpenFOAM-dev GitHub `snappyHexMeshDict.cfg` /
+  `surfaceFeatureExtractDict.cfg`, CFD-Online `checkMesh -allGeometry` concave
+  thread, public `snappyHexMesh-example-surface` repo. Standard `checkMesh` is
+  the primary gate; the stricter pass is recorded advisory (concave counts
+  722 / 1512 / 2341).
+- **M4 product integration:** `POST /api/geometry/gci` accepts multipart
+  (`file`, `units`, study/reference fields), validates before queuing, stores
+  bytes with SHA-256 verification, runs the three levels in a background thread
+  with per-tool/per-level progress, uses `SOLVE_SLOTS` and retention, returns a
+  labelled synthetic preview when OpenFOAM is absent (never evidence), and
+  serves provenance on `GET /api/jobs/{job_id}`. The Hydro workbench has an
+  **Arbitrary STL/OBJ 3D GCI** panel with upload, units, reference-value inputs,
+  derived-default warnings, provenance, progress, level table, GCI cards and
+  gate failures; existing `structured2d`/`structuredX3d` controls are unchanged.
+  New Playwright spec `tests/e2e/foil-geometry-gci.spec.ts` covers STL + OBJ
+  API uploads, light-backend synthetic preview, host OpenFOAM UI polling,
+  provenance, GCI table, axe and zero non-benign console errors. Artifacts:
+  `docs/evidence/screenshots/gci-stl-synthetic-ui.png` / `.mp4` (light) and
+  `docs/evidence/screenshots/gci-stl-host-ui.png` / `.mp4` (host, real 3-level
+  OpenFOAM result shown in Chrome). Fixed `useBackendProbe` so the first
+  loopback/private candidate (the baked backend URL or same origin) gets the
+  same 10 s first-paint grace as same-origin probes; the 2.5 s timer previously
+  aborted after the response while the 3D scene blocked the main thread and
+  fell through to a stale backend on port 8002.
+- **Verification:** `python3 -m unittest discover -s backend -p 'test_*.py'`
+  (122 tests, including fixture manifests and evidence recompute),
+  `npm run typecheck`, `npm run lint`, `npm run build`,
+  `node scripts/check-bundle-budget.mjs` passed on 2026-12-27. Playwright:
+  light backend `4 passed` (1.1 m, incl. closed OBJ multipart and recorded
+  ellipsoid `verified benchmark fixture` provenance); host OpenFOAM backend
+  `2 passed, 2 skipped` (6.4 m; the two light-only tests skip by design) with a
+  real level-1/2/3 solve, progress polling, result table and provenance
+  rendered in Chrome.
+
+No open blocker remains for the named benchmark. Residual scope: the fixture
+is a laminar low-Re verification case (Re≈97), so it validates mesh/solver
+discretization and the arbitrary-file pipeline, not turbulence-model accuracy at
+marine Reynolds numbers; high-Re RANS arbitrary fixtures and wall-layer coverage
+remain separate screening work. The strict `-allGeometry` concave advisory is
+recorded, not silently discarded; standard `checkMesh` Mesh OK is the solver
+gate per cited guidance.

@@ -45,6 +45,7 @@ import {
   type PhysicsInputs,
   type ScreenStatus,
 } from '../lib/physicsScreens';
+import { GeometryGciPanel } from '../components/GeometryGciPanel';
 
 type HydroParams = HydroInputs;
 
@@ -764,6 +765,18 @@ export function HydroApp() {
                   </div>
                 )}
               </div>
+              <GeometryGciPanel
+                backendOrigin={backend.backendOrigin || null}
+                backendOnline={backend.status === 'online'}
+                solverAvailable={backend.solverAvailable}
+                defaultStudy={{
+                  speed_ms: gciSpec.speed_ms,
+                  aoa_deg: gciSpec.aoa_deg,
+                  water_temp_c: gciSpec.water_temp_c,
+                  salinity_psu: gciSpec.salinity_psu,
+                  iterations: 200,
+                }}
+              />
               <details style={{ background: '#061320', border: '1px solid #16324F', borderRadius: '8px', padding: '0.75rem 1rem', fontSize: '0.84rem' }}>
                 <summary style={{ cursor: 'pointer', color: '#38BDF8', fontWeight: 600 }}>Assumptions ledger</summary>
                 <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '0.5rem' }}>
