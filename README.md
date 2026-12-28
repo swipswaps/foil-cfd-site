@@ -24,7 +24,7 @@ Five recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still t
   case, run simpleFoam, then read the probe, the solved Cp chart, and the
   screening card.
 - **Guide tour (14 s)** — the in-app "How to use every tool" guide and its filter.
-- **3DBenchy arbitrary STL end-to-end (17.8 min host OpenFOAM run, 836 KB MP4)** —
+- **3DBenchy arbitrary STL end-to-end (17.8 min host OpenFOAM run, 695 s / 25.5 MB MP4)** —
   browser upload of the public-domain 3DBenchy model, geometry validation,
   low-Re laminar screening configuration, asynchronous 3-level snappyHexMesh +
   simpleFoam run, progress polling, and result/GCI/provenance table. Full
@@ -38,10 +38,16 @@ also linked from the in-app guide.
 ## 3DBenchy end-to-end arbitrary STL walkthrough (computer use)
 
 Full MP4: [`public/media/foil-cfd-3dbenchy-e2e.mp4`](public/media/foil-cfd-3dbenchy-e2e.mp4)
-(1280 px wide, 17.8 min host OpenFOAM run). It was captured by the Playwright/Chrome
+(1280×800 MPEG-4 Part 2 Simple Profile, 5 fps, 695 s, 25.5 MB; recorded from the
+17.8 min host OpenFOAM run). It was captured by the Playwright/Chrome
 spec [`tests/e2e/foil-benchy-walkthrough.spec.ts`](tests/e2e/foil-benchy-walkthrough.spec.ts)
 with real Chrome, video recording on, axe-core accessibility checks, and
-zero non-benign console errors.
+zero non-benign console errors. The original WebM recording is retained under
+the Playwright output directory during a run; the published MP4 is a complete
+VLC-compatible encode (verified with a full `ffmpeg` decode, frame checks, and
+VLC decode without the `buffer deadlock prevented` error). The earlier 1.2 MB
+H.264 file was an incomplete encode truncated by the shell timeout; it is
+replaced by this complete file.
 
 ### Model provenance and preparation
 
