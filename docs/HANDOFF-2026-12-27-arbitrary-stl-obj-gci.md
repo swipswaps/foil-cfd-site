@@ -699,15 +699,27 @@ Implemented:
   non-metre STL/OBJ sources to metres for OpenFOAM while preserving the exact
   original bytes/hash under `source/`. README has the full step-by-step at
   `README.md` § "3DBenchy end-to-end arbitrary STL walkthrough (computer use)".
+- **Exhaustive browser/API hardening (2026-12-28):** invalid open/corrupt
+  uploads are blocked with a disabled Run button and explicit error; reference
+  field errors, unsupported formats, missing file/units, non-finite/parallel
+  vectors and bad turbulence/refinement options return HTTP 400; simulated
+  backend 503 shows an error and re-enables Run; units change clears stale
+  results; verified-fixture and OBJ uploads work in the browser on the light
+  backend; host STL UI run keeps 3-level real result and a11y clean. Finite-wing
+  audit found and fixed flow-case `endTime`/iterations, `rho rhoInf`, missing
+  field patches/braces, missing `div((nuEff*...))` and Cd+Cl finalize/evidence
+  gating; its blockMesh topology still fails host checkMesh (defaultFaces,
+  multiple regions), so finite-wing evidence remains absent honestly.
 - **Verification:** `python3 -m unittest discover -s backend -p 'test_*.py'`
-  (124 tests, including fixture manifests, non-metre unit scaling, evidence
-  recompute), `npm run typecheck`, `npm run lint`, `npm run build`,
-  `node scripts/check-bundle-budget.mjs` passed on 2026-12-27. Playwright:
-  light backend `4 passed` (1.1 m, incl. closed OBJ multipart and recorded
-  ellipsoid `verified benchmark fixture` provenance); host OpenFOAM backend
-  `2 passed, 2 skipped` (6.4 m; the two light-only tests skip by design) with a
-  real level-1/2/3 solve, progress polling, result table and provenance
-  rendered in Chrome.
+  (128 tests, including fixture manifests, non-metre unit scaling, evidence
+  recompute, laminar/box/features, finite-wing flow-case coverage, both-Cd/Cl
+  finalize), `npm run typecheck`, `npm run lint`, `npm run build`,
+  `node scripts/check-bundle-budget.mjs` passed on 2026-12-28. Playwright:
+  light backend `8 passed` (4.0 m, incl. invalid/corrupt UI, reference error,
+  verified ellipsoid and OBJ browser flows); host OpenFOAM backend
+  `5 passed, 3 skipped` (6.4 m; light-only tests skip by design) with a real
+  level-1/2/3 solve, progress polling, result table and provenance in Chrome,
+  plus simulated backend rejection.
 
 No open blocker remains for the named benchmark. Residual scope: the fixture
 is a laminar low-Re verification case (Re≈97), so it validates mesh/solver

@@ -120,39 +120,53 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<GeometryGciResult | null>(null);
   const pollToken = useRef(0);
+  const inspectToken = useRef(0);
 
-  useEffect(() => () => { pollToken.current += 1; }, []);
+  useEffect(() => () => { pollToken.current += 1; inspectToken.current += 1; }, []);
 
   const runInspect = async (selected: File | null, selectedUnits: string) => {
+    const token = ++inspectToken.current;
     setManifest(null);
     setInspectError(null);
-    if (!selected) return;
+    if (!selected) {
+      setInspecting(false);
+      return;
+    }
     if (!backendOrigin) {
       setInspectError('Connect a backend to validate the uploaded geometry.');
+      setInspecting(false);
       return;
     }
     setInspecting(true);
     try {
       const data = await inspectGeometry(selected, backendOrigin, selectedUnits);
+      if (inspectToken.current !== token) return;
       setManifest(data);
     } catch (err) {
+      if (inspectToken.current !== token) return;
       setInspectError(err instanceof Error ? err.message : 'Geometry inspection failed.');
     } finally {
-      setInspecting(false);
+      if (inspectToken.current === token) setInspecting(false);
     }
   };
 
-  const onFile = (selected: File | null) => {
+  const clearRunState = () => {
     pollToken.current += 1;
-    setFile(selected);
+    setRunning(false);
     setResult(null);
     setError(null);
     setProgress(null);
     setEvents([]);
+  };
+
+  const onFile = (selected: File | null) => {
+    clearRunState();
+    setFile(selected);
     runInspect(selected, units);
   };
 
   const onUnits = (value: string) => {
+    clearRunState();
     setUnits(value);
     if (file) runInspect(file, value);
   };
@@ -175,6 +189,16 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
     };
   })();
 
+  const geometryInvalid = Boolean(
+    manifest && (
+      !manifest.watertight
+      || manifest.orientation === 'negative'
+      || manifest.orientation === 'zero'
+      || (manifest.components ?? 1) !== 1
+    )
+  );
+  const canRun = !running && backendOnline && Boolean(file) && !inspecting && !inspectError && Boolean(manifest) && !geometryInvalid;
+
   const runGeometryGci = async () => {
     if (!file) {
       setError('Choose a closed STL or OBJ file first.');
@@ -184,7 +208,15 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
       setError('Connect a local or remote backend before running an arbitrary-geometry GCI.');
       return;
     }
-    if (manifest && (!manifest.watertight || manifest.orientation === 'negative' || (manifest.components ?? 1) !== 1)) {
+    if (inspecting) {
+      setError('Wait for geometry validation to finish.');
+      return;
+    }
+    if (inspectError || !manifest) {
+      setError('Fix the geometry inspection error before running GCI.');
+      return;
+    }
+    if (geometryInvalid) {
       setError('Geometry must be one closed, outward-oriented component before running GCI.');
       return;
     }
@@ -288,6 +320,7 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
             type="file"
             accept=".stl,.obj"
             aria-label="Geometry file (STL or OBJ)"
+            disabled={running}
             onChange={(event) => onFile(event.target.files?.[0] ?? null)}
             style={{ background: '#0B2035', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.35rem' }}
           />
@@ -297,6 +330,7 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
           <select
             aria-label="Geometry units"
             value={units}
+            disabled={running}
             onChange={(event) => onUnits(event.target.value)}
             style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem' }}
           >
@@ -308,6 +342,7 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
           <select
             aria-label="Geometry GCI turbulence model"
             value={turbulence}
+            disabled={running}
             onChange={(event) => setTurbulence(event.target.value)}
             style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem' }}
           >
@@ -317,7 +352,7 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
           </select>
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: '#B8D8E6', paddingTop: '1.2rem' }}>
-          <input type="checkbox" checked={wallLayers} onChange={(event) => setWallLayers(event.target.checked)} />
+          <input type="checkbox" checked={wallLayers} disabled={running} onChange={(event) => setWallLayers(event.target.checked)} />
           <span>Wall layers (default off)</span>
         </label>
         <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.8rem', color: '#B8D8E6' }}>
@@ -329,12 +364,13 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
             step={1}
             aria-label="Body refinement box level"
             value={refinementBoxLevel}
+            disabled={running}
             onChange={(event) => setRefinementBoxLevel(event.target.value)}
             style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.4rem' }}
           />
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: '#B8D8E6', paddingTop: '1.2rem' }}>
-          <input type="checkbox" checked={surfaceFeatures} onChange={(event) => setSurfaceFeatures(event.target.checked)} />
+          <input type="checkbox" checked={surfaceFeatures} disabled={running} onChange={(event) => setSurfaceFeatures(event.target.checked)} />
           <span>Extract sharp surface features</span>
         </label>
       </div>
@@ -354,6 +390,11 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
           {manifest.warnings.filter((w) => !w.startsWith('units unknown')).map((warning) => (
             <div key={warning} style={{ color: '#FDE047' }}>{warning}</div>
           ))}
+          {geometryInvalid && (
+            <div role="alert" style={{ color: '#FDBA74', marginTop: '0.3rem' }}>
+              Geometry must be one closed, outward-oriented component before running GCI; fix the source in CAD and re-upload.
+            </div>
+          )}
         </div>
       )}
 
@@ -378,6 +419,7 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
               aria-label={label}
               value={value}
               placeholder={placeholder}
+              disabled={running}
               onChange={(event) => setter(event.target.value)}
               maxLength={140}
               style={{ background: '#061320', color: '#E2F4FF', border: '1px solid #1E4976', borderRadius: '6px', padding: '0.38rem 0.5rem', font: 'inherit' }}
@@ -394,8 +436,8 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
         <button
           type="button"
           onClick={runGeometryGci}
-          disabled={running || !backendOnline || !file}
-          style={{ padding: '0.5rem 0.95rem', borderRadius: '6px', background: running || !backendOnline || !file ? '#1E4976' : '#0EA5E9', color: running || !backendOnline || !file ? '#94A3B8' : '#04101D', border: 'none', font: 'inherit', fontWeight: 600, cursor: running || !backendOnline || !file ? 'not-allowed' : 'pointer', fontSize: '0.86rem' }}
+          disabled={!canRun}
+          style={{ padding: '0.5rem 0.95rem', borderRadius: '6px', background: !canRun ? '#1E4976' : '#0EA5E9', color: !canRun ? '#94A3B8' : '#04101D', border: 'none', font: 'inherit', fontWeight: 600, cursor: !canRun ? 'not-allowed' : 'pointer', fontSize: '0.86rem' }}
         >
           {running ? 'Running STL/OBJ GCI…' : 'Run STL/OBJ 3D GCI'}
         </button>

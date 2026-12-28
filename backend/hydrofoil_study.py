@@ -574,7 +574,11 @@ def finalize_gci(
     cd_gci = compute_gci(normalized_levels, "cd")
     cl_gci = compute_gci(normalized_levels, "cl")
     all_mesh_ok = all(item.get("mesh_ok", True) for item in normalized_levels)
-    status = "completed" if all_mesh_ok and cd_gci.get("status") == "ok" else "inconclusive"
+    status = (
+        "completed"
+        if all_mesh_ok and cd_gci.get("status") == "ok" and cl_gci.get("status") == "ok"
+        else "inconclusive"
+    )
     return {
         "status": status,
         "synthetic": synthetic,

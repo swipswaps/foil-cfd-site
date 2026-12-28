@@ -199,6 +199,24 @@ class GciMathTest(unittest.TestCase):
         self.assertEqual(hs.parse_y_plus_log(log), {"body_min": 268.301, "body_max": 3751.29, "body_avg": 1301.82})
         self.assertIsNone(hs.parse_y_plus_log("no y+ output"))
 
+    def test_finalize_gci_requires_both_cd_and_cl(self):
+        spec = {
+            "span_m": 0.92, "chord_m": 0.14, "aoa_deg": 4.5,
+            "speed_ms": 10.29, "water_temp_c": 18.0, "salinity_psu": 35.0,
+            "mesh_level": 2, "iterations": 800,
+        }
+        levels = [
+            {"level": 1, "cells": 4000, "h_m": 0.10, "cd": 0.050, "cl": 0.300, "mesh_ok": True},
+            {"level": 2, "cells": 8000, "h_m": 0.08, "cd": 0.046, "cl": 0.330, "mesh_ok": True},
+            {"level": 3, "cells": 16000, "h_m": 0.064, "cd": 0.044, "cl": 0.320, "mesh_ok": True},
+        ]
+        result = hs.finalize_gci(
+            spec, levels, synthetic=False, method="test", note="test", iterations=800
+        )
+        self.assertEqual(result["gci"]["cd"]["status"], "ok")
+        self.assertNotEqual(result["gci"]["cl"]["status"], "ok")
+        self.assertEqual(result["status"], "inconclusive")
+
     def test_synthetic_gci_preview_is_honestly_labelled(self):
         result = hs.synthetic_gci_response({"span_m": 0.92, "chord_m": 0.14, "aoa_deg": 4.5})
         self.assertTrue(result["synthetic"])
