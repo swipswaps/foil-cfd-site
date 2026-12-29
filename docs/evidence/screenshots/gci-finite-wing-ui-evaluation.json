@@ -1,0 +1,502 @@
+{
+  "schema_version": "foil-cfd.ui.evaluation.v1",
+  "run_id": "fwui-20261228T191915Z",
+  "mode": "finite-wing-ui-walkthrough",
+  "started_utc": "2026-12-28T19:19:15.065Z",
+  "finished_utc": "2026-12-28T19:31:02.138Z",
+  "duration_s": 707.1,
+  "status": "pass",
+  "base_url": "http://127.0.0.1:4398/foil-cfd-site",
+  "iterations_outcome": 30,
+  "iterations_override": 30,
+  "result": {
+    "status": "inconclusive",
+    "mesh_mode": "structuredX3d",
+    "synthetic": false,
+    "iterations": 30,
+    "method": "OpenFOAM finite-span 3D structured C-grid GCI (kOmegaSST)",
+    "levels": [
+      {
+        "level": 1,
+        "cells": 27216,
+        "cd": -0.0114976159,
+        "cl": -0.2673734244,
+        "mesh_ok": true,
+        "y_plus": {
+          "body_min": 26.783637,
+          "body_max": 196.60639,
+          "body_avg": 113.45864
+        },
+        "elapsed_s": 0
+      },
+      {
+        "level": 2,
+        "cells": 59742,
+        "cd": -0.011724726168666667,
+        "cl": -0.2677352998,
+        "mesh_ok": true,
+        "y_plus": {
+          "body_min": 27.44205,
+          "body_max": 189.53077,
+          "body_avg": 112.58173
+        },
+        "elapsed_s": 0
+      },
+      {
+        "level": 3,
+        "cells": 129700,
+        "cd": -0.011612934747333332,
+        "cl": -0.2794677151333333,
+        "mesh_ok": true,
+        "y_plus": {
+          "body_min": 28.796288,
+          "body_max": 177.83433,
+          "body_avg": 110.22179
+        },
+        "elapsed_s": 0
+      }
+    ],
+    "gci": {
+      "cd": {
+        "status": "inconclusive",
+        "warning": "oscillatory convergence; apparent order cannot be trusted",
+        "r21": 1.2948518238872258,
+        "r32": 1.2996262870766768,
+        "fine": -0.011612934747333332,
+        "medium": -0.011724726168666667,
+        "coarse": -0.0114976159,
+        "cells": [
+          129700,
+          59742,
+          27216
+        ],
+        "monotonic": false
+      },
+      "cl": {
+        "status": "inconclusive",
+        "warning": "could not bracket a physical apparent order",
+        "r21": 1.2948518238872258,
+        "r32": 1.2996262870766768,
+        "fine": -0.2794677151333333,
+        "medium": -0.2677352998,
+        "coarse": -0.2673734244,
+        "cells": [
+          129700,
+          59742,
+          27216
+        ],
+        "monotonic": true
+      }
+    },
+    "errors": [],
+    "evaluation": null
+  },
+  "verification": {
+    "passed": true,
+    "mp4_exists": true,
+    "mp4_path": "docs/evidence/screenshots/gci-finite-wing-ui.mp4",
+    "mp4_source": "playwright-webm",
+    "mp4": {
+      "ok": true,
+      "codec": "h264",
+      "width": 1440,
+      "height": 900,
+      "duration_s": 337.4,
+      "size_bytes": 771930
+    },
+    "webm_path": "/tmp/foil-fw-ui.gaAg2v/video/page@4d25fb509fc664d22bdebcf32c572ed8.webm",
+    "screenshots": [
+      {
+        "name": "gci-finite-wing-ui-panel.png",
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-panel.png",
+        "exists": true
+      },
+      {
+        "name": "gci-finite-wing-ui-running.png",
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-running.png",
+        "exists": true
+      },
+      {
+        "name": "gci-finite-wing-ui-result.png",
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-result.png",
+        "exists": true
+      },
+      {
+        "name": "gci-finite-wing-ui-panel-detail.png",
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-panel-detail.png",
+        "exists": true
+      },
+      {
+        "name": "gci-finite-wing-real-ui.png",
+        "path": "docs/evidence/screenshots/gci-finite-wing-real-ui.png",
+        "exists": true
+      }
+    ],
+    "screenshot_frames": 19,
+    "builtin_video_ok": true,
+    "fallback_used": false
+  },
+  "event_count": 26,
+  "error_count": 0,
+  "events": [
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:19:15.074Z",
+      "event_id": "uevt-00001",
+      "kind": "run_start",
+      "phase": "init",
+      "status": "ok",
+      "severity": "info",
+      "message": "starting finite-wing UI evidence capture",
+      "details": {
+        "base_url": "http://127.0.0.1:4398/foil-cfd-site",
+        "iterations_override": 30,
+        "headless": true,
+        "chrome_path": "/home/owner/.local/opt/chrome-for-testing-159.0.8154.112/chrome-linux64/chrome",
+        "screenshot_dir": "docs/evidence/screenshots",
+        "mp4_path": "docs/evidence/screenshots/gci-finite-wing-ui.mp4"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:19:43.680Z",
+      "event_id": "uevt-00002",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-panel.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-panel.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:19:44.184Z",
+      "event_id": "uevt-00003",
+      "kind": "api_route_override",
+      "phase": "request",
+      "status": "ok",
+      "severity": "info",
+      "message": "rewrote structuredX3d iterations to 30",
+      "details": {
+        "original_iterations": 200,
+        "requested_iterations": 30
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:19:44.489Z",
+      "event_id": "uevt-00004",
+      "kind": "run_click",
+      "phase": "ui",
+      "status": "ok",
+      "severity": "info",
+      "message": "clicked Run finite-span 3D GCI",
+      "details": {
+        "button": "Run finite‑span 3D GCI"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:19:49.712Z",
+      "event_id": "uevt-00005",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-running.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-running.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:20:08.704Z",
+      "event_id": "uevt-00006",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-02.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-02.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:20:27.422Z",
+      "event_id": "uevt-00007",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-03.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-03.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:20:46.267Z",
+      "event_id": "uevt-00008",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-04.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-04.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:21:08.182Z",
+      "event_id": "uevt-00009",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-05.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-05.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:21:33.775Z",
+      "event_id": "uevt-00010",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-06.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-06.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:21:48.012Z",
+      "event_id": "uevt-00011",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-07.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-07.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:22:04.240Z",
+      "event_id": "uevt-00012",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-08.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-08.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:22:23.615Z",
+      "event_id": "uevt-00013",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-09.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-09.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:22:46.767Z",
+      "event_id": "uevt-00014",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-10.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-10.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:23:04.666Z",
+      "event_id": "uevt-00015",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-11.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-11.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:23:26.284Z",
+      "event_id": "uevt-00016",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-12.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-12.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:23:48.942Z",
+      "event_id": "uevt-00017",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-13.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-13.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:24:07.002Z",
+      "event_id": "uevt-00018",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-14.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-14.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:24:30.526Z",
+      "event_id": "uevt-00019",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-15.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-15.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:24:50.175Z",
+      "event_id": "uevt-00020",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-progress-16.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-progress-16.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:24:52.155Z",
+      "event_id": "uevt-00021",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-result.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-result.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:24:57.276Z",
+      "event_id": "uevt-00022",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-ui-panel-detail.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-ui-panel-detail.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:24:58.915Z",
+      "event_id": "uevt-00023",
+      "kind": "screenshot",
+      "phase": "evidence",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured gci-finite-wing-real-ui.png",
+      "details": {
+        "path": "docs/evidence/screenshots/gci-finite-wing-real-ui.png"
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:24:59.056Z",
+      "event_id": "uevt-00024",
+      "kind": "result_received",
+      "phase": "ui",
+      "status": "ok",
+      "severity": "info",
+      "message": "result status=inconclusive mode=structuredX3d",
+      "details": {
+        "status": "inconclusive",
+        "mesh_mode": "structuredX3d",
+        "synthetic": false,
+        "levels": 3
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:24:59.056Z",
+      "event_id": "uevt-00025",
+      "kind": "dom_result",
+      "phase": "ui",
+      "status": "ok",
+      "severity": "info",
+      "message": "captured result DOM table rows",
+      "details": {
+        "rows": [
+          "1\t27,216\t0.0339\t-0.01150\t-0.26737\t113 / 197\tOK\t—",
+          "2\t59,742\t0.0261\t-0.01172\t-0.26774\t113 / 190\tOK\t—",
+          "3\t129,700\t0.0201\t-0.01161\t-0.27947\t110 / 178\tOK\t—"
+        ]
+      }
+    },
+    {
+      "schema_version": "foil-cfd.ui.event.v1",
+      "timestamp_utc": "2026-12-28T19:27:57.160Z",
+      "event_id": "uevt-00026",
+      "kind": "video_capture",
+      "phase": "video",
+      "status": "ok",
+      "severity": "info",
+      "message": "Playwright built-in WebM captured",
+      "details": {
+        "path": "/tmp/foil-fw-ui.gaAg2v/video/page@4d25fb509fc664d22bdebcf32c572ed8.webm",
+        "size_bytes": 47353357
+      }
+    }
+  ],
+  "errors": [],
+  "artifacts": {
+    "mp4": "docs/evidence/screenshots/gci-finite-wing-ui.mp4",
+    "screenshots": "docs/evidence/screenshots",
+    "evaluation": "docs/evidence/screenshots/gci-finite-wing-ui-evaluation.json",
+    "webm": "/tmp/foil-fw-ui.gaAg2v/video/page@4d25fb509fc664d22bdebcf32c572ed8.webm"
+  }
+}

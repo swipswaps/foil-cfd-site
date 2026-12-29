@@ -153,20 +153,93 @@ class FiniteWingCaseTest(unittest.TestCase):
 
     def test_spec_half_span_over_chord_matches_study(self):
         spec = gfw.default_spec(level=2)
-        # Physical half-span = 0.92/2 = 0.46 m (verification chord 1.0 m).
-        self.assertAlmostEqual(spec.half_span_m, 0.92 / 2.0, places=6)
-        # Same physical span expressed in study chord units (0.14 m) = 3.2857.
-        self.assertAlmostEqual(spec.half_span_m / 0.14, 0.92 / 2.0 / 0.14, places=4)
+        # Half-span in chord lengths = (0.92 / 2) / 0.14 = 3.2857 at chord 1.
+        self.assertAlmostEqual(spec.half_span_m, 0.92 / 2.0 / 0.14, places=6)
+        self.assertAlmostEqual(spec.half_span_m / spec.chord_m, 0.92 / 2.0 / 0.14, places=4)
+
+    def test_naca0012_true_thickness_ratio(self):
+        # Standard NACA 0012 max half-thickness is ~0.06c near 30% chord.
+        self.assertAlmostEqual(gfw.naca0012_thickness(0.3), 0.06, delta=0.002)
+        self.assertGreater(gfw.naca0012_thickness(0.5), 0.04)
+
+    def test_truncated_section_is_non_degenerate_for_tip_cap(self):
+        self.assertLess(gfw.SECTION_LE_FRACTION, 0.02)
+        self.assertGreaterEqual(gfw.SECTION_TE_FRACTION, 0.9)
+        self.assertGreater(
+            gfw.naca0012_thickness(gfw.SECTION_LE_FRACTION * gfw.CHORD),
+            0.0,
+        )
+        self.assertGreater(
+            gfw.naca0012_thickness(gfw.SECTION_TE_FRACTION * gfw.CHORD),
+            0.0,
+        )
+
+    def test_conformal_hgrid_block_and_patch_inventory(self):
+        dest = self._build(2)
+        man = json.loads((dest / "manifest.json").read_text())
+        text = _load(dest)
+        counts = man["counts"]
+        # 14 wing-region blocks and 15 tip-region blocks per span interval
+        # (upper/lower wall strips added around the 8/9-block H-grid base).
+        self.assertEqual(
+            len(re.findall(r"^\s*hex\s*\(", text, re.M)),
+            14 * counts["n_span"] + 15 * counts["n_tip_span"],
+        )
+        for patch in (
+            "inlet", "outlet", "wing", "wingTip", "root",
+            "farfield_top", "farfield_bottom", "farfield_tip",
+            "farfield_back", "farfield_inlet", "farfield_outlet",
+        ):
+            self.assertIn(f"    {patch}\n    {{", text, f"missing patch {patch}")
+        self.assertNotIn("defaultFaces", text)
 
     def test_manifest_required_keys(self):
         man = json.loads((self._build(2) / "manifest.json").read_text())
         required = (
             "mode", "level", "r", "counts", "estimated_cells", "h_m",
             "mesh_sha256", "spec", "topology", "patches",
+            "wall_normal_grading",
         )
         for key in required:
             self.assertIn(key, man, f"missing manifest key {key}")
         self.assertEqual(man["mode"], "structuredX3d")
+        wg = man["wall_normal_grading"]
+        self.assertTrue(wg["enabled"])
+        self.assertAlmostEqual(wg["grading"], 1.2)
+        self.assertEqual(wg["wall_layers"], 5)
+        self.assertGreater(wg["first_cell_m"], 0.0)
+        self.assertGreater(wg["layer_thickness_m"], wg["first_cell_m"])
+
+    def test_preselected_wall_grading_parameters(self):
+        spec_l1 = gfw.default_spec(level=1)
+        spec_l2 = gfw.default_spec(level=2)
+        self.assertAlmostEqual(spec_l1.wall_grading, 1.2)
+        self.assertEqual(spec_l1.wall_layers, 4)
+        self.assertAlmostEqual(spec_l1.target_yplus, 200.0)
+        l1 = gfw.wall_normal_layout(spec_l1, gfw.counts_for(spec_l1))
+        l2 = gfw.wall_normal_layout(spec_l2, gfw.counts_for(spec_l2))
+        self.assertEqual(l1["n_layers"], 4)
+        self.assertEqual(l2["n_layers"], 5)
+        self.assertGreater(l1["first_cell_m"], 0.001)
+        self.assertLess(l1["first_cell_m"], 0.01)
+        self.assertGreaterEqual(l1["outer_grading"], 1.0)
+        self.assertGreaterEqual(l2["outer_grading"], 1.0)
+        # The wall strip + outer cells must equal the original upper count.
+        counts = gfw.counts_for(spec_l1)
+        zc = gfw._zone_counts(counts)
+        self.assertEqual(l1["n_layers"] + l1["n_outer"], zc["nz_upper"])
+
+    def test_wall_strip_grading_directions(self):
+        text = _load(self._build(1))
+        gradings = [
+            tuple(float(v) for v in match.group(1).split())
+            for match in re.finditer(r"simpleGrading \(([^)]*)\)", text)
+        ]
+        # Wall strip is a subset; ensure non-unit wall grading exists in z and
+        # paired upper/lower signs are reciprocal.
+        gz_values = {round(g[2], 6) for g in gradings}
+        self.assertIn(1.2, gz_values)
+        self.assertIn(round(1.0 / 1.2, 6), gz_values)
 
     def test_flow_case_honors_iterations_and_rho_dictionary(self):
         dest = self.tmp / "flow-case"

@@ -1,0 +1,203 @@
+{
+  "schema_version": "foil-cfd.benchy-e2e.v1",
+  "workflow": "3DBenchy arbitrary STL upload -> geometry validation -> 3-level snappyHexMesh + simpleFoam GCI -> result table in real Chrome",
+  "recorded_utc": "2026-12-29T15:50:27Z",
+  "backend": {
+    "url": "http://127.0.0.1:8002",
+    "image": "foil-cfd-site-backend:openfoam",
+    "health": "online",
+    "solver_available": true,
+    "structuredX3d_schema": true
+  },
+  "frontend": {
+    "url": "http://127.0.0.1:4173/foil-cfd-site/hydro.html",
+    "build_env": "VITE_BACKEND_URL=http://127.0.0.1:8002"
+  },
+  "test": {
+    "spec": "tests/e2e/foil-benchy-walkthrough.spec.ts",
+    "command": "FOIL_API=http://127.0.0.1:8002 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4173/foil-cfd-site PLAYWRIGHT_CHROME_PATH=/home/owner/.local/opt/chrome-for-testing-159.0.8154.112/chrome-linux64/chrome bash scripts/record-benchy-e2e.sh",
+    "status": "passed",
+    "line": "1 passed (20.7 m)",
+    "test_duration_min": 20.2,
+    "non_benign_console_errors": 0,
+    "axe_serious_critical_violations": 0
+  },
+  "job": {
+    "job_id": "76d1e621-9bae-44fd-b238-eb9bbe433d44",
+    "status": "completed",
+    "result_status": "inconclusive",
+    "mesh_mode": "snappyStl3d",
+    "iterations": 20,
+    "openfoam_version": "v2312",
+    "started_utc": "2026-12-29T15:30:18.434002Z",
+    "source": {
+      "filename": "3dbenchy.stl",
+      "format": "stl",
+      "units": "mm",
+      "bytes": 11255384,
+      "triangles": 225106,
+      "vertices": 112545,
+      "watertight": true,
+      "orientation": "positive",
+      "components": 1,
+      "sha256": "3cde89693c5a12734646fcac77edfe5c68f866ae1ae4ba73bab846b4cc218a16"
+    },
+    "reference_values": {
+      "reference_length_m": 0.02,
+      "reference_area_m2": 0.002880048096,
+      "speed_ms": 0.01,
+      "aoa_deg": 4.0,
+      "water_temp_c": 18.0,
+      "salinity_psu": 35.0,
+      "iterations": 20,
+      "turbulence": "laminar",
+      "wall_layers": false,
+      "refinement_box_level": 2,
+      "surface_features": false,
+      "reference_values_source": "derived_from_bounds",
+      "derived_fields": [
+        "moment_center_m",
+        "reference_area_m2"
+      ],
+      "defaulted_fields": [
+        "drag_dir",
+        "lift_dir",
+        "pitch_axis"
+      ]
+    },
+    "levels": [
+      {
+        "level": 1,
+        "cells": 10913,
+        "h_m": 0.010298203015409377,
+        "cd": 0.30650120740000003,
+        "cl": -0.08048217121000001,
+        "y_plus": {
+          "body_min": 0.21645278,
+          "body_max": 5.0531283,
+          "body_avg": 2.1070267
+        },
+        "mesh_ok": true,
+        "elapsed_s": 37.0
+      },
+      {
+        "level": 2,
+        "cells": 28917,
+        "h_m": 0.007442035816850243,
+        "cd": 0.32447717899999995,
+        "cl": -0.08287960459999999,
+        "y_plus": {
+          "body_min": 0.12390566,
+          "body_max": 4.7229224,
+          "body_avg": 1.4495648
+        },
+        "mesh_ok": true,
+        "elapsed_s": 76.5
+      },
+      {
+        "level": 3,
+        "cells": 82779,
+        "h_m": 0.00524126488702656,
+        "cd": 0.3466850005,
+        "cl": -0.07950192750999999,
+        "y_plus": {
+          "body_min": 0.054374396,
+          "body_max": 3.6193275,
+          "body_avg": 1.0493178
+        },
+        "mesh_ok": true,
+        "elapsed_s": 196.3
+      }
+    ],
+    "h_ratios": {
+      "ok": true,
+      "r21": 1.4198930939878924,
+      "r32": 1.3837884241422496,
+      "h_coarse_m": 0.010298203015409377,
+      "h_medium_m": 0.007442035816850243,
+      "h_fine_m": 0.00524126488702656
+    },
+    "gci": {
+      "cd": {
+        "status": "inconclusive",
+        "warning": "could not bracket a physical apparent order",
+        "monotonic": true
+      },
+      "cl": {
+        "status": "inconclusive",
+        "warning": "oscillatory convergence; apparent order cannot be trusted",
+        "monotonic": false
+      }
+    },
+    "gate_failures": [
+      "Cd GCI not ok",
+      "Cl GCI not ok",
+      "level 1 cd_drift_percent=262.206% >= 0.5%",
+      "level 1 cl_drift_percent=384.368% >= 0.5%",
+      "level 1 Ux residual reduction 2.58 orders < 3",
+      "level 1 Uy residual reduction 2.04 orders < 3",
+      "level 1 Uz residual reduction 1.98 orders < 3",
+      "level 2 cd_drift_percent=487.127% >= 0.5%",
+      "level 2 cl_drift_percent=589.127% >= 0.5%",
+      "level 2 Ux residual reduction 2.53 orders < 3",
+      "level 2 Uy residual reduction 1.93 orders < 3",
+      "level 2 Uz residual reduction 1.88 orders < 3",
+      "level 2 p residual reduction 2.88 orders < 3",
+      "level 3 cd_drift_percent=800.255% >= 0.5%",
+      "level 3 cl_drift_percent=978.165% >= 0.5%",
+      "level 3 Ux residual reduction 2.51 orders < 3",
+      "level 3 Uy residual reduction 1.90 orders < 3",
+      "level 3 Uz residual reduction 1.91 orders < 3",
+      "level 3 p residual reduction 2.88 orders < 3"
+    ]
+  },
+  "artifacts": {
+    "screenshots": [
+      {
+        "path": "docs/evidence/screenshots/benchy-e2e-01-lab-solver-report.png",
+        "bytes": 174504
+      },
+      {
+        "path": "docs/evidence/screenshots/benchy-e2e-02-3dbenchy-validated.png",
+        "bytes": 180478
+      },
+      {
+        "path": "docs/evidence/screenshots/benchy-e2e-03-3dbenchy-config.png",
+        "bytes": 179834
+      },
+      {
+        "path": "docs/evidence/screenshots/benchy-e2e-04-3dbenchy-running.png",
+        "bytes": 179855
+      },
+      {
+        "path": "docs/evidence/screenshots/benchy-e2e-05-3dbenchy-result-top.png",
+        "bytes": 162995
+      },
+      {
+        "path": "docs/evidence/screenshots/benchy-e2e-06-3dbenchy-result-table.png",
+        "bytes": 153098
+      }
+    ],
+    "poster": {
+      "path": "public/media/foil-cfd-3dbenchy-e2e.png",
+      "bytes": 179834
+    },
+    "mp4": {
+      "path": "public/media/foil-cfd-3dbenchy-e2e.mp4",
+      "bytes": 26729874,
+      "codec": "mpeg4",
+      "width": 1280,
+      "height": 800,
+      "fps": 5,
+      "frames": 3681,
+      "duration_s": 736.2
+    }
+  },
+  "verification": {
+    "ffprobe_ok": true,
+    "ffmpeg_full_decode_rc": 0,
+    "screenshots_visually_reviewed": true,
+    "screenshots_expected": 6,
+    "screenshots_present": 6
+  }
+}

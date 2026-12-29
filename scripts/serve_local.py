@@ -26,6 +26,9 @@ import urllib.request
 from pathlib import Path
 
 
+PROXY_TIMEOUT = float(os.environ.get("FOIL_PROXY_TIMEOUT", "1800"))
+
+
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -64,7 +67,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if value:
                 req.add_header(key, value)
         try:
-            resp = urllib.request.urlopen(req, timeout=300)
+            resp = urllib.request.urlopen(req, timeout=PROXY_TIMEOUT)
             code, data = resp.status, resp.read()
             ctype = resp.headers.get("content-type", "application/json")
         except urllib.error.HTTPError as exc:

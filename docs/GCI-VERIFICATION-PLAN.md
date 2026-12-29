@@ -48,18 +48,63 @@ returns `inconclusive`.
   skewness 4.0177 (2 faces) failed `checkMesh`, and layer addition took >5 min
   before aborting. Explicit feature snapping is not viable with this layer stack.
 
-## Outstanding: finite-span 3D structured path audit (2026-12-28)
+## Finite-span 3D structured path: graded, M3 run inconclusive (2026-12-28/29)
 
-`backend/gci_finite_wing.py` flow-case generation was corrected (iterations
-honored in `controlDict`, `rho rhoInf`, complete field patch lists including
-`farfield_tip`, balanced dictionaries, required `div((nuEff*...))` scheme,
-Cd+Cl both required by `finalize_gci`, and pass-only evidence writing). However
-the host `blockMesh`/`checkMesh` audit still fails: the generator emits a
-`defaultFaces` patch (1652 faces) and three disconnected mesh regions; the
-wingTip/tip-cap block interfaces are not conformal. `docs/evidence/hydrofoil-gci-finite-wing.json`
-therefore remains intentionally absent until the finite-span topology is fixed
-and a real host M3 pass is run. This is separate from the now-passing arbitrary
-STL/OBJ snappy path.
+`backend/gci_finite_wing.py` emits a conformal half-wing H-grid with a wall
+normal wall strip: 14 wing-region and 15 tip-region blocks per span interval
+(8/9 base + split upper/lower strips), standard NACA 0012 thickness (`5 * t`),
+half-span `3.2857` chord lengths, small blunt LE/TE closure faces, and all 11
+field/far-field patches populated. Wall-normal grading uses the pre-selected
+`R=1.2`, `4` base layers (scales to 5/7 with level), target `y+≈200` from
+Schlichting flat-plate `Cf = 0.058 Re^-0.2`; tip-farfield stations cluster
+toward `wingTip`, and streamwise cells cluster toward the LE/TE closure faces.
+
+The full 1200-iteration M3 host pipeline completed level 1-3 on 2026-12-28/29
+(`fwgci-20261228T200404Z-369970`, 4509.7 s), standard `checkMesh` **Mesh OK**,
+one connected region, no `defaultFaces`:
+
+| Level | Cells | Max non-ortho | Max skew | `wing` y+ avg/max | `wingTip` y+ max | Cd | Cl |
+|---|---|---|---|---|---|---|---|
+| 1 | 27,216 | 29.35° | 0.347 | 111.90 / 203.29 | 119.98 | -0.030933 | -0.355273 |
+| 2 | 59,742 | 32.00° | 0.350 | 109.67 / 196.06 | 120.01 | -0.031498 | -0.354705 |
+| 3 | 129,700 | 34.48° | 0.424 | 107.77 / 185.23 | 123.18 | -0.030693 | -0.356621 |
+
+h ratios **1.2949 / 1.2996** pass; residual reduction and last-20 drift gates
+pass; y+ gate (<300) passes. Cd and Cl are non-monotonic/oscillatory, so both
+GCI gates return **inconclusive** and the run status is `inconclusive`. Primary
+`docs/evidence/hydrofoil-gci-finite-wing.json` remains absent honestly; the
+labelled attempt is `docs/evidence/hydrofoil-gci-finite-wing-attempt.json`.
+
+**Strict `checkMesh -allGeometry -allTopology` is advisory-red**: the
+wall-resolved high-aspect cells fail the determinant/interpolation-weight/
+volume-ratio checks (`Failed 3 mesh checks`, 0 concave cells). This is the
+documented wall-grading vs determinant trade-off at the current tangential
+resolution; primary gate is standard `checkMesh`, matching the arbitrary STL
+path. The strict advisory is recorded as `CHECKMESH_STRICT_FAILED` warning
+records in the pipeline's `errors.json` / `evaluation.json`, never hidden.
+
+Reusable scripts (no paste-only commands):
+- `bash scripts/gci-finite-wing-e2e.sh --mesh-only` — mesh-only matrix +
+  `events.jsonl` / `errors.json` / `evaluation.json`.
+- `bash scripts/gci-finite-wing-e2e.sh --levels 1 2 3 --iterations 1200 --resume`
+  — full host pipeline; writes `docs/evidence/hydrofoil-gci-finite-wing.json`
+  only on a real gate pass, otherwise the labelled attempt file.
+- `bash scripts/verify-finite-wing-gci.sh [--require-pass] [--ui] [root]` —
+  verifies events/errors hashes and counts, writes `evaluation-summary.json`,
+  `gci_errors.json`, `telemetry-once.jsonl`, prints verbatim
+  EVENT/ERROR/SYSTEM/APP records, and never overwrites `evaluation.json`.
+- `bash scripts/record-finite-wing-evidence.sh` — Playwright built-in WebM UI
+  walkthrough, H.264 MP4 conversion, screenshot-frame fallback and ffprobe
+  verification.
+
+Real UI evidence: `docs/evidence/screenshots/gci-finite-wing-ui.mp4`,
+`gci-finite-wing-real-ui.png` and `gci-finite-wing-ui-evaluation.json`
+(30-iteration live host demonstration; GCI inconclusive, table shows three
+Mesh OK levels and wing y+ under 300). Verified 2026-12-29 with
+`verify-finite-wing-gci.sh --ui` against the current `openfoam-fwui` image:
+UI status `pass`, 5 screenshots, H.264 1440x900 374 s MP4, 0 errors; the
+older running 8002 image lacks `structuredX3d` and returns HTTP 422.
+This is separate from the passing arbitrary STL/OBJ path.
 
 ## Implemented and passed: arbitrary STL/OBJ snappy path
 

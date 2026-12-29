@@ -8,6 +8,51 @@ mixed-content problems and solver data stays private. The viewer accepts uploade
 meshes, so the same screening surface is intended for foils, hydrofoils,
 buildings, solar arrays, tents, and vegetation, not only aerofoils.
 
+## Start here: upload any closed 3D model and run CFD
+
+1. Start the rebuilt OpenFOAM backend and serve the app on one origin:
+
+   ```bash
+   docker compose -f docker-compose.openfoam.yml up -d --build backend
+   curl -fsS http://127.0.0.1:8002/api/health
+   bash scripts/serve-local.sh --build --port 4174
+   ```
+
+   Open `http://127.0.0.1:4174/foil-cfd-site/hydro.html`; the status pill must
+   show `Live solver` / `Backend online`, not `Static demo`.
+
+2. Open **Solver & report** -> **Arbitrary STL/OBJ 3D GCI (snappyHexMesh)**.
+
+3. Set **Geometry units** for your mesh, upload a closed `.stl` or `.obj`, and
+   wait for validation. The 3DBenchy fixture
+   (`backend/fixtures/3dbenchy.stl`, units `mm`) must report:
+   `Watertight · 225106 triangles · 1 component · orientation positive · units mm · sha256 3cde89693c5a1273...`.
+
+4. Set the screening inputs (or leave reference values blank to use the
+   labelled `derived_from_bounds` defaults). The recorded 3DBenchy run uses:
+   reference length `0.02`, turbulence `laminar (low-Re)`, speed `0.01`,
+   angle of attack `4`, water `18 °C / 35 PSU`, iterations `20`, body
+   refinement level `2`, wall layers off, sharp features off.
+
+5. Press **Run STL/OBJ 3D GCI**. The browser queues an asynchronous OpenFOAM
+   job and polls all three levels (`blockMesh` -> `snappyHexMesh` ->
+   `checkMesh` -> `simpleFoam` -> `yPlus`).
+
+6. **Done means:** all three levels finish and the result table, provenance,
+   SHA-256, y+/Cd/Cl and gate list are visible. The 20-iteration 3DBenchy case
+   finishes as **`GCI INCONCLUSIVE`** (short drift/residual gates; an honest
+   screening result, not a convergence pass). The named **`GCI COMPLETE`**
+   benchmark is the separate `gci-ellipsoid.stl` run below.
+
+Latest computer-use proof (2026-12-29, rebuilt backend 8002): Playwright/Chrome
+drove upload -> validation -> 3-level solve -> result in **20.2 min** (job
+`76d1e621-9bae-44fd-b238-eb9bbe433d44`); 6 screenshots are in
+`docs/evidence/screenshots/benchy-e2e-*.png` and the 736.2 s MPEG-4 Part 2
+walkthrough is `public/media/foil-cfd-3dbenchy-e2e.mp4`. The generated MP4 is
+`mpeg4`, 1280x800, 5 fps, 3681 frames, 26,729,874 bytes, and passed a full
+`ffmpeg -v error -i ... -f null -` decode (`rc=0`). The structured run details
+are in `docs/evidence/benchy-e2e-rerun-2026-12-29.json`.
+
 ## Demo
 
 Five recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still to play the clip:
@@ -24,11 +69,12 @@ Five recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still t
   case, run simpleFoam, then read the probe, the solved Cp chart, and the
   screening card.
 - **Guide tour (14 s)** — the in-app "How to use every tool" guide and its filter.
-- **3DBenchy arbitrary STL end-to-end (17.8 min host OpenFOAM run, 695 s / 25.5 MB MP4)** —
+- **3DBenchy arbitrary STL end-to-end (2026-12-29 host OpenFOAM computer-use test, 20.2 min, 736 s / 26.7 MB MP4)** —
   browser upload of the public-domain 3DBenchy model, geometry validation,
   low-Re laminar screening configuration, asynchronous 3-level snappyHexMesh +
-  simpleFoam run, progress polling, and result/GCI/provenance table. Full
-  step-by-step screenshots and commands are below.
+  simpleFoam run, progress polling, and result/GCI/provenance table. The replay
+  ran against the rebuilt backend on 8002 (job `76d1e621-9bae-44fd-b238-eb9bbe433d44`)
+  and refreshed the screenshots and MP4 below. Full step-by-step commands are below.
 
 Recorded with `bash scripts/record-ux-audit.sh`, `bash scripts/record-study-demo.sh`, `bash scripts/record-demo.sh`, and `bash scripts/record-benchy-e2e.sh` against
 `http://127.0.0.1:4174/foil-cfd-site/` (the Benchy script uses
@@ -38,16 +84,18 @@ also linked from the in-app guide.
 ## 3DBenchy end-to-end arbitrary STL walkthrough (computer use)
 
 Full MP4: [`public/media/foil-cfd-3dbenchy-e2e.mp4`](public/media/foil-cfd-3dbenchy-e2e.mp4)
-(1280×800 MPEG-4 Part 2 Simple Profile, 5 fps, 695 s, 25.5 MB; recorded from the
-17.8 min host OpenFOAM run). It was captured by the Playwright/Chrome
-spec [`tests/e2e/foil-benchy-walkthrough.spec.ts`](tests/e2e/foil-benchy-walkthrough.spec.ts)
-with real Chrome, video recording on, axe-core accessibility checks, and
-zero non-benign console errors. The original WebM recording is retained under
-the Playwright output directory during a run; the published MP4 is a complete
-VLC-compatible encode (verified with a full `ffmpeg` decode, frame checks, and
-VLC decode without the `buffer deadlock prevented` error). The earlier 1.2 MB
-H.264 file was an incomplete encode truncated by the shell timeout; it is
-replaced by this complete file.
+(1280×800 MPEG-4 Part 2 Simple Profile, 5 fps, 736.2 s, 3681 frames,
+26,729,874 bytes; recorded 2026-12-29 from the 20.2 min host OpenFOAM
+computer-use test against rebuilt backend 8002, job
+`76d1e621-9bae-44fd-b238-eb9bbe433d44`). It was captured by the
+Playwright/Chrome spec
+[`tests/e2e/foil-benchy-walkthrough.spec.ts`](tests/e2e/foil-benchy-walkthrough.spec.ts)
+with real Chrome, video recording on, axe-core accessibility checks (zero
+serious/critical violations), and zero non-benign console errors. The original
+WebM recording is retained under the Playwright output directory during a run;
+the published MP4 is a complete VLC-compatible encode verified with `ffprobe`
+and a full `ffmpeg` decode (`rc=0`). The 2026-12-27 recording
+(695 s / 25,535,251 bytes) was replaced by this 2026-12-29 replay.
 
 ### Model provenance and preparation
 
@@ -74,10 +122,15 @@ replaced by this complete file.
 
 ```bash
 docker compose -f docker-compose.openfoam.yml up -d --build backend
+curl -fsS http://127.0.0.1:8002/api/health
 VITE_BACKEND_URL=http://127.0.0.1:8002 npm run build
-npx vite preview --port 4173 --strictPort --host 127.0.0.1 &
-# wait for both /api/health and http://127.0.0.1:4173/foil-cfd-site/hydro.html
+npx vite preview --port 4173 --strictPort --host 127.0.0.1 --bypass-lock &
+# wait for http://127.0.0.1:4173/foil-cfd-site/hydro.html
 ```
+
+For normal same-origin use instead run `bash scripts/serve-local.sh --build
+--port 4174` and open `http://127.0.0.1:4174/foil-cfd-site/hydro.html`; both
+paths require `/api/health` to report `solver_available=true`.
 
 **Step 1 — open the Hydro workbench at step Solver & report.** The existing
 GCI panel stays visible and the new **Arbitrary STL/OBJ 3D GCI (snappyHexMesh)**
@@ -124,13 +177,14 @@ level/tool (`level 1 blockMesh`, `snappyHexMesh`, `checkMesh`, `simpleFoam`,
 **Step 5 — read the final result/provenance.** For this 20-iteration screening
 run the result is **GCI INCONCLUSIVE** (expected: iteration/drift gates are
 short of convergence), with provenance **screening / unverified geometry** and
-the exact source SHA-256. The 20-iteration host run produced:
+the exact source SHA-256. The 2026-12-29 20-iteration host run (job
+`76d1e621-9bae-44fd-b238-eb9bbe433d44`) produced:
 
 | Level | Cells | h (m) | Cd | Cl | y+ max | Mesh | Elapsed |
 |---|---|---|---|---|---|---|---|
-| 1 | 10,913 | 0.0103 | 0.30650 | -0.08048 | 5.05 | OK | 30.7 s |
-| 2 | 28,917 | 0.0074 | 0.32448 | -0.08288 | 4.72 | OK | 64.8 s |
-| 3 | 82,779 | 0.0052 | 0.34669 | -0.07950 | 3.62 | OK | 181.4 s |
+| 1 | 10,913 | 0.0103 | 0.30650 | -0.08048 | 5.05 | OK | 37.0 s |
+| 2 | 28,917 | 0.0074 | 0.32448 | -0.08288 | 4.72 | OK | 76.5 s |
+| 3 | 82,779 | 0.0052 | 0.34669 | -0.07950 | 3.62 | OK | 196.3 s |
 
 h ratios were 1.42 / 1.38; Mesh OK on all levels; gate failures show the
 short 20-iteration drift/residual gates. This walkthrough proves the arbitrary
@@ -162,6 +216,12 @@ The script runs `tests/e2e/foil-benchy-walkthrough.spec.ts` with
 `public/media/foil-cfd-3dbenchy-e2e.png`. The run uses real OpenFOAM when
 `solver_available=true` and still labels the light-backend path as a synthetic
 preview when OpenFOAM is absent.
+
+Re-verified end to end on 2026-12-29 with the rebuilt backend:
+`1 passed (20.7 m)` (test 20.2 m), 6 screenshots, zero non-benign console
+errors, zero serious/critical axe-core violations, 736.2 s MP4, full decode
+`rc=0`, job `76d1e621-9bae-44fd-b238-eb9bbe433d44` completed all three levels.
+The MP4 is `mpeg4`, 1280x800, 5 fps, 3681 frames, 26,729,874 bytes.
 
 ## How it works
 
@@ -387,12 +447,73 @@ work to make it a real solver-backed tool, in the order it happened:
     first-paint backend-probe timeout so a slow first paint no longer falls
     through to a stale local backend.
 
+20. **Finite-span 3D structured grading + M3 attempt (2026-12-28/29).**
+    `backend/gci_finite_wing.py` inserts a wall-normal wall strip in the
+    conformal H-grid (pre-selected `R=1.2`, 4 base layers scaling to 5/7,
+    target `y+≈200` from Schlichting flat-plate `Cf`), clusters the tip-farfield
+    stations toward `wingTip`, and clusters the LE/TE closure faces. The full
+    1200-iteration host M3 run (`fwgci-20261228T200404Z-369970`, 4509.7 s)
+    completed all three levels (27,216 / 59,742 / 129,700 cells): standard
+    `checkMesh` is **Mesh OK** on all levels, wall `y+` max is **203.29 /
+    196.06 / 185.23** on `wing` and **119.98 / 120.01 / 123.18** on `wingTip`
+    (y+ gate passed at 300), residual reduction and last-20 drift gates passed,
+    and h ratios are **1.2949 / 1.2996**. Cd (**-0.030933 / -0.031498 /
+    -0.030693**) and Cl (**-0.355273 / -0.354705 / -0.356621**) are
+    oscillatory, so both GCI gates are **inconclusive**. Strict
+    `-allGeometry -allTopology` remains advisory-red (`CHECKMESH_STRICT_FAILED`
+    warnings, 3 failed checks, 0 concave cells), not a hidden pass. Reusable
+    tools: `bash scripts/gci-finite-wing-e2e.sh` (full pipeline with
+    `--levels 1 2 3 --iterations 1200 --resume`), which writes `events.jsonl`,
+    `errors.json`, `gci.json`, `evaluation.json` and primary evidence only on a
+    full gate pass (otherwise the labelled attempt evidence);
+    `bash scripts/verify-finite-wing-gci.sh` verifies hashes/counts, prints
+    verbatim EVENT/ERROR/SYSTEM/APP records, and writes
+    `evaluation-summary.json`, `gci_errors.json`, `telemetry-once.jsonl`
+    without overwriting `evaluation.json`; `--ui` also runs
+    `bash scripts/record-finite-wing-evidence.sh` (Playwright WebM -> H.264 MP4
+    with screenshot-frame fallback). Captured UI evidence:
+    `docs/evidence/screenshots/gci-finite-wing-ui.mp4`,
+    `gci-finite-wing-real-ui.png` and `gci-finite-wing-ui-evaluation.json`
+    (30-iteration live host demonstration, GCI inconclusive). The full M3
+    evidence file remains absent honestly because the GCI gates are
+    inconclusive; `docs/evidence/hydrofoil-gci-finite-wing-attempt.json` records
+    the attempt.
+
+21. **End-to-end arbitrary STL replay on rebuilt backend (2026-12-29).** The
+    running 8002 container was a stale Dec-26 image whose API schema lacked
+    `structuredX3d` (HTTP 422); rebuilt `foil-cfd-site-backend:openfoam` with
+    `docker compose -f docker-compose.openfoam.yml up -d --build backend` and
+    verified `/api/health` (`online`, `solver_available=true`) plus the
+    OpenAPI pattern `^(snappy3d|structured2d|structuredX3d)$`. Replayed the
+    3DBenchy computer-use walkthrough in real Chrome against the rebuilt
+    backend: upload/validate -> configure -> run -> poll -> result. Playwright
+    `1 passed (20.7 m)` (test 20.2 m), zero non-benign console errors, zero
+    serious/critical axe-core violations, job
+    `76d1e621-9bae-44fd-b238-eb9bbe433d44` completed all three levels
+    (`10,913 / 28,917 / 82,779` cells, Cd `0.30650 / 0.32448 / 0.34669`,
+    Cl `-0.08048 / -0.08288 / -0.07950`, all Mesh OK, result
+    `inconclusive` as expected for 20 iterations). Refreshed
+    `docs/evidence/screenshots/benchy-e2e-*.png` (6 screenshots) and
+    `public/media/foil-cfd-3dbenchy-e2e.mp4` (26,729,874 bytes; `mpeg4`,
+    1280x800, 5 fps, 3681 frames, 736.2 s; full `ffmpeg` decode `rc=0`), plus
+    `docs/evidence/benchy-e2e-rerun-2026-12-29.json`.
+
 ## Where we are now
 
 - **Same-origin local server (`scripts/serve-local.sh`).** Serves the built app
   and proxies `/api` on one origin, so a local browser can use the solver with
   no CORS, mixed content, or local-network prompt. Use it for live solves; the
   Pages site stays static-only.
+- **Arbitrary STL/OBJ CFD runs end to end (verified 2026-12-29).** Rebuilt the
+  canonical backend on `127.0.0.1:8002` (`foil-cfd-site-backend:openfoam`,
+  healthy, OpenAPI pattern includes `structuredX3d`). The 3DBenchy
+  upload -> validation -> 3-level snappyHexMesh + simpleFoam computer-use
+  replay passed in Chrome (job `76d1e621-9bae-44fd-b238-eb9bbe433d44`; all
+  three Mesh OK; `GCI INCONCLUSIVE` expected at 20 iterations; no fatal
+  errors). Evidence: `docs/evidence/screenshots/benchy-e2e-*.png`,
+  `public/media/foil-cfd-3dbenchy-e2e.mp4`, and
+  `docs/evidence/benchy-e2e-rerun-2026-12-29.json`. The named
+  `gci-ellipsoid.stl` benchmark is the `GCI COMPLETE` path.
 - **In-app guide.** "How to use every tool" covers ~65 controls and cards across
   11 areas (run locally, sidebar, 3D lab, analysis, concepts/units, data truth,
   backend, hydro, keyboard, troubleshooting), with a live filter and the demo
@@ -462,12 +583,14 @@ work to make it a real solver-backed tool, in the order it happened:
 Start the local same-origin server, then follow a goal instead of hunting for controls:
 
 ```bash
-docker compose -f docker-compose.openfoam.yml up -d --build
-bash scripts/serve-local.sh
+docker compose -f docker-compose.openfoam.yml up -d --build backend
+bash scripts/serve-local.sh --build --port 4174
 ```
 
-Open the printed URL (`http://127.0.0.1:4174/foil-cfd-site/`). The status pill turns
-green when the OpenFOAM backend answers.
+Open `http://127.0.0.1:4174/foil-cfd-site/hydro.html`. The status pill turns
+green (`Live solver` / `Backend online`) when the OpenFOAM backend answers; from
+there use **Solver & report** -> **Arbitrary STL/OBJ 3D GCI** for any closed
+STL/OBJ upload (quick start at the top of this README).
 
 ### Deliverable: e-foil concept screening
 
@@ -629,9 +752,21 @@ Root-cause probes (B58–B70), trailing-edge measurements, and the fixed-mesh
 plan are in [`docs/GCI-VERIFICATION-PLAN.md`](docs/GCI-VERIFICATION-PLAN.md);
 the deterministic finite-span 3D structured-wing handoff (topology, citations,
 determinism contract, milestones and testing protocol) is in
-[`docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md`](docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md);
-the arbitrary STL/OBJ 3D GCI handoff (source-file contract, snappy family,
-async API, provenance/evidence gate) is in
+[`docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md`](docs/HANDOFF-2026-12-26-finite-span-3d-structured-gci.md).
+Its conformal half-wing H-grid topology is fixed and wall-normal graded:
+levels 1-3 (27,216 / 59,742 / 129,700 cells) pass `blockMesh` and standard
+`checkMesh` **Mesh OK** with one region, no `defaultFaces`; the full
+1200-iteration host M3 run (`fwgci-20261228T200404Z-369970`, 4509.7 s) had
+wall y+ max **203.29 / 196.06 / 185.23** (`wing`) and **119.98 / 120.01 /
+123.18** (`wingTip`) with h ratios **1.2949 / 1.2996**. Residual reduction,
+last-20 drift and y+ gates passed, but Cd/Cl are oscillatory so GCI is
+**inconclusive**. Strict `-allGeometry -allTopology` is recorded advisory-red
+(3 failed checks, 0 concave cells), not hidden. Primary
+`docs/evidence/hydrofoil-gci-finite-wing.json` remains absent honestly;
+`docs/evidence/hydrofoil-gci-finite-wing-attempt.json` records the attempt.
+Reusable verifier: `bash scripts/verify-finite-wing-gci.sh [--require-pass]
+[--ui]`; the arbitrary STL/OBJ 3D GCI handoff (source-file contract, snappy
+family, async API, provenance/evidence gate) is in
 [`docs/HANDOFF-2026-12-27-arbitrary-stl-obj-gci.md`](docs/HANDOFF-2026-12-27-arbitrary-stl-obj-gci.md).
 
 ## What it can screen, and the standards boundary
@@ -1021,14 +1156,16 @@ Python geometry and backend tests (no browser, no Docker, no user):
 ```bash
 python3 -m unittest discover -s backend -p 'test_*.py' -v
 ```
-The suite now covers 128 tests: the geometry adapter (ASCII/binary STL, OBJ
+The suite now covers 133 tests: the geometry adapter (ASCII/binary STL, OBJ
 quads, unit conversion, watertight vs open meshes, connected components,
 finite-coordinate checks, deterministic manifests, invalid inputs), the
 arbitrary STL/OBJ GCI source contract, fixture manifests (including 3DBenchy),
 evidence recompute (`test_gci_stl_evidence_recomputes`), case-builder
 determinism, non-metre unit scaling, OBJ conversion hashes, angle-of-attack
 rotation, refinement-box/feature/laminar options, finite-wing flow-case
-iteration/rho/field/patch dictionary coverage, both-Cd/Cl finalize gating and
+iteration/rho/field/patch, conformal H-grid topology and wall-normal grading
+coverage (including the 14-wing/15-tip block split, blunt LE/TE closure and
+selected R=1.2 / 4-layer y+ target), both-Cd/Cl finalize gating and
 log parsers, job retention, the OpenFOAM force parser (six-group and four-group
 rows, latest-time selection, reference-area gating), the case catalog's
 unverified-screening flag, and structural gates on the external template
@@ -1052,6 +1189,34 @@ bash scripts/serve-local.sh --port 4399 &
 bash scripts/record-demo.sh          # writes public/media/*.mp4 and stills
 ```
 `tests/e2e/demo-use-case.spec.ts` forces video on and is excluded from CI.
+Finite-span 3D structured GCI tools:
+```bash
+bash scripts/gci-finite-wing-e2e.sh --mesh-only
+bash scripts/gci-finite-wing-e2e.sh --levels 1 2 3 --iterations 1200 --resume
+bash scripts/verify-finite-wing-gci.sh         # verify/export newest run + telemetry
+bash scripts/verify-finite-wing-gci.sh --ui    # also record UI evidence
+bash scripts/record-finite-wing-evidence.sh   # requires FOIL_API backend
+bash scripts/watch-finite-wing-gci.sh          # live root + active-level monitor
+```
+`--resume` without `--out` reuses the newest incomplete
+`backend/jobs/finite-wing-gci-*` root and skips levels that already have a
+matching `level-result.json`; an interrupted level directory is removed for a
+clean restart, and an advisory `.run.lock` plus active-pipeline PID check
+prevents two resume runs colliding. Progress is printed live (tool
+start/finish plus 15 s heartbeats with the latest `Time=`).
+`scripts/watch-finite-wing-gci.sh` follows the active level automatically and
+prints one JSON record per line with labels: `EVENT <exact events.jsonl line>`,
+`ERROR <verbatim error record>`, `SYSTEM <host/process/active-level snapshot>`,
+and `APP <raw application log lines>`; finished levels do not print false stalls.
+`scripts/watch-job.sh --once <level-dir>` remains the compact human snapshot.
+The pipeline writes
+`backend/jobs/finite-wing-gci-*/{events.jsonl,errors.json,gci.json,evaluation.json}`;
+`scripts/verify-finite-wing-gci.sh` validates hashes/counts and writes
+`{evaluation-summary.json,gci_errors.json,telemetry-once.jsonl}` beside them,
+and `--require-pass` fails unless the run status is `completed`. The recorder
+writes `docs/evidence/screenshots/gci-finite-wing-ui.mp4`, the key PNGs and
+`gci-finite-wing-ui-evaluation.json` (built-in WebM first, screenshot-frame MP4
+fallback if needed).
 
 Online (needs a running backend + a build that points at it):
 ```bash
@@ -1076,7 +1241,8 @@ Push to `main`; CI builds, runs e2e, and deploys Pages.
 | `App failed to load: Failed to fetch dynamically imported module` | stale cached `index`/`main` | self-heals (reload once); otherwise hard reload |
 | `malloc(): unaligned tcache chunk detected` in backend | Native heap corruption from newer VTK/NumPy/PyVista under job churn | Keep `backend/requirements.txt` on the pinned PyVista 0.43.5 / VTK 9.3.1 / NumPy 1.26.4 trio; upgrade only pure-Python packages |
 | `Found another Vite preview process for this project` | Vite 8 command lock survives when the CI `npx` wrapper is killed | Both `vite preview` steps in `.github/workflows/deploy.yml` pass `--bypass-lock` |
-| solve fails | case/solver output | read `backend/jobs/<job-id>/log.blockMesh` and `log.simpleFoam` |
+| `UI GCI error: [object Object]` / HTTP 422 `String should match pattern '^(snappy3d|structured2d|structured3d)$'` | Running backend container predates the `structuredX3d` naming (stale image) | Rebuild/restart the current backend image (`docker compose -f docker-compose.openfoam.yml up -d --build backend`) or run a current image; verify `/api/health` and that the pattern includes `structuredX3d` |
+| `scripts/verify-finite-wing-gci.sh --ui` leaves no proxy | Fixed 2026-12-29: cleanup trap had lost the function-local `server_pid` on function return | Script now uses file-scope `SERVER_PID`/`SERVE_LOG`; `bash -n` + cleanup smoke test kill 4397 |
 
 ## Repo layout
 - `src/sections/` — Hero, CfdLab, HydroLab, ProjectShowcase, ReadmeSection
