@@ -60,6 +60,22 @@ serve_local.py
     python3 scripts/serve_local.py --dist dist --base /foil-cfd-site/
     --api http://127.0.0.1:8002 --listen 127.0.0.1:4399
 
+start-local.sh
+    One-command local stack: checks /api/health, starts the OpenFOAM backend
+    via docker compose only if down, builds the same-origin app, serves
+    127.0.0.1:4174, optionally opens the browser, and streams EVENT / ERROR /
+    SYSTEM / APP JSON lines to stdout and logs/local-stack-<utc>-<pid>.jsonl.
+    Usage: bash scripts/start-local.sh [--open] [--check] [--port N]
+    [--no-build] [--no-start-backend] [--api URL] [--heartbeat SECONDS].
+    --check starts, verifies UI + proxied health, then stops the local server
+    (previews/errors include remediation and non-zero exit).
+
+local_stack.py
+    Python implementation behind start-local.sh: backend health/start, build
+    with same-origin env, serve_local process supervision, HTTP/API readiness,
+    host/system snapshots, structured JSONL telemetry, signal cleanup and
+    already-running detection.
+
 record-demo.sh
     Records the Playwright walkthroughs (tests/e2e/demo-use-case.spec.ts) and
     converts the webm output to public/media/*.mp4 plus poster stills. Needs the
@@ -67,16 +83,17 @@ record-demo.sh
     bash scripts/serve-local.sh --port 4399 & bash scripts/record-demo.sh
 
 record-benchy-e2e.sh
-    Runs the Playwright/Chrome 3DBenchy arbitrary-STL walkthrough
-    (tests/e2e/foil-benchy-walkthrough.spec.ts with BENCHY_E2E=1), copies the
-    six benchy-e2e-*.png screenshots to docs/evidence/screenshots/, and encodes
-    the WebM to public/media/foil-cfd-3dbenchy-e2e.mp4 (MPEG-4 Part 2, 5 fps)
-    plus the poster. Needs the built app at PLAYWRIGHT_BASE_URL and the OpenFOAM
-    API at FOIL_API. Usage:
-    FOIL_API=http://127.0.0.1:8002 \
-    PLAYWRIGHT_BASE_URL=http://127.0.0.1:4173/foil-cfd-site \
-    PLAYWRIGHT_CHROME_PATH=/path/to/chrome bash scripts/record-benchy-e2e.sh
-    Verified 2026-12-29: 1 passed (20.7 m), 6 screenshots, 736.2 s MP4.
+    One-command Playwright/Chrome 3DBenchy arbitrary-STL walkthrough. Checks
+    backend health at FOIL_API, builds same-origin and starts its own preview at
+    PLAYWRIGHT_BASE_URL (default http://127.0.0.1:4173/foil-cfd-site) when not
+    already serving, runs tests/e2e/foil-benchy-walkthrough.spec.ts with
+    BENCHY_E2E=1, copies six benchy-e2e-*.png screenshots to
+    docs/evidence/screenshots/, encodes the WebM to
+    public/media/foil-cfd-3dbenchy-e2e.mp4 (MPEG-4 Part 2, 5 fps) plus poster,
+    and always stops its preview (existing evidence kept on failure). Env:
+    FOIL_API, PLAYWRIGHT_BASE_URL, BENCHY_E2E_PORT, PLAYWRIGHT_CHROME_PATH.
+    Verified 2026-12-29: 1 passed (20.7 m), 6 screenshots, 736.2 s MP4;
+    auto-preview + cleanup smoke-tested with a forced browser launch failure.
 
 gci-finite-wing-e2e.sh
     Thin wrapper for finite_wing_gci_e2e.py: deterministic graded half-wing

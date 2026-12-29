@@ -1,0 +1,109 @@
+{
+  "schema_version": "foil-cfd.local-stack.audit.v1",
+  "recorded_utc": "2026-12-29T16:24:20Z",
+  "purpose": "UX audit and telemetry verification for the collapsed one-command local stack and auto-preview evidence recorder",
+  "scripts": {
+    "launcher": "scripts/start-local.sh",
+    "implementation": "scripts/local_stack.py",
+    "evidence_recorder": "scripts/record-benchy-e2e.sh"
+  },
+  "collapsed_flow": {
+    "before": [
+      "docker compose up --build backend",
+      "curl /api/health",
+      "serve-local.sh / vite preview",
+      "open URL manually",
+      "upload STL/OBJ and configure fields",
+      "run job",
+      "manually start preview before record-benchy-e2e.sh"
+    ],
+    "after": [
+      "bash scripts/start-local.sh --open (backend check/start, same-origin build/serve, URL open, EVENT/ERROR/SYSTEM/APP telemetry + JSONL)",
+      "browser: open Solver & report -> Arbitrary STL/OBJ 3D GCI, upload closed STL/OBJ, press Run STL/OBJ 3D GCI",
+      "bash scripts/record-benchy-e2e.sh (auto-build/serve/stop preview; telemetry visible)"
+    ]
+  },
+  "checks": {
+    "build_and_serve_check": {
+      "command": "bash scripts/start-local.sh --check --port 4402",
+      "exit_code": 0,
+      "labels": {
+        "EVENT": 13,
+        "ERROR": 0,
+        "SYSTEM": 2,
+        "APP": 30
+      },
+      "key_messages": [
+        "start",
+        "backend_ready",
+        "build_start",
+        "build_done",
+        "server_start",
+        "server_ready",
+        "stack_ready",
+        "check_pass",
+        "stop"
+      ],
+      "log_path": "logs/local-stack-20261229T162350Z-275462.jsonl",
+      "stderr": "",
+      "listener_left_open": false
+    },
+    "already_running_idempotence": {
+      "command": "bash scripts/start-local.sh --check --port 4174 --no-build",
+      "exit_code": 0,
+      "labels": {
+        "EVENT": 5,
+        "ERROR": 0,
+        "SYSTEM": 2,
+        "APP": 0
+      },
+      "key_messages": [
+        "backend_ready",
+        "build_skipped",
+        "already_running",
+        "stop"
+      ],
+      "stop_exit_code": 0,
+      "log_path": "logs/local-stack-20261229T162419Z-276994.jsonl",
+      "stderr": ""
+    },
+    "forced_backend_failure": {
+      "command": "bash scripts/start-local.sh --check --no-start-backend --api http://127.0.0.1:1 --no-build --port 4402",
+      "exit_code": 2,
+      "labels": {
+        "EVENT": 3,
+        "ERROR": 1,
+        "SYSTEM": 1,
+        "APP": 0
+      },
+      "error_message": "backend_unreachable",
+      "remediation": "Start the backend and retry, or omit --no-start-backend.",
+      "stop_exit_code": 2,
+      "log_path": "logs/local-stack-20261229T162420Z-277017.jsonl",
+      "stderr": ""
+    },
+    "recorder_auto_preview_smoke": {
+      "command": "PLAYWRIGHT_CHROME_PATH=/bin/false PLAYWRIGHT_BASE_URL=http://127.0.0.1:4403/foil-cfd-site FOIL_API=http://127.0.0.1:8002 bash scripts/record-benchy-e2e.sh",
+      "exit_code": 1,
+      "notes": "forced browser launch failure to exercise auto-preview startup and cleanup without rerunning the 20-minute CFD job",
+      "backend_health_printed": true,
+      "same_origin_build_ok": true,
+      "preview_started": true,
+      "preview_stopped": true,
+      "listener_4403_left_open": false,
+      "existing_evidence_unchanged": true
+    }
+  },
+  "bugs_found_and_fixed_during_audit": [
+    "Same-origin health probe appended /api/health twice; launcher now probes the origin root /api/health through the proxy.",
+    "Early launcher exits logged stop exit_code=1; every return path now sets the recorded exit_code to match the shell result.",
+    "Concurrent launches could share a second-granularity JSONL filename; default log names now include the launcher PID."
+  ],
+  "verification": {
+    "backend_unit_tests": 133,
+    "source_guard_findings": 0,
+    "py_compile": "pass",
+    "bash_n": "pass",
+    "git_diff_check": "pass"
+  }
+}

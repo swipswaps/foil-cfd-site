@@ -10,39 +10,59 @@ buildings, solar arrays, tents, and vegetation, not only aerofoils.
 
 ## Start here: upload any closed 3D model and run CFD
 
-1. Start the rebuilt OpenFOAM backend and serve the app on one origin:
+### One command starts the whole local stack
 
-   ```bash
-   docker compose -f docker-compose.openfoam.yml up -d --build backend
-   curl -fsS http://127.0.0.1:8002/api/health
-   bash scripts/serve-local.sh --build --port 4174
-   ```
+```bash
+bash scripts/start-local.sh --open
+```
 
-   Open `http://127.0.0.1:4174/foil-cfd-site/hydro.html`; the status pill must
-   show `Live solver` / `Backend online`, not `Static demo`.
+`start-local.sh` checks `/api/health`, starts the rebuilt OpenFOAM backend via
+Docker only if it is down, builds the same-origin app, serves
+`http://127.0.0.1:4174/foil-cfd-site/`, opens the browser with `--open`, and
+streams `EVENT` / `ERROR` / `SYSTEM` / `APP` JSON lines while writing the same
+records to `logs/local-stack-<utc>-<pid>.jsonl`. Press Ctrl-C to stop the local
+server. For headless use omit `--open` and open the printed URL; run
+`bash scripts/start-local.sh --check` to verify startup and exit without
+staying attached, or pass `--port N` / `--no-build` / `--no-start-backend`.
 
-2. Open **Solver & report** -> **Arbitrary STL/OBJ 3D GCI (snappyHexMesh)**.
+### Three browser actions
 
-3. Set **Geometry units** for your mesh, upload a closed `.stl` or `.obj`, and
-   wait for validation. The 3DBenchy fixture
-   (`backend/fixtures/3dbenchy.stl`, units `mm`) must report:
+1. Open **Solver & report** -> **Arbitrary STL/OBJ 3D GCI (snappyHexMesh)**.
+2. Choose **Geometry units** and upload a closed `.stl` or `.obj`; wait for
+   validation. The 3DBenchy fixture (`backend/fixtures/3dbenchy.stl`, units
+   `mm`) must report:
    `Watertight · 225106 triangles · 1 component · orientation positive · units mm · sha256 3cde89693c5a1273...`.
-
-4. Set the screening inputs (or leave reference values blank to use the
-   labelled `derived_from_bounds` defaults). The recorded 3DBenchy run uses:
+3. Accept the defaults (blank reference values are derived and tagged
+   `derived_from_bounds`) or set your own inputs, then press
+   **Run STL/OBJ 3D GCI**. The recorded 3DBenchy screening config is:
    reference length `0.02`, turbulence `laminar (low-Re)`, speed `0.01`,
    angle of attack `4`, water `18 °C / 35 PSU`, iterations `20`, body
    refinement level `2`, wall layers off, sharp features off.
 
-5. Press **Run STL/OBJ 3D GCI**. The browser queues an asynchronous OpenFOAM
-   job and polls all three levels (`blockMesh` -> `snappyHexMesh` ->
-   `checkMesh` -> `simpleFoam` -> `yPlus`).
+**Done means** all three levels finish and the result table, provenance,
+SHA-256, y+/Cd/Cl and gate list are visible. The 20-iteration 3DBenchy case
+finishes as **`GCI INCONCLUSIVE`** (short drift/residual gates; an honest
+screening result, not a convergence pass). The named **`GCI COMPLETE`**
+benchmark is the separate `gci-ellipsoid.stl` run below.
 
-6. **Done means:** all three levels finish and the result table, provenance,
-   SHA-256, y+/Cd/Cl and gate list are visible. The 20-iteration 3DBenchy case
-   finishes as **`GCI INCONCLUSIVE`** (short drift/residual gates; an honest
-   screening result, not a convergence pass). The named **`GCI COMPLETE`**
-   benchmark is the separate `gci-ellipsoid.stl` run below.
+### Where every message appears
+
+- **Launcher:** `EVENT` lifecycle, `ERROR` failures with remediation, `SYSTEM`
+  host/PID/health snapshots plus a 2 s heartbeat, and `APP` build/Docker/server
+  log lines; all lines are mirrored to `logs/local-stack-<utc>-<pid>.jsonl`.
+- **Browser job:** the Hydro panel shows level/tool progress and the final
+  result table; `bash scripts/watch-job.sh <job-id>` adds status, progress,
+  system, event and application log lines from `backend/jobs/<job-id>/`
+  (`--once` for a snapshot).
+- **Evidence run:** `bash scripts/record-benchy-e2e.sh` starts the same-origin
+  preview automatically if it is not already serving, builds same-origin if
+  needed, prints backend health, preview readiness, Playwright/Chrome output and
+  ffmpeg completion, then writes screenshots + MP4; a failed run keeps existing
+  evidence untouched.
+- **Finite-wing GCI:** `bash scripts/watch-finite-wing-gci.sh` prints verbatim
+  `EVENT` / `ERROR` / `SYSTEM` / `APP` records;
+  `bash scripts/verify-finite-wing-gci.sh` validates hashes/counts and exports
+  derived summaries without overwriting `evaluation.json`.
 
 Latest computer-use proof (2026-12-29, rebuilt backend 8002): Playwright/Chrome
 drove upload -> validation -> 3-level solve -> result in **20.2 min** (job
@@ -203,19 +223,22 @@ under the result.
 ### Re-record the walkthrough (screenshots + MP4)
 
 ```bash
-# with the backend (8002) and preview (4173) running from Step 0:
-FOIL_API=http://127.0.0.1:8002 \
-PLAYWRIGHT_BASE_URL=http://127.0.0.1:4173/foil-cfd-site \
+# backend healthy on 8002 (start-local.sh --check starts it if needed);
+# the recorder builds/starts its own same-origin preview at 4173 and stops it:
 bash scripts/record-benchy-e2e.sh
 ```
 
-The script runs `tests/e2e/foil-benchy-walkthrough.spec.ts` with
-`BENCHY_E2E=1`, copies the six `benchy-e2e-*.png` screenshots into
-`docs/evidence/screenshots/`, and converts the WebM recording to
+The script checks `FOIL_API/api/health`, builds the same-origin app if the
+preview is not already serving, starts `scripts/serve_local.py`, waits with
+readiness lines, runs `tests/e2e/foil-benchy-walkthrough.spec.ts` with
+`BENCHY_E2E=1` in real Chrome, copies the six `benchy-e2e-*.png` screenshots
+into `docs/evidence/screenshots/`, converts the WebM recording to
 `public/media/foil-cfd-3dbenchy-e2e.mp4` plus the poster
-`public/media/foil-cfd-3dbenchy-e2e.png`. The run uses real OpenFOAM when
+`public/media/foil-cfd-3dbenchy-e2e.png`, and always stops its preview. A
+failed run leaves existing evidence untouched. The run uses real OpenFOAM when
 `solver_available=true` and still labels the light-backend path as a synthetic
-preview when OpenFOAM is absent.
+preview when OpenFOAM is absent. Override with `FOIL_API`,
+`PLAYWRIGHT_BASE_URL` or `BENCHY_E2E_PORT` if needed.
 
 Re-verified end to end on 2026-12-29 with the rebuilt backend:
 `1 passed (20.7 m)` (test 20.2 m), 6 screenshots, zero non-benign console
@@ -498,6 +521,22 @@ work to make it a real solver-backed tool, in the order it happened:
     1280x800, 5 fps, 3681 frames, 736.2 s; full `ffmpeg` decode `rc=0`), plus
     `docs/evidence/benchy-e2e-rerun-2026-12-29.json`.
 
+22. **One-command local stack and UX audit (2026-12-29).** The `how to use`
+    audit found duplicated manual startup paths and a six-step shell/browser
+    sequence. Added `scripts/start-local.sh` + `scripts/local_stack.py` to
+    check/start the backend, build same-origin, serve, optionally open the
+    browser, and stream structured `EVENT` / `ERROR` / `SYSTEM` / `APP` JSONL
+    (with 2 s progress/heartbeat lines and `logs/local-stack-<utc>-<pid>.jsonl`).
+    Updated `scripts/record-benchy-e2e.sh` to build/start and always stop its
+    own same-origin preview when a server is not already serving. Audited the
+    launcher with `--check` (build, backend-health, server-ready, cleanup),
+    already-running idempotence, forced failure (`rc=2`, `ERROR` + remediation,
+    stop log `exit_code=2`), and a forced-browser-failure recorder smoke test
+    (preview auto-started and stopped, no listener left, existing evidence
+    untouched). Audit bugs fixed transparently: the same-origin health probe
+    path, early-return `exit_code` accounting, and PID-unique log filenames.
+    Audit telemetry/counts: `docs/evidence/local-stack-ux-audit-2026-12-29.json`.
+
 ## Where we are now
 
 - **Same-origin local server (`scripts/serve-local.sh`).** Serves the built app
@@ -514,6 +553,13 @@ work to make it a real solver-backed tool, in the order it happened:
   `public/media/foil-cfd-3dbenchy-e2e.mp4`, and
   `docs/evidence/benchy-e2e-rerun-2026-12-29.json`. The named
   `gci-ellipsoid.stl` benchmark is the `GCI COMPLETE` path.
+- **One-command local launch with telemetry (2026-12-29).**
+  `bash scripts/start-local.sh --open` checks/starts the backend, builds
+  same-origin, serves on `127.0.0.1:4174`, opens the browser, and prints/writes
+  `EVENT` / `ERROR` / `SYSTEM` / `APP` JSONL (`logs/local-stack-*.jsonl`).
+  `--check` verifies and exits; `--no-build` / `--port` / `--no-start-backend`
+  remain available for controlled runs. `scripts/record-benchy-e2e.sh` now
+  auto-starts and cleans up its own evidence preview.
 - **In-app guide.** "How to use every tool" covers ~65 controls and cards across
   11 areas (run locally, sidebar, 3D lab, analysis, concepts/units, data truth,
   backend, hydro, keyboard, troubleshooting), with a live filter and the demo
@@ -580,17 +626,32 @@ work to make it a real solver-backed tool, in the order it happened:
 
 ## How to use
 
-Start the local same-origin server, then follow a goal instead of hunting for controls:
+Start with one command:
 
 ```bash
-docker compose -f docker-compose.openfoam.yml up -d --build backend
-bash scripts/serve-local.sh --build --port 4174
+bash scripts/start-local.sh --open
 ```
 
-Open `http://127.0.0.1:4174/foil-cfd-site/hydro.html`. The status pill turns
-green (`Live solver` / `Backend online`) when the OpenFOAM backend answers; from
-there use **Solver & report** -> **Arbitrary STL/OBJ 3D GCI** for any closed
-STL/OBJ upload (quick start at the top of this README).
+It checks/starts the backend, builds same-origin, serves
+`http://127.0.0.1:4174/foil-cfd-site/`, opens the browser with `--open`, and
+prints `EVENT` / `ERROR` / `SYSTEM` / `APP` JSON lines while writing
+`logs/local-stack-<utc>-<pid>.jsonl`. For a non-interactive verification run
+`bash scripts/start-local.sh --check`. The status pill turns green
+(`Live solver` / `Backend online`) when the OpenFOAM backend answers; use
+**Solver & report** -> **Arbitrary STL/OBJ 3D GCI** for any closed STL/OBJ
+upload. `serve-local.sh` remains the lower-level static+proxy server for
+existing setups that already manage the backend and build.
+
+### UX audit: how to use, collapsed with transparency (2026-12-29)
+
+| Before | After |
+|---|---|
+| Six numbered steps across two terminals: Docker compose, health `curl`, `serve-local.sh`, open URL, upload, configure/run | One command (`start-local.sh --open`) plus three browser actions: open panel, upload, press Run; reference values may stay blank and are labelled `derived_from_bounds` |
+| Manual preview needed before the evidence recorder | `record-benchy-e2e.sh` builds same-origin if needed, starts the preview, waits with readiness lines, and always stops it (existing evidence kept on failure) |
+| Format/health diagnostics spread across UI, terminal and job files | Launcher/job watcher/recorder emit labeled `EVENT`/`ERROR`/`SYSTEM`/`APP`; launcher mirrors every line to `logs/local-stack-*.jsonl`; UI shows progress/result; job files keep `telemetry.jsonl` and logs |
+| Failures could leave a stale proxy or hide the cause | Fatal failures emit `ERROR` with remediation and non-zero exit; `--check` smoke-tests and stops; auto-preview cleanup is verified with no listener left |
+
+From the opened page, follow a goal instead of hunting for controls:
 
 ### Deliverable: e-foil concept screening
 
@@ -1020,18 +1081,27 @@ Open <https://swipswaps.github.io/foil-cfd-site/>. If you loaded it during a
 deploy and see "App failed to load", hard reload once (Ctrl+Shift+R); after the
 self-heal fix this is handled automatically.
 
-### B. Run the app with the real solver (recommended)
+### B. Run the app with the real solver (one command, recommended)
+```bash
+bash scripts/start-local.sh --open
+# EVENT/ERROR/SYSTEM/APP JSONL + logs/local-stack-<utc>-<pid>.jsonl
+# URL: http://127.0.0.1:4174/foil-cfd-site/
+```
+Use `bash scripts/start-local.sh --check` for a non-interactive startup check,
+`--no-build` to reuse `dist/`, `--port N` for another port, or
+`--no-start-backend` when you manage Docker yourself. Lower-level/manual
+alternative:
 ```bash
 docker compose -f docker-compose.openfoam.yml up -d --build backend
 curl -sS http://127.0.0.1:8002/api/health
 # -> {"status":"online","solver_available":true,...}
-bash scripts/serve-local.sh            # prints http://127.0.0.1:PORT/foil-cfd-site/
+bash scripts/serve-local.sh --build --port 4174
 ```
-Open `http://127.0.0.1:PORT/` or the printed `/foil-cfd-site/` URL; the pill
-should read "Live solver ready". `serve-local.sh` serves the built app at both
-the root and base path and proxies `/api` on one origin, so there is no CORS,
-mixed-content, or local-network prompt. If you instead open the GitHub Pages
-site, click **Connect local backend** and grant the local-network prompt.
+Open `http://127.0.0.1:4174/foil-cfd-site/hydro.html` (or use `--open`). The
+pill should read "Live solver ready". `serve-local.sh` serves the built app at
+both the root and base path and proxies `/api` on one origin, so there is no
+CORS, mixed-content, or local-network prompt. If you instead open the GitHub
+Pages site, click **Connect local backend** and grant the local-network prompt.
 Light backend without the solver: `docker compose up -d --build backend`
 (health online, `solver_available:false`). Solver concurrency defaults to one
 job; set `FOIL_MAX_CONCURRENT_SOLVES` to allow more (and `FOIL_MAX_JOBS` /
