@@ -472,6 +472,7 @@ a { color: inherit; }
 .readme-source { margin: 0.35rem 0 0; color: #7FB6D4; font-size: 0.8rem; line-height: 1.5; }
 .readme-source code { color: #A6D9F0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .readme-link { color: #5BC0EB; font-size: 0.85rem; text-decoration: underline; white-space: nowrap; }
+.readme-body { overflow-wrap: anywhere; }
 .readme-quick-jump {
   display: flex;
   flex-wrap: wrap;

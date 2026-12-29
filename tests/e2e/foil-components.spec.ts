@@ -58,7 +58,7 @@ test.describe('shell components', () => {
       await expect(guide.getByRole('heading', { name: area }).first()).toBeVisible();
     }
     for (const entry of [
-      /Start the local server/i, /3D viewer camera/i, /Screening forces/i,
+      /Start the local stack/i, /3D viewer camera/i, /Screening forces/i,
       /Cavitation envelope/i, /Keyboard shortcuts/i, /Reynolds number/i,
     ]) {
       await expect(guide.getByRole('heading', { name: entry }).first()).toBeVisible();

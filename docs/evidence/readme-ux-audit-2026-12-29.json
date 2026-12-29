@@ -64,6 +64,11 @@
       "media_ms": 12414,
       "readme_ms": 27237,
       "serious_or_critical_violations": 0
+    },
+    "phone_390px_overflow": {
+      "before_px": 144,
+      "after_px": 0,
+      "cause": "long README link in a list item; fixed with .readme-body { overflow-wrap: anywhere; }"
     }
   },
   "verification": {
@@ -83,6 +88,8 @@
       "foil_media": "1 passed (1.3 m); all 5 videos loadeddata; local STL rendered",
       "foil_readme": "1 passed (1.4 m); README.md content, quick jump, TOC, copy buttons, media links and evidence images asserted",
       "foil_a11y": "2 passed (5.2 m); overview timeout raised from 180 s to 300 s for the full README DOM scan",
+      "foil_components": "guide test aligned to 'Start the local stack' heading; passed locally (29.4 s)",
+      "foil_ux_audit": "phone overflow regression fixed: 390px document scrollWidth 390 (overflow 0)",
       "targeted_axe_after_final_readme": "quickstart/media/readme serious or critical = 0"
     },
     "notes": [
