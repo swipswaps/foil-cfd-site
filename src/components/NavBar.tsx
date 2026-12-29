@@ -23,7 +23,9 @@ export function NavBar({ onToggleSidebar, sidebarOpen }: Props) {
         </a>
       </div>
       <div className="nav-links">
+        <a href="#quickstart" className="nav-link">Start</a>
         <a href="#cfd" className="nav-link">Lab</a>
+        <a href="#media" className="nav-link">Demos</a>
         <a href="#guide" className="nav-link">Guide</a>
         <a href="#projects" className="nav-link">Projects</a>
         <a href="#readme" className="nav-link">README</a>

@@ -1,0 +1,214 @@
+import { useRef, useState } from 'react';
+import { CanvasBoundary } from '../components/CanvasBoundary';
+import { FoilScene } from '../components/FoilScene';
+import type { SceneContent } from '../data/scene';
+import { MODEL_ACCEPT, disposeObject, loadModelFile } from '../lib/modelLoader';
+
+const MEDIA = `${import.meta.env.BASE_URL}media/`;
+
+const VIDEOS = [
+  {
+    id: 'benchy',
+    title: '3DBenchy arbitrary STL → 3D GCI',
+    meta: '20.2 min walkthrough · 6 screenshots · MP4',
+    note: 'Upload, watertight validation, three nested snappyHexMesh levels, simpleFoam, and result gates.',
+    src: `${MEDIA}foil-cfd-3dbenchy-e2e.mp4`,
+    poster: `${MEDIA}foil-cfd-3dbenchy-e2e.png`,
+  },
+  {
+    id: 'ux-audit',
+    title: 'CI computer-use UX audit',
+    meta: 'Hydrofoil deliverable, lab handoff, exports, responsive layout',
+    note: 'Intent guide, operating envelope, trade study, physics screens, phone sidebar, and accessibility checks.',
+    src: `${MEDIA}foil-cfd-ux-audit.mp4`,
+    poster: `${MEDIA}foil-cfd-ux-audit.png`,
+  },
+  {
+    id: 'study',
+    title: 'Hydrofoil study walkthrough',
+    meta: 'e-Foil Cruiser design study',
+    note: 'Mission, geometry, operating envelope, solver preflight, GCI, and candidate comparison.',
+    src: `${MEDIA}foil-cfd-study-walkthrough.mp4`,
+    poster: `${MEDIA}foil-cfd-study-walkthrough.png`,
+  },
+  {
+    id: 'live-solve',
+    title: 'Live solver walkthrough',
+    meta: '95 s recorded walkthrough',
+    note: 'Connect the local OpenFOAM backend, submit a 3D case, poll the job, and inspect the result.',
+    src: `${MEDIA}foil-cfd-demo-live-solve.mp4`,
+    poster: `${MEDIA}foil-cfd-demo-live-solve.png`,
+  },
+  {
+    id: 'guide',
+    title: 'Guide tour',
+    meta: '14 s recorded tour',
+    note: 'How the in-app guide is organized and filtered.',
+    src: `${MEDIA}foil-cfd-demo-guide.mp4`,
+    poster: `${MEDIA}foil-cfd-demo-guide.png`,
+  },
+];
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+}
+
+function Model3DPlayer() {
+  const [content, setContent] = useState<SceneContent>({ kind: 'default', token: 0 });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const contentRef = useRef<SceneContent>(content);
+  const loadRef = useRef(0);
+  const tokenRef = useRef(1);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const applyContent = (next: SceneContent) => {
+    if (contentRef.current.kind === 'model') disposeObject(contentRef.current.object);
+    contentRef.current = next;
+    setContent(next);
+  };
+
+  const handleFile = async (file: File) => {
+    setError(null);
+    setLoading(true);
+    const loadToken = ++loadRef.current;
+    try {
+      const { object, sphere } = await loadModelFile(file);
+      if (loadToken !== loadRef.current) {
+        disposeObject(object);
+        return;
+      }
+      applyContent({
+        kind: 'model',
+        object,
+        filename: file.name,
+        filesize: file.size,
+        sphere,
+        token: ++tokenRef.current,
+      });
+    } catch (e) {
+      if (loadToken === loadRef.current) {
+        setError(e instanceof Error ? e.message : 'Failed to load 3D file');
+      }
+    } finally {
+      if (loadToken === loadRef.current) setLoading(false);
+    }
+  };
+
+  const reset = () => {
+    loadRef.current += 1;
+    setLoading(false);
+    setError(null);
+    applyContent({ kind: 'default', token: ++tokenRef.current });
+  };
+
+  const status = loading
+    ? 'Loading 3D file…'
+    : content.kind === 'model'
+      ? `${content.filename} · ${formatFileSize(content.filesize)}`
+      : 'Sample NACA 16-series airfoil';
+
+  return (
+    <div className="media-3d-card">
+      <div className="media-3d-head">
+        <div>
+          <h3>3D file player</h3>
+          <p>
+            Open a local 3D model directly in the browser: STL, OBJ, glTF, GLB, PLY, FBX, DAE, 3MF, or WRL
+            (up to 50 MB). Nothing is uploaded to a server.
+          </p>
+        </div>
+        <div className="media-3d-actions">
+          <input
+            ref={fileRef}
+            id="media-3d-file"
+            type="file"
+            accept={MODEL_ACCEPT}
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handleFile(file);
+              e.target.value = '';
+            }}
+          />
+          <button type="button" className="media-btn" onClick={() => fileRef.current?.click()} disabled={loading}>
+            Choose 3D file
+          </button>
+          <button type="button" className="media-btn media-btn-ghost" onClick={reset} disabled={loading || content.kind === 'default'}>
+            Reset
+          </button>
+        </div>
+      </div>
+      <p className="media-3d-status" role="status" aria-live="polite">
+        {status}
+      </p>
+      {error && <p className="media-3d-error" role="alert">{error}</p>}
+      {content.kind === 'model' ? (
+        <div className="media-3d-stage" role="region" aria-label="3D file player preview">
+          <CanvasBoundary>
+            <FoilScene
+              content={content}
+              flow={false}
+              speed={2}
+              rotationX={0}
+              rotationY={0}
+              rotationZ={0}
+            />
+          </CanvasBoundary>
+        </div>
+      ) : (
+        <div className="media-3d-placeholder">
+          Choose a local 3D file to render it here. Orbit with drag, zoom with the wheel, and press Reset to clear.
+        </div>
+      )}
+      <p className="media-3d-hint">
+        For full CFD solves and field-coloured results, use the 3D Lab tab above. STL/OBJ watertightness checks
+        use the local backend, same as the sidebar 3D model uploader.
+      </p>
+    </div>
+  );
+}
+
+export function MediaSection() {
+  return (
+    <section id="media" className="media-section" aria-labelledby="media-title">
+      <header className="media-header">
+        <h2 id="media-title" className="media-title">Demos &amp; 3D files</h2>
+        <p className="media-intro">
+          Native in-page video players for every recorded walkthrough, plus a local 3D file viewer.
+          The 3DBenchy clip is the full upload → validation → 3-level GCI → result run.
+        </p>
+      </header>
+
+      <div className="media-grid">
+        {VIDEOS.map((video) => (
+          <article key={video.id} className="media-card">
+            <video
+              className="media-video"
+              controls
+              playsInline
+              preload="none"
+              poster={video.poster}
+              aria-label={video.title}
+            >
+              <source src={video.src} type="video/mp4" />
+              Your browser cannot play this MP4 inline. Use the download link below.
+            </video>
+            <div className="media-card-body">
+              <h3>{video.title}</h3>
+              <p className="media-meta">{video.meta}</p>
+              <p className="media-note">{video.note}</p>
+              <a className="media-link" href={video.src} target="_blank" rel="noreferrer">
+                Open / download MP4 ↗
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <Model3DPlayer />
+    </section>
+  );
+}

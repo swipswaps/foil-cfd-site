@@ -1,0 +1,93 @@
+{
+  "schema_version": "foil-cfd.readme-ux-audit.v1",
+  "recorded_utc": "2026-12-29T18:47:03Z",
+  "purpose": "Audit how-to-use UX and prove the in-app README renders the repository README.md source without drift",
+  "source_of_truth": {
+    "readme": "README.md",
+    "app_import": "src/sections/ReadmeSection.tsx imports ../../README.md?raw",
+    "legacy": "README.txt is a pointer to README.md; it is no longer imported by the app"
+  },
+  "ux_findings": [
+    {
+      "before": "The in-app README rendered README.txt as plain text; paths such as public/media/... were not links and could drift from README.md.",
+      "after": "The app renders README.md at build time with headings, tables, links, lazy-loaded evidence images, a key-section jump row, a full TOC, and per-code-block Copy buttons; internal media paths resolve to /media/ and repo-only paths link to GitHub."
+    },
+    {
+      "before": "Users had to locate and retype the one-line start command and remember where diagnostics were printed.",
+      "after": "The Start panel has a Copy command button for bash scripts/start-local.sh --open, lists the three browser actions, and discloses where launcher, job watcher, evidence recorder and finite-wing watcher EVENT/ERROR/SYSTEM/APP messages appear."
+    },
+    {
+      "before": "Guide, BackendBadge, Sidebar and backend-probe messages still directed users to the lower-level serve-local.sh.",
+      "after": "All recommended paths now point to start-local.sh --open; serve-local.sh remains documented as the lower-level static+proxy server."
+    },
+    {
+      "before": "The 3DBenchy MP4 was not linked in the app and its MPEG-4 Part 2 encode failed Chromium playback.",
+      "after": "Demos & 3D files has five native video players; foil-cfd-3dbenchy-e2e.mp4 was re-encoded to H.264 Baseline and all five videos reached loadeddata in Chromium; the page also has a local 3D file player for STL/OBJ/glTF/GLB/PLY/FBX/DAE/3MF/WRL."
+    },
+    {
+      "before": "Launcher message codes were documented only as four broad categories.",
+      "after": "README.md has a Launcher message dictionary with exact EVENT, ERROR, SYSTEM and APP message names/codes; the Quick Start disclosure maps every message family to its view/command."
+    }
+  ],
+  "measurements": {
+    "rendered_readme": {
+      "h2": 16,
+      "h3": 23,
+      "h4": 1,
+      "tables": 7,
+      "list_items": 144,
+      "code_blocks": 17,
+      "images": 34,
+      "images_with_src": 34,
+      "paragraphs": 90,
+      "quick_jump_links": 15,
+      "toc_entries": 39,
+      "stray_bold_markers": 0,
+      "contains_where_we_are_now": true,
+      "contains_how_we_got_here": true,
+      "contains_how_to_use": true,
+      "contains_launcher_message_dictionary": true
+    },
+    "videos": {
+      "count": 5,
+      "chrome_loadeddata": 5
+    },
+    "bundle_budget": {
+      "status": "PASS",
+      "total_js_gzip_bytes": 929624,
+      "total_js_gzip_limit": 965000,
+      "largest_chunk_gzip_bytes": 401316,
+      "largest_chunk_gzip_limit": 445000
+    },
+    "axe_sections_after_changes": {
+      "quickstart_ms": 17140,
+      "media_ms": 12414,
+      "readme_ms": 27237,
+      "serious_or_critical_violations": 0
+    }
+  },
+  "verification": {
+    "commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run build",
+      "node scripts/check-bundle-budget.mjs",
+      "PLAYWRIGHT_BASE_URL=http://127.0.0.1:4477/foil-cfd-site npm run test:e2e -- tests/e2e/foil-media.spec.ts tests/e2e/foil-readme.spec.ts --project=desktop-chrome --retries=0",
+      "PLAYWRIGHT_BASE_URL=http://127.0.0.1:4477/foil-cfd-site npm run test:e2e -- tests/e2e/foil-a11y.spec.ts --project=desktop-chrome --retries=0"
+    ],
+    "results": {
+      "typecheck": "pass",
+      "lint": "pass",
+      "build": "pass",
+      "bundle_budget": "PASS",
+      "foil_media": "1 passed (1.3 m); all 5 videos loadeddata; local STL rendered",
+      "foil_readme": "1 passed (1.4 m); README.md content, quick jump, TOC, copy buttons, media links and evidence images asserted",
+      "foil_a11y": "2 passed (5.2 m); overview timeout raised from 180 s to 300 s for the full README DOM scan",
+      "targeted_axe_after_final_readme": "quickstart/media/readme serious or critical = 0"
+    },
+    "notes": [
+      "foil-static.spec.ts requires the static/no-backend precondition; this host keeps backend 127.0.0.1:8002 online, so it was not used as a pass signal.",
+      "impeccable detect reports only pre-existing warnings in untouched CSS (side-tab accents and the incumbent Inter font); the new readme quote uses a full border, not a side-tab accent."
+    ]
+  }
+}

@@ -1,0 +1,85 @@
+import { test, expect } from '@playwright/test';
+
+const BASE = (process.env.PLAYWRIGHT_BASE_URL || 'https://swipswaps.github.io/foil-cfd-site').replace(/\/$/, '');
+const HOME = BASE + '/';
+
+const TINY_STL = `solid cube
+facet normal 0 0 1
+outer loop
+vertex 0 0 0
+vertex 1 0 0
+vertex 0 1 0
+endloop
+endfacet
+endsolid cube
+`;
+
+test.describe('in-app media players and 3D file viewer', () => {
+  test('five video players are exposed and a local STL renders in the 3D player', async ({ page, request }) => {
+    test.setTimeout(180_000);
+    await page.goto(HOME, { waitUntil: 'load' });
+
+    await expect(page.getByRole('link', { name: 'Demos', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Demos & 3D files', exact: true })).toBeVisible();
+
+    const videos = page.locator('#media video');
+    await expect(videos).toHaveCount(5);
+
+    const srcs: string[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      const video = videos.nth(i);
+      await expect(video).toHaveAttribute('controls', '');
+      const src = await video.locator('source').getAttribute('src');
+      expect(src).toBeTruthy();
+      srcs.push(src!);
+    }
+
+    expect(srcs.some((src) => src.endsWith('/media/foil-cfd-3dbenchy-e2e.mp4'))).toBeTruthy();
+    expect(srcs.some((src) => src.endsWith('/media/foil-cfd-ux-audit.mp4'))).toBeTruthy();
+    expect(srcs.some((src) => src.endsWith('/media/foil-cfd-study-walkthrough.mp4'))).toBeTruthy();
+
+    for (const src of srcs) {
+      const response = await request.get(new URL(src, BASE + '/').toString());
+      expect(response.status(), src).toBe(200);
+      expect(response.headers()['content-type'] || '').toContain('video/mp4');
+    }
+
+    const playback = await page.evaluate(async (baseUrl) => {
+      const results: Array<{ src: string; status: string; error: string | null }> = [];
+      for (const video of Array.from(document.querySelectorAll<HTMLVideoElement>('#media video'))) {
+        const src = video.querySelector('source')?.src || '';
+        video.muted = true;
+        video.preload = 'auto';
+        video.src = src;
+        const result = await new Promise<{ status: string; error: string | null }>((resolve) => {
+          let done = false;
+          const finish = (status: string) => {
+            if (done) return;
+            done = true;
+            resolve({ status, error: video.error ? `${video.error.code}:${video.error.message}` : null });
+          };
+          video.addEventListener('loadeddata', () => finish('loadeddata'), { once: true });
+          video.addEventListener('error', () => finish('error'), { once: true });
+          setTimeout(() => finish('timeout'), 15_000);
+          video.load();
+        });
+        results.push({ src: src.replace(baseUrl, ''), ...result });
+      }
+      return results;
+    }, BASE);
+    for (const item of playback) {
+      expect(item.status, `${item.src} ${item.error ?? ''}`).toBe('loadeddata');
+    }
+
+    const fileInput = page.locator('#media-3d-file');
+    await expect(fileInput).toHaveAttribute('accept', /\.stl/);
+    await fileInput.setInputFiles({
+      name: 'cube.stl',
+      mimeType: 'model/stl',
+      buffer: Buffer.from(TINY_STL),
+    });
+
+    await expect(page.locator('.media-3d-status')).toContainText('cube.stl');
+    await expect(page.locator('.media-3d-error')).toHaveCount(0);
+  });
+});

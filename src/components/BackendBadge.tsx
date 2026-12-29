@@ -42,8 +42,10 @@ export function BackendBadge({
         </dl>
         {reason && <p className="backend-reason">{reason}</p>}
         <p className="backend-reason">
-          Recommended: <code>bash scripts/serve-local.sh</code> serves the app and
-          proxies /api on one origin. More in Guide → “Run it locally”.
+          Recommended: <code>bash scripts/start-local.sh --open</code> checks or
+          starts the backend, builds same-origin, serves the app and proxies /api
+          on one origin, and streams EVENT / ERROR / SYSTEM / APP JSONL to
+          logs/local-stack-*.jsonl. More in Guide → “Run it locally”.
         </p>
       </details>
     </div>

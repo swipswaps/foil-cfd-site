@@ -4,6 +4,8 @@ import { Sidebar } from './components/Sidebar';
 import { BackendBadge } from './components/BackendBadge';
 import { type DevicePick, type DetectedDevice } from './components/DevicePanel';
 import { Hero } from './sections/Hero';
+import { QuickStart } from './sections/QuickStart';
+import { MediaSection } from './sections/MediaSection';
 import { GuideSection } from './sections/GuideSection';
 import { ReadmeSection } from './sections/ReadmeSection';
 import { ProjectShowcase } from './sections/ProjectShowcase';
@@ -596,6 +598,8 @@ export default function App() {
               </Suspense>
             )}
           />
+          <QuickStart />
+          <MediaSection />
           <GuideSection />
           <ReadmeSection />
           <ProjectShowcase />

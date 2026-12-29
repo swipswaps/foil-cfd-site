@@ -97,12 +97,12 @@ if [ -z "$WEBM" ]; then
 fi
 MP4="$OUT/foil-cfd-3dbenchy-e2e.mp4"
 TMP_MP4="$TMP/foil-cfd-3dbenchy-e2e.mp4"
-# 5 fps + MPEG-4 Part 2 Simple Profile: libopenh264 output triggers a VLC
-# "buffer deadlock prevented" error on this host while MPEG-4 Part 2 plays
-# cleanly; write to a temp file so an interrupted encode never truncates the
-# published MP4.
+# 5 fps + H.264 Baseline (libopenh264): Chrome cannot demux MPEG-4 Part 2
+# (DEMUXER_ERROR_NO_SUPPORTED_STREAMS), so the in-page player needs H.264.
+# Write to a temp file so an interrupted encode never truncates the published
+# MP4.
 ffmpeg -loglevel error -y -i "$WEBM" -vf "fps=5,scale=1280:-2" \
-  -c:v mpeg4 -q:v 10 -pix_fmt yuv420p -movflags +faststart "$TMP_MP4" || exit 1
+  -c:v libopenh264 -preset medium -crf 23 -pix_fmt yuv420p -movflags +faststart "$TMP_MP4" || exit 1
 [ "$(stat -c%s "$TMP_MP4")" -gt 100000 ] || { printf '%s\n' "encoded MP4 is unexpectedly small" >&2; exit 1; }
 mv "$TMP_MP4" "$MP4" || exit 1
 cp "$SHOTS/benchy-e2e-03-3dbenchy-config.png" "${OUT}/foil-cfd-3dbenchy-e2e.png" || exit 1

@@ -64,14 +64,28 @@ benchmark is the separate `gci-ellipsoid.stl` run below.
   `bash scripts/verify-finite-wing-gci.sh` validates hashes/counts and exports
   derived summaries without overwriting `evaluation.json`.
 
+#### Launcher message dictionary (`scripts/start-local.sh` / `scripts/local_stack.py`)
+
+Each line is `<LABEL> <JSON>` and is mirrored to
+`logs/local-stack-<utc>-<pid>.jsonl`:
+
+| Label | Meaning | Exact messages / codes |
+|---|---|---|
+| `EVENT` | Lifecycle transitions and next steps | `start`, `signal`, `backend_ready`, `backend_unreachable`, `backend_start`, `backend_wait`, `build_start`, `build_done`, `build_skipped`, `server_start`, `server_ready`, `server_wait`, `stack_ready`, `check_pass`, `already_running`, `browser_open`, `server_stop`, `server_stopped`, `stop`, `subprocess_start`, `subprocess_end` |
+| `ERROR` | Failures with remediation where available; fatal errors set a non-zero exit code | `solver_unavailable`, `backend_unreachable`, `backend_auto_start_unavailable`, `docker_missing`, `backend_start_failed`, `backend_timeout`, `build_missing`, `npm_missing`, `build_failed`, `build_output_missing`, `port_in_use`, `dist_missing`, `server_exited_during_start`, `server_timeout`, `server_exited`, `server_kill`, `unexpected_exception`; non-fatal: `browser_open_failed` |
+| `SYSTEM` | Host/process snapshots and periodic heartbeat (default 2 s foreground) | `host_snapshot`, `heartbeat` |
+| `APP` | Verbatim subprocess output from `npm run build`, `serve_local.py`, and Docker/backend status lines | `subprocess output` with `source`, `line` |
+
 Latest computer-use proof (2026-12-29, rebuilt backend 8002): Playwright/Chrome
 drove upload -> validation -> 3-level solve -> result in **20.2 min** (job
 `76d1e621-9bae-44fd-b238-eb9bbe433d44`); 6 screenshots are in
-`docs/evidence/screenshots/benchy-e2e-*.png` and the 736.2 s MPEG-4 Part 2
-walkthrough is `public/media/foil-cfd-3dbenchy-e2e.mp4`. The generated MP4 is
-`mpeg4`, 1280x800, 5 fps, 3681 frames, 26,729,874 bytes, and passed a full
-`ffmpeg -v error -i ... -f null -` decode (`rc=0`). The structured run details
-are in `docs/evidence/benchy-e2e-rerun-2026-12-29.json`.
+`docs/evidence/screenshots/benchy-e2e-*.png` and the 736.2 s H.264 walkthrough
+is `public/media/foil-cfd-3dbenchy-e2e.mp4`. The published MP4 is H.264
+Baseline, 1280x800, 5 fps, 3681 frames, 6,673,279 bytes; it passed a full
+`ffmpeg -v error -i ... -f null -` decode (`rc=0`) and Chrome `loadeddata`
+playback (the earlier `mpeg4` encode failed with
+`DEMUXER_ERROR_NO_SUPPORTED_STREAMS`). The structured run details are in
+`docs/evidence/benchy-e2e-rerun-2026-12-29.json`.
 
 ## Demo
 
@@ -89,7 +103,7 @@ Five recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still t
   case, run simpleFoam, then read the probe, the solved Cp chart, and the
   screening card.
 - **Guide tour (14 s)** — the in-app "How to use every tool" guide and its filter.
-- **3DBenchy arbitrary STL end-to-end (2026-12-29 host OpenFOAM computer-use test, 20.2 min, 736 s / 26.7 MB MP4)** —
+- **3DBenchy arbitrary STL end-to-end (2026-12-29 host OpenFOAM computer-use test, 20.2 min, 736 s / 6.7 MB H.264 MP4)** —
   browser upload of the public-domain 3DBenchy model, geometry validation,
   low-Re laminar screening configuration, asynchronous 3-level snappyHexMesh +
   simpleFoam run, progress polling, and result/GCI/provenance table. The replay
@@ -99,13 +113,13 @@ Five recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still t
 Recorded with `bash scripts/record-ux-audit.sh`, `bash scripts/record-study-demo.sh`, `bash scripts/record-demo.sh`, and `bash scripts/record-benchy-e2e.sh` against
 `http://127.0.0.1:4174/foil-cfd-site/` (the Benchy script uses
 `http://127.0.0.1:4173/foil-cfd-site/` by default); the clips live in `public/media/` and are
-also linked from the in-app guide.
+also linked from the in-app Guide and the in-page `Demos & 3D files` video players.
 
 ## 3DBenchy end-to-end arbitrary STL walkthrough (computer use)
 
 Full MP4: [`public/media/foil-cfd-3dbenchy-e2e.mp4`](public/media/foil-cfd-3dbenchy-e2e.mp4)
-(1280×800 MPEG-4 Part 2 Simple Profile, 5 fps, 736.2 s, 3681 frames,
-26,729,874 bytes; recorded 2026-12-29 from the 20.2 min host OpenFOAM
+(1280×800 H.264 Baseline, 5 fps, 736.2 s, 3681 frames, 6,673,279 bytes;
+recorded 2026-12-29 from the 20.2 min host OpenFOAM
 computer-use test against rebuilt backend 8002, job
 `76d1e621-9bae-44fd-b238-eb9bbe433d44`). It was captured by the
 Playwright/Chrome spec
@@ -148,9 +162,11 @@ npx vite preview --port 4173 --strictPort --host 127.0.0.1 --bypass-lock &
 # wait for http://127.0.0.1:4173/foil-cfd-site/hydro.html
 ```
 
-For normal same-origin use instead run `bash scripts/serve-local.sh --build
---port 4174` and open `http://127.0.0.1:4174/foil-cfd-site/hydro.html`; both
-paths require `/api/health` to report `solver_available=true`.
+For normal same-origin use run `bash scripts/start-local.sh --open` (it starts
+the backend if needed, builds, serves and opens the browser) and open
+`http://127.0.0.1:4174/foil-cfd-site/hydro.html`; both paths require
+`/api/health` to report `solver_available=true`. The lower-level alternative is
+`bash scripts/serve-local.sh --build --port 4174`.
 
 **Step 1 — open the Hydro workbench at step Solver & report.** The existing
 GCI panel stays visible and the new **Arbitrary STL/OBJ 3D GCI (snappyHexMesh)**
@@ -244,16 +260,17 @@ Re-verified end to end on 2026-12-29 with the rebuilt backend:
 `1 passed (20.7 m)` (test 20.2 m), 6 screenshots, zero non-benign console
 errors, zero serious/critical axe-core violations, 736.2 s MP4, full decode
 `rc=0`, job `76d1e621-9bae-44fd-b238-eb9bbe433d44` completed all three levels.
-The MP4 is `mpeg4`, 1280x800, 5 fps, 3681 frames, 26,729,874 bytes.
+The MP4 is H.264 Baseline, 1280x800, 5 fps, 3681 frames, 6,673,279 bytes.
 
 ## How it works
 
 - **Browser.** A static React/Vite app renders the 3D body and charts
   (`src/App.tsx`, `src/sections/CfdLab.tsx`).
-- **Secure origin.** For local use, `scripts/serve-local.sh` serves the app and
-  proxies `/api` on one http origin (no CORS, mixed content, or local-network
-  prompt). For remote use, a local proxy plus Tailscale Serve provides one
-  HTTPS origin (`src/hooks/useBackendProbe.ts`).
+- **Secure origin.** For local use, `scripts/start-local.sh` (and its lower-level
+  `scripts/serve-local.sh`) serves the app and proxies `/api` on one http origin
+  (no CORS, mixed content, or local-network prompt), while streaming labeled
+  `EVENT` / `ERROR` / `SYSTEM` / `APP` telemetry. For remote use, a local proxy
+  plus Tailscale Serve provides one HTTPS origin (`src/hooks/useBackendProbe.ts`).
 - **Local backend.** FastAPI receives a job, copies the case, runs OpenFOAM
   `blockMesh` and `simpleFoam`, and exports the surface and summary
   (`backend/main.py`, `backend/cfd_analysis.py`,
@@ -517,7 +534,7 @@ work to make it a real solver-backed tool, in the order it happened:
     Cl `-0.08048 / -0.08288 / -0.07950`, all Mesh OK, result
     `inconclusive` as expected for 20 iterations). Refreshed
     `docs/evidence/screenshots/benchy-e2e-*.png` (6 screenshots) and
-    `public/media/foil-cfd-3dbenchy-e2e.mp4` (26,729,874 bytes; `mpeg4`,
+    `public/media/foil-cfd-3dbenchy-e2e.mp4` (6,673,279 bytes; H.264 Baseline,
     1280x800, 5 fps, 3681 frames, 736.2 s; full `ffmpeg` decode `rc=0`), plus
     `docs/evidence/benchy-e2e-rerun-2026-12-29.json`.
 
@@ -539,10 +556,12 @@ work to make it a real solver-backed tool, in the order it happened:
 
 ## Where we are now
 
-- **Same-origin local server (`scripts/serve-local.sh`).** Serves the built app
-  and proxies `/api` on one origin, so a local browser can use the solver with
-  no CORS, mixed content, or local-network prompt. Use it for live solves; the
-  Pages site stays static-only.
+- **Same-origin local stack (`scripts/start-local.sh`, lower-level `scripts/serve-local.sh`).**
+  Serves the built app and proxies `/api` on one origin, so a local browser can
+  use the solver with no CORS, mixed content, or local-network prompt.
+  `start-local.sh` also checks/starts the backend, builds the app, opens the
+  browser, and streams labeled telemetry. Use it for live solves; the Pages site
+  stays static-only.
 - **Arbitrary STL/OBJ CFD runs end to end (verified 2026-12-29).** Rebuilt the
   canonical backend on `127.0.0.1:8002` (`foil-cfd-site-backend:openfoam`,
   healthy, OpenAPI pattern includes `structuredX3d`). The 3DBenchy
@@ -560,6 +579,24 @@ work to make it a real solver-backed tool, in the order it happened:
   `--check` verifies and exits; `--no-build` / `--port` / `--no-start-backend`
   remain available for controlled runs. `scripts/record-benchy-e2e.sh` now
   auto-starts and cleans up its own evidence preview.
+- **In-app media players + 3D file viewer (2026-12-29).** The `Demos` nav link
+  (`#media`) opens five native `<video controls>` players — including
+  `foil-cfd-3dbenchy-e2e.mp4`, the CI UX audit, study walkthrough, live-solve
+  demo and guide tour — with posters and direct MP4 links. The same section has
+  a local 3D file player for STL/OBJ/glTF/GLB/PLY/FBX/DAE/3MF/WRL (up to 50 MB)
+  that renders in-browser with no upload. The 3DBenchy clip is H.264 Baseline
+  and verified `loadeddata` in Chrome; the in-app Guide links to `#media` too.
+- **Synced README + quick start (2026-12-29).** The in-app README imports
+  `README.md` at build time (the same file as GitHub), renders headings, tables,
+  links, code blocks with copy buttons, and lazy-loaded evidence images, and
+  adds an “On this page” table of contents. The new `Start` nav panel shows the
+  one copyable `bash scripts/start-local.sh --open` command, the three browser
+  actions, and a disclosure listing where every `EVENT` / `ERROR` / `SYSTEM` /
+  `APP` message appears. `README.txt` is now only a pointer to `README.md`.
+  This replaces the old plain-text `README.txt` render, so “Where we are now”,
+  “How we got here”, and “How to use” cannot drift from the repository README.
+  Audit measurements and test results:
+  `docs/evidence/readme-ux-audit-2026-12-29.json`.
 - **In-app guide.** "How to use every tool" covers ~65 controls and cards across
   11 areas (run locally, sidebar, 3D lab, analysis, concepts/units, data truth,
   backend, hydro, keyboard, troubleshooting), with a live filter and the demo
@@ -640,7 +677,11 @@ prints `EVENT` / `ERROR` / `SYSTEM` / `APP` JSON lines while writing
 (`Live solver` / `Backend online`) when the OpenFOAM backend answers; use
 **Solver & report** -> **Arbitrary STL/OBJ 3D GCI** for any closed STL/OBJ
 upload. `serve-local.sh` remains the lower-level static+proxy server for
-existing setups that already manage the backend and build.
+existing setups that already manage the backend and build. On the page, the
+`Start` panel repeats this command with a **Copy command** button, lists the
+three browser actions, and discloses where the launcher, job watcher, evidence
+recorder and finite-wing watcher print `EVENT` / `ERROR` / `SYSTEM` / `APP`
+messages. Every README code block also has a **Copy code** button.
 
 ### UX audit: how to use, collapsed with transparency (2026-12-29)
 
@@ -648,7 +689,9 @@ existing setups that already manage the backend and build.
 |---|---|
 | Six numbered steps across two terminals: Docker compose, health `curl`, `serve-local.sh`, open URL, upload, configure/run | One command (`start-local.sh --open`) plus three browser actions: open panel, upload, press Run; reference values may stay blank and are labelled `derived_from_bounds` |
 | Manual preview needed before the evidence recorder | `record-benchy-e2e.sh` builds same-origin if needed, starts the preview, waits with readiness lines, and always stops it (existing evidence kept on failure) |
-| Format/health diagnostics spread across UI, terminal and job files | Launcher/job watcher/recorder emit labeled `EVENT`/`ERROR`/`SYSTEM`/`APP`; launcher mirrors every line to `logs/local-stack-*.jsonl`; UI shows progress/result; job files keep `telemetry.jsonl` and logs |
+| Format/health diagnostics spread across UI, terminal and job files | Launcher/job watcher/recorder emit labeled `EVENT`/`ERROR`/`SYSTEM`/`APP`; launcher mirrors every line to `logs/local-stack-*.jsonl`; the Start panel lists where each message appears; UI shows progress/result; job files keep `telemetry.jsonl` and logs |
+| Commands had to be retyped from prose | The Start panel has a **Copy command** button; every README code block has **Copy code**; the browser flow is listed as three plain actions |
+| In-app README could drift from the repo README (plain `README.txt` copy) | `ReadmeSection` imports `README.md` directly; headings, tables, links, evidence images, TOC and copy buttons render from the same source as the repository README |
 | Failures could leave a stale proxy or hide the cause | Fatal failures emit `ERROR` with remediation and non-zero exit; `--check` smoke-tests and stops; auto-preview cleanup is verified with no listener left |
 
 From the opened page, follow a goal instead of hunting for controls:
@@ -1098,10 +1141,13 @@ curl -sS http://127.0.0.1:8002/api/health
 bash scripts/serve-local.sh --build --port 4174
 ```
 Open `http://127.0.0.1:4174/foil-cfd-site/hydro.html` (or use `--open`). The
-pill should read "Live solver ready". `serve-local.sh` serves the built app at
-both the root and base path and proxies `/api` on one origin, so there is no
-CORS, mixed-content, or local-network prompt. If you instead open the GitHub
-Pages site, click **Connect local backend** and grant the local-network prompt.
+pill should read "Live solver ready". `start-local.sh` (and the lower-level
+`serve-local.sh`) serves the built app at both the root and base path and
+proxies `/api` on one origin, so there is no CORS, mixed-content, or
+local-network prompt; the launcher prints `EVENT` / `ERROR` / `SYSTEM` / `APP`
+JSONL and mirrors it to `logs/local-stack-<utc>-<pid>.jsonl`. If you instead
+open the GitHub Pages site, click **Connect local backend** and grant the
+local-network prompt.
 Light backend without the solver: `docker compose up -d --build backend`
 (health online, `solver_available:false`). Solver concurrency defaults to one
 job; set `FOIL_MAX_CONCURRENT_SOLVES` to allow more (and `FOIL_MAX_JOBS` /

@@ -184,13 +184,16 @@
     },
     "mp4": {
       "path": "public/media/foil-cfd-3dbenchy-e2e.mp4",
-      "bytes": 26729874,
-      "codec": "mpeg4",
+      "bytes": 6673279,
+      "codec": "h264",
+      "profile": "Baseline",
       "width": 1280,
       "height": 800,
       "fps": 5,
       "frames": 3681,
-      "duration_s": 736.2
+      "duration_s": 736.2,
+      "transcoded_from": "mpeg4",
+      "transcode_note": "Original mpeg4 encode failed Chromium playback with DEMUXER_ERROR_NO_SUPPORTED_STREAMS; re-encoded to H.264 Baseline and verified loadeddata in Chrome."
     }
   },
   "verification": {

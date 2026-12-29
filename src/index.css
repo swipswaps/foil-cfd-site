@@ -342,24 +342,186 @@ a { color: inherit; }
 }
 
 /* =========================================================================
+   QUICK START — one command, three browser actions
+   ========================================================================= */
+.quickstart-section {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem 1.5rem;
+  scroll-margin-top: 5rem;
+}
+.quickstart-header { margin-bottom: 1.25rem; }
+.quickstart-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #E2F4FF;
+  margin: 0 0 0.6rem;
+  letter-spacing: -0.02em;
+}
+.quickstart-intro {
+  max-width: 780px;
+  color: #B8CFDC;
+  font-size: 0.96rem;
+  line-height: 1.7;
+  margin: 0;
+}
+.quickstart-intro code,
+.quickstart-diagnostics code,
+.quickstart-steps code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86em;
+  color: #A6D9F0;
+  overflow-wrap: anywhere;
+}
+.quickstart-command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.8rem 0.95rem;
+  margin-bottom: 1.1rem;
+  background: #0B1A24;
+  border: 1px solid #164E63;
+  border-radius: 8px;
+}
+.quickstart-command > code {
+  color: #A6D9F0;
+  font-size: 0.9rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+.quickstart-steps {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+  max-width: 900px;
+  color: #B8CFDC;
+  font-size: 0.94rem;
+  line-height: 1.7;
+  display: grid;
+  gap: 0.65rem;
+}
+.quickstart-steps strong { color: #E2F4FF; }
+.quickstart-diagnostics {
+  max-width: 900px;
+  margin: 0 0 0.9rem;
+  border: 1px solid #1E3A4A;
+  border-radius: 8px;
+  background: #081A2C;
+}
+.quickstart-diagnostics summary {
+  cursor: pointer;
+  padding: 0.65rem 0.85rem;
+  color: #BAE6FD;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.quickstart-diagnostics ul {
+  margin: 0;
+  padding: 0 1rem 0.85rem 1.85rem;
+  color: #B8CFDC;
+  font-size: 0.86rem;
+  line-height: 1.65;
+  display: grid;
+  gap: 0.4rem;
+}
+.quickstart-diagnostics li strong { color: #E2F4FF; }
+.quickstart-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.65rem;
+  margin: 0;
+  font-size: 0.86rem;
+  color: #7FB6D4;
+}
+.quickstart-links a { color: #5BC0EB; text-decoration: underline; }
+.copy-btn {
+  border: 1px solid #1E3A4A;
+  border-radius: 6px;
+  background: #132A38;
+  color: #E2F4FF;
+  padding: 0.35rem 0.65rem;
+  min-height: 32px;
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.copy-btn:hover { border-color: #5BC0EB; background: #1A3A4E; }
+.copy-btn:focus-visible { outline: 2px solid #38BDF8; outline-offset: 2px; }
+
+/* =========================================================================
    README — defaults (desktop)
    ========================================================================= */
 .readme-section {
   max-width: 900px;
   margin: 0 auto;
-  padding: 6rem 1.5rem 4rem;
+  padding: 5rem 1.5rem 4rem;
+  scroll-margin-top: 5rem;
 }
 .readme-header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 1.5rem;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
   border-bottom: 1px solid #1E3A4A;
   padding-bottom: 0.75rem;
   gap: 1rem;
 }
 .readme-title { font-size: 1.6rem; font-weight: 700; color: #E2F4FF; margin: 0; }
+.readme-source { margin: 0.35rem 0 0; color: #7FB6D4; font-size: 0.8rem; line-height: 1.5; }
+.readme-source code { color: #A6D9F0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .readme-link { color: #5BC0EB; font-size: 0.85rem; text-decoration: underline; white-space: nowrap; }
+.readme-quick-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+}
+.readme-quick-jump a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid #1E3A4A;
+  border-radius: 999px;
+  background: #0B1A24;
+  color: #93C5FD;
+  font-size: 0.77rem;
+  text-decoration: none;
+}
+.readme-quick-jump a:hover,
+.readme-quick-jump a:focus-visible { border-color: #38BDF8; color: #E2F4FF; }
+.readme-toc {
+  margin: 0 0 1.5rem;
+  border: 1px solid #1E3A4A;
+  border-radius: 8px;
+  background: #081A2C;
+}
+.readme-toc summary {
+  cursor: pointer;
+  padding: 0.6rem 0.85rem;
+  color: #BAE6FD;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.readme-toc nav { padding: 0 0.85rem 0.85rem; }
+.readme-toc ol {
+  margin: 0;
+  padding-left: 1.15rem;
+  columns: 2;
+  column-gap: 1.5rem;
+  font-size: 0.82rem;
+  line-height: 1.65;
+}
+.readme-toc li { break-inside: avoid; }
+.readme-toc a { color: #93C5FD; text-decoration: none; }
+.readme-toc a:hover { color: #E2F4FF; text-decoration: underline; }
+.readme-toc-level-2 { margin-left: 0.3rem; }
+.readme-toc-level-3 { margin-left: 0.75rem; color: #7FB6D4; }
+.readme-h2,
+.readme-h3,
+.readme-h4 { scroll-margin-top: 5rem; }
 .readme-h2 {
   font-size: 1.35rem; font-weight: 700; color: #E2F4FF;
   margin: 2.5rem 0 0.75rem; letter-spacing: -0.01em;
@@ -369,28 +531,92 @@ a { color: inherit; }
   margin: 1.75rem 0 0.5rem;
   text-transform: uppercase; letter-spacing: 0.08em;
 }
-.readme-p { margin: 0 0 1rem; color: #B8CFDC; font-size: 0.95rem; line-height: 1.75; }
+.readme-h4 {
+  font-size: 0.95rem; font-weight: 600; color: #B8D8E6;
+  margin: 1.35rem 0 0.4rem;
+}
+.readme-p { margin: 0 0 1rem; color: #B8CFDC; font-size: 0.95rem; line-height: 1.75; overflow-wrap: anywhere; }
+.readme-p code,
+.readme-list code,
+.readme-table code,
+.readme-quote code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86em;
+  color: #A6D9F0;
+}
+.readme-p a,
+.readme-list a,
+.readme-table a,
+.readme-quote a { color: #5BC0EB; text-decoration: underline; }
+.readme-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.4rem 0 1rem;
+  border: 1px solid #1E3A4A;
+  border-radius: 8px;
+}
+.readme-code-block { position: relative; margin: 0 0 1rem; }
+.readme-copy { position: absolute; top: 0.45rem; right: 0.45rem; z-index: 1; }
 .readme-pre {
   background: #0B1A24;
   border: 1px solid #164E63;
   border-radius: 8px;
-  padding: 0.9rem 1rem;
+  padding: 2.15rem 1rem 0.9rem;
   overflow-x: auto;
   font-size: 0.82rem;
   line-height: 1.55;
   color: #A6D9F0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  margin: 0 0 1rem;
+  margin: 0;
 }
 .readme-pre code { background: transparent; padding: 0; border-radius: 0; color: inherit; }
+.readme-list { margin: 0 0 1rem; padding-left: 1.35rem; color: #B8CFDC; font-size: 0.95rem; line-height: 1.7; }
+.readme-list li { margin: 0 0 0.35rem; }
+.readme-list .readme-list { margin: 0.35rem 0 0.35rem; }
+.readme-li-media { margin: 0.5rem 0; }
+.readme-li-media .readme-img { margin: 0; }
+.readme-table-wrap { overflow-x: auto; margin: 0 0 1rem; }
+.readme-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; line-height: 1.55; }
+.readme-table th,
+.readme-table td {
+  border: 1px solid #1E3A4A;
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+  color: #B8CFDC;
+}
+.readme-table th { color: #E2F4FF; background: #081A2C; font-weight: 600; }
+.readme-quote {
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid #1E3A4A;
+  border-radius: 8px;
+  background: #0B1A24;
+  color: #B8CFDC;
+  font-size: 0.92rem;
+  line-height: 1.7;
+}
+.readme-hr { border: 0; border-top: 1px solid #1E3A4A; margin: 1.5rem 0; }
 
-.app-frame.device-tablet .readme-section { padding: 5rem 1.5rem 3rem; }
-.app-frame.device-phone .readme-section { padding: 3.5rem 1rem 2rem; }
+.app-frame.device-tablet .quickstart-section { padding: 3rem 1.5rem 1rem; }
+.app-frame.device-tablet .readme-section { padding: 4rem 1.5rem 3rem; }
+.app-frame.device-phone .quickstart-section { padding: 2.5rem 1rem 1rem; }
+.app-frame.device-phone .quickstart-title { font-size: 1.35rem; }
+.app-frame.device-phone .quickstart-intro { font-size: 0.9rem; }
+.app-frame.device-phone .quickstart-steps { font-size: 0.88rem; }
+.app-frame.device-phone .readme-section { padding: 3rem 1rem 2rem; }
 .app-frame.device-phone .readme-title { font-size: 1.3rem; }
 .app-frame.device-phone .readme-h2 { font-size: 1.1rem; margin-top: 2rem; }
 .app-frame.device-phone .readme-h3 { font-size: 0.88rem; }
+.app-frame.device-phone .readme-h4 { font-size: 0.85rem; }
 .app-frame.device-phone .readme-p { font-size: 0.9rem; line-height: 1.65; }
-.app-frame.device-phone .readme-pre { font-size: 0.72rem; padding: 0.75rem 0.85rem; }
+.app-frame.device-phone .readme-list { font-size: 0.9rem; }
+.app-frame.device-phone .readme-pre { font-size: 0.72rem; padding: 2rem 0.85rem 0.75rem; }
+.app-frame.device-phone .readme-toc ol { columns: 1; }
+.app-frame.device-phone .readme-table { font-size: 0.76rem; }
+.app-frame.device-phone .readme-table th,
+.app-frame.device-phone .readme-table td { padding: 0.35rem 0.45rem; }
 
 /* =========================================================================
    PROJECTS — defaults
@@ -2149,6 +2375,126 @@ body.sidebar-locked { overflow: hidden; }
   border: 1px solid #132C46;
   border-radius: 8px;
 }
+
+/* =========================================================================
+   MEDIA — in-page video players and 3D file viewer
+   ========================================================================= */
+.media-section {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 4rem 1.5rem 2rem;
+  scroll-margin-top: 5rem;
+}
+.media-header { margin-bottom: 1.5rem; }
+.media-title {
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: #E2F4FF;
+  margin: 0 0 0.6rem;
+  letter-spacing: -0.02em;
+}
+.media-intro {
+  max-width: 760px;
+  color: #B8CFDC;
+  font-size: 0.98rem;
+  line-height: 1.7;
+  margin: 0;
+}
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.media-card {
+  border: 1px solid #16324F;
+  border-radius: 10px;
+  background: #081A2C;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.media-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #030A10;
+}
+.media-card-body {
+  padding: 0.9rem 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.media-card-body h3 { margin: 0; font-size: 0.96rem; color: #E2F4FF; }
+.media-meta { margin: 0; color: #7FB6D4; font-size: 0.76rem; }
+.media-note { margin: 0; color: #B8CFDC; font-size: 0.82rem; line-height: 1.5; }
+.media-link { color: #5BC0EB; text-decoration: underline; font-size: 0.8rem; margin-top: 0.15rem; }
+.media-3d-card {
+  border: 1px solid #16324F;
+  border-radius: 10px;
+  background: #081A2C;
+  padding: 1rem 1.1rem;
+}
+.media-3d-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.media-3d-head h3 { margin: 0 0 0.3rem; font-size: 1.02rem; color: #E2F4FF; }
+.media-3d-head p { margin: 0; color: #B8CFDC; font-size: 0.86rem; line-height: 1.55; max-width: 680px; }
+.media-3d-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.media-btn {
+  background: #132A38;
+  border: 1px solid #1E3A4A;
+  color: #E2F4FF;
+  border-radius: 6px;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  min-height: 36px;
+}
+.media-btn:hover { border-color: #5BC0EB; background: #1A3A4E; }
+.media-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.media-btn-ghost { background: transparent; }
+.media-3d-status {
+  margin: 0.65rem 0 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  color: #93C5FD;
+}
+.media-3d-error { margin: 0.5rem 0 0; color: #FCA5A5; font-size: 0.82rem; }
+.media-3d-stage {
+  position: relative;
+  height: clamp(260px, 38vh, 380px);
+  margin-top: 0.7rem;
+  border: 1px solid #16324F;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0B2545;
+}
+.media-3d-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 150px;
+  margin-top: 0.7rem;
+  padding: 1rem;
+  border: 1px dashed #1E3A4A;
+  border-radius: 8px;
+  background: #06121A;
+  color: #7FB6D4;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  text-align: center;
+}
+.media-3d-hint { margin: 0.6rem 0 0; color: #7FB6D4; font-size: 0.78rem; line-height: 1.5; }
+.app-frame.device-tablet .media-section { padding: 3rem 1.5rem 2rem; }
+.app-frame.device-phone .media-section { padding: 2.5rem 1rem 2rem; }
+.app-frame.device-phone .media-title { font-size: 1.4rem; }
+.app-frame.device-phone .media-grid { grid-template-columns: 1fr; }
 
 /* =========================================================================
    GUIDE — how to use every tool

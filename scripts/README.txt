@@ -89,7 +89,7 @@ record-benchy-e2e.sh
     already serving, runs tests/e2e/foil-benchy-walkthrough.spec.ts with
     BENCHY_E2E=1, copies six benchy-e2e-*.png screenshots to
     docs/evidence/screenshots/, encodes the WebM to
-    public/media/foil-cfd-3dbenchy-e2e.mp4 (MPEG-4 Part 2, 5 fps) plus poster,
+    public/media/foil-cfd-3dbenchy-e2e.mp4 (H.264 Baseline, 5 fps) plus poster,
     and always stops its preview (existing evidence kept on failure). Env:
     FOIL_API, PLAYWRIGHT_BASE_URL, BENCHY_E2E_PORT, PLAYWRIGHT_CHROME_PATH.
     Verified 2026-12-29: 1 passed (20.7 m), 6 screenshots, 736.2 s MP4;
