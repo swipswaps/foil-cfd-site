@@ -3,33 +3,33 @@
 Builds a pure-Python ``blockMeshDict`` for a half-span NACA 0012 wing:
 
 * symmetry plane at the root (``y = 0``) -- wind-tunnel half-model
-* ``wing`` (wall) on the NACA 0012 upper/lower surface for ``y`` in ``[0, b/2]``
-* ``wingTip`` (wall) at the tip slice ``y = b/2``
-* ``inlet`` / ``outlet`` / farfield patches, with farfield cells *beyond* the tip
-  so the wing is inside the domain, not attached to a boundary
+* ``wing`` (wall) on the NACA 0012 upper/lower surface plus small blunt LE/TE
+  closure faces for ``y`` in ``[0, b/2]``
+* ``wingTip`` (wall) on the airfoil cross-section at ``y = b/2``
+* farfield cells *beyond* the tip so the wing is enclosed inside the domain
 
-No OpenFOAM import: generates ``blockMeshDict`` text only. Deterministic by
-construction (fixed ``.12g`` formatting, sorted structures, no time, no random,
-no locale-dependent formatting).
+The section topology is a conformal H-grid: upstream, surface and downstream
+streamwise zones, each split into upper, middle and lower vertical zones. In
+the wing span the middle surface block is omitted (the airfoil solid); beyond
+the tip that same block fills the section and its front face at ``y = b/2`` is
+the ``wingTip`` wall. All block interfaces match exactly: one connected region,
+no ``defaultFaces``, and conformal ``wing``/``wingTip``/``root`` patches.
 
-Mesh topology (6-block C-grid in the x-z section, extruded in span y):
+The theoretical NACA 0012 section closes to zero thickness at LE and TE; a
+finite-span structured tip cap needs a non-degenerate section, so the section
+is truncated by a small amount at both ends (the tiny blunt closure faces are
+part of the ``wing`` wall patch). Thickness uses the standard NACA 4-digit
+formula scaled by ``5 * thickness_ratio``.
 
-  block 1: upstream-upper    x[-4c, 0],   z[0,  2c]
-  block 2: upstream-lower    x[-4c, 0],   z[-2c, 0]
-  block 3: upper surface     x[0,  c],   z[+zt(x), 2c]   (inner edge = wing)
-  block 4: lower surface     x[0,  c],   z[-2c, -zt(x)] (inner edge = wing)
-  block 5: downstream-upper  x[c,  8c],   z[0,  2c]
-  block 6: downstream-lower  x[c,  8c],   z[-2c, 0]
-
-The wing solid ``z in [-zt, +zt]`` for ``x in [0, c]`` is deliberately uncovered
-by fluid blocks -- its boundary is the ``wing`` patch. Block 3/4 inner edges are
-curved (NACA 0012 surface) and are written as blockMesh ``edges`` splines.
+No OpenFOAM import: generates case dictionaries as text only. Deterministic by
+construction (fixed ``.12g`` formatting, no time, no random, no
+locale-dependent formatting).
 
 References
 ----------
 * OpenFOAM v2312 blockMesh (structured hex, programmatic generation recommended):
   https://doc.openfoam.com/2312/tools/pre-processing/mesh/generation/blockMesh/blockmesh/
-* fruitynoodles/pyaeromesh (half-wing, 8 core + 8 tip blocks, symmetry root):
+* fruitynoodles/pyaeromesh (half-wing, tip blocks, symmetry root):
   https://github.com/fruitynoodles/pyaeromesh
 * pyfsi/mshGen (structured C-grid half lifting surface, wingTip/symRoot patches):
   https://github.com/pyfsi/mshGen
@@ -70,19 +70,38 @@ R = 1.30
 #   n_tip_span: spanwise intervals beyond the tip [b/2, Ymax]
 BASE_COUNTS: dict[str, int] = {
     "n_norm": 20,
-    "n_chord": 24,
-    "n_span": 6,
-    "n_tip_span": 4,
+    "n_chord": 32,
+    "n_span": 9,
+    "n_tip_span": 8,
 }
 
 # NACA 4-digit thickness ratio for NACA 0012.
 THICKNESS_RATIO = 0.12
 
+# Section truncation (fraction of chord) so the blunt LE/TE closure faces give
+# a non-degenerate tip-cap hex. The closure faces belong to the wing wall patch.
+SECTION_LE_FRACTION = 0.005
+SECTION_TE_FRACTION = 0.90
+
 # Surface sampling points along the chord (cosine clustered at LE/TE).
 N_SURFACE = 33
 
+# Wall-normal grading defaults (pre-selected and audited against OpenFOAM 2312).
+# ``wall_grading`` is the blockMesh cell-to-cell growth ratio; ``wall_layers``
+# is the base level-1 wall-strip cell count; ``target_yplus`` is the flat-plate
+# estimate used to size the first cell.
+DEFAULT_WALL_GRADING = 1.2
+DEFAULT_WALL_LAYERS = 4
+DEFAULT_TARGET_YPLUS = 200.0
+
 # Fixed-precision formatting for mesh dictionaries (deterministic, locale-free).
 FMT = ".12g"
+
+PATCH_ORDER: tuple[str, ...] = (
+    "inlet", "outlet", "wing", "wingTip", "root",
+    "farfield_top", "farfield_bottom", "farfield_tip",
+    "farfield_back", "farfield_inlet", "farfield_outlet",
+)
 
 
 def _f(value: float) -> str:
@@ -101,7 +120,7 @@ def naca0012_thickness(x: float, chord: float = CHORD) -> float:
     """NACA 0012 half-thickness ``zt(x)`` at fraction ``x/chord``."""
     x = float(x) / float(chord)
     x = min(1.0, max(0.0, x))
-    return THICKNESS_RATIO * chord * (
+    return 5.0 * THICKNESS_RATIO * chord * (
         0.2969 * math.sqrt(x)
         - 0.1260 * x
         - 0.3516 * x * x
@@ -114,6 +133,16 @@ def _surface_points(n: int = N_SURFACE) -> list[float]:
     """Cosine-clustered x fractions from LE (0) to TE (1), including both ends."""
     return [
         0.5 * (1.0 - math.cos(math.pi * i / (n - 1))) for i in range(n)
+    ]
+
+
+def _section_x_fractions(n: int = N_SURFACE) -> list[float]:
+    """Cosine-clustered x fractions across the truncated section [LE, TE]."""
+    span = SECTION_TE_FRACTION - SECTION_LE_FRACTION
+    return [
+        SECTION_LE_FRACTION
+        + span * 0.5 * (1.0 - math.cos(math.pi * i / (n - 1)))
+        for i in range(n)
     ]
 
 
@@ -137,6 +166,9 @@ class WingSpec:
     rho_kg_m3: float
     nu_m2_s: float
     iterations: int = 1200
+    wall_grading: float = DEFAULT_WALL_GRADING
+    wall_layers: int = DEFAULT_WALL_LAYERS
+    target_yplus: float = DEFAULT_TARGET_YPLUS
 
     def counts(self, level: int) -> dict[str, int]:
         """Geometrically similar linear counts for ``level`` (r**level scaling)."""
@@ -162,6 +194,9 @@ def default_spec(
     water_temp_c: float = 18.0,
     salinity_psu: float = 35.0,
     iterations: int = 1200,
+    wall_grading: float = DEFAULT_WALL_GRADING,
+    wall_layers: int = DEFAULT_WALL_LAYERS,
+    target_yplus: float = DEFAULT_TARGET_YPLUS,
 ) -> WingSpec:
     from hydrofoil_study import (
         normalize_spec,
@@ -185,9 +220,10 @@ def default_spec(
     nu = water_kinematic_viscosity(spec["water_temp_c"], rho)
     u_inf = spec["speed_ms"] * spec["chord_m"] / CHORD
     reynolds = u_inf * CHORD / nu
+    half_span_chords = (spec["span_m"] / 2.0) / spec["chord_m"]
     return WingSpec(
         chord_m=CHORD,
-        half_span_m=spec["span_m"] / 2.0,
+        half_span_m=half_span_chords * CHORD,
         tip_farfield_chords=DEFAULT_TIP_FARFIELD_CHORDS,
         half_height_chords=DEFAULT_HALF_HEIGHT,
         x_upstream=DEFAULT_X_UPSTREAM,
@@ -204,6 +240,9 @@ def default_spec(
         rho_kg_m3=rho,
         nu_m2_s=nu,
         iterations=int(spec["iterations"]),
+        wall_grading=float(wall_grading),
+        wall_layers=int(wall_layers),
+        target_yplus=float(target_yplus),
     )
 
 
@@ -214,152 +253,257 @@ def default_spec(
 # which edge is the curved wing surface (inner edge). Blocks are extruded in y.
 # ---------------------------------------------------------------------------
 
-def _section_blocks(spec: WingSpec, flat: bool = False) -> list[dict[str, Any]]:
-    """Return the 6 section blocks in the x-z plane.
-
-    Corners are CCW in x-z viewed from +y: (x0,z0),(x1,z0),(x1,z1),(x0,z1).
-    ``curve`` names the edge that follows the NACA 0012 surface
-    ("upper" = bottom edge of block 3, "lower" = top edge of block 4).
-    When ``flat`` is True the section is a full rectangular duct
-    (no airfoil cut-out) used beyond the wing tip.
-    """
-    c = spec.chord_m
-    hh = spec.half_height_chords * c
-    zt_le = naca0012_thickness(0.0, c)   # 0
-    zt_te = naca0012_thickness(c, c)     # 0
-    xus = _surface_points()
-
-    if flat:
-        upper = [(x * c, 0.0) for x in xus]
-        lower = [(x * c, 0.0) for x in reversed(xus)]
-        zt_le = zt_te = 0.0
-    else:
-        upper = [(x * c, naca0012_thickness(x * c, c)) for x in xus]
-        lower = [(x * c, -naca0012_thickness(x * c, c)) for x in reversed(xus)]
-
-    blocks: list[dict[str, Any]] = []
-    blocks.append({  # upstream-upper   x[x_us,0], z[0,hh]
-        "name": "upstream_upper", "flat": flat,
-        "corners": [(spec.x_upstream * c, 0.0), (0.0, 0.0), (0.0, hh),
-                    (spec.x_upstream * c, hh)], "curve": None,
-    })
-    blocks.append({  # upstream-lower x[x_us,0], z[-hh,0]
-        "name": "upstream_lower", "flat": flat,
-        "corners": [(spec.x_upstream * c, -hh), (0.0, -hh), (0.0, 0.0),
-                    (spec.x_upstream * c, 0.0)], "curve": None,
-    })
-    blocks.append({  # upper surface  x[0,c], z[zt,hh], inner edge = wing
-        "name": "upper_surface", "flat": flat,
-        "corners": [(0.0, zt_le), (c, zt_te), (c, hh), (0.0, hh)],
-        "curve": None if flat else "upper", "upper_points": upper,
-    })
-    blocks.append({  # lower surface  x[0,c], z[-hh,-zt], inner edge = wing
-        "name": "lower_surface", "flat": flat,
-        "corners": [(c, -zt_te), (0.0, -zt_le), (0.0, -hh), (c, -hh)],
-        "curve": None if flat else "lower", "lower_points": lower,
-    })
-    blocks.append({  # downstream-upper x[c,x_ds], z[0,hh]
-        "name": "downstream_upper", "flat": flat,
-        "corners": [(c, 0.0), (spec.x_downstream * c, 0.0),
-                    (spec.x_downstream * c, hh), (c, hh)], "curve": None,
-    })
-    blocks.append({  # downstream-lower x[c,x_ds], z[-hh,0]
-        "name": "downstream_lower", "flat": flat,
-        "corners": [(c, -hh), (spec.x_downstream * c, -hh),
-                    (spec.x_downstream * c, 0.0), (c, 0.0)], "curve": None,
-    })
-    return blocks
-
-
-def _span_stations(spec: WingSpec, counts: dict[str, int]) -> list[float]:
-    """Span stations y: root 0 -> tip b/2 -> Ymax = b/2 + tip_farfield."""
-    b2 = spec.half_span_m
-    n_span = counts["n_span"]
-    n_tip = counts["n_tip_span"]
-    wing = [b2 * (i / n_span) for i in range(n_span + 1)]
-    tip_ext = spec.tip_farfield_chords * spec.chord_m
-    beyond = [b2 + tip_ext * (j / n_tip) for j in range(1, n_tip + 1)]
-    return wing + beyond
-
-
-def _hex(
-    x0: float, x1: float, y0: float, y1: float, z0: float, z1: float
-) -> tuple[float, ...]:
-    """Canonical OpenFOAM hex vertex order (right-handed, positive volume).
-
-    v0..v3 at z=z0, v4..v7 at z=z1; 0-1-2-3 bottom face, 4-5-6-7 top face,
-    0-4/1-5/2-6/3-7 vertical edges. Positive volume for x0<x1,y0<y1,z0<z1.
-    """
-    return (
-        x0, y0, z0,
-        x1, y0, z0,
-        x1, y1, z0,
-        x0, y1, z0,
-        x0, y0, z1,
-        x1, y0, z1,
-        x1, y1, z1,
-        x0, y1, z1,
-    )
-
-
 def _vertex_str(v: tuple[float, ...]) -> str:
     return "(" + " ".join(_f(coord) for coord in v) + ")"
 
 
-def build_block_mesh_dict(spec: WingSpec) -> str:
-    """Render a complete OpenFOAM v2312 blockMeshDict for the half-wing.
+def _zone_counts(counts: dict[str, int]) -> dict[str, int]:
+    """Linear counts for each streamwise/vertical zone of the H-grid."""
+    n_chord = max(4, counts["n_chord"])
+    n_norm = max(6, counts["n_norm"])
+    nz_upper = max(2, n_norm // 2)
+    return {
+        "nx_up": max(2, n_chord // 4),
+        "nx_surface": max(2, n_chord // 2),
+        "nx_down": max(2, n_chord // 3),
+        "nz_upper": nz_upper,
+        "nz_lower": nz_upper,
+        "nz_mid": max(2, n_norm // 20),
+    }
 
-    Pure-Python, deterministic output. No OpenFOAM import.
 
-    Topology
-    --------
-    * Wing intervals ``y`` in ``[0, b/2]`` use a curved 6-block C-grid whose
-      inner edges are the NACA 0012 surface (``wing`` patch).
-    * Tip blocks ``y`` in ``[b/2, Ymax]`` mirror the wing blocks at the tip
-      plane plus a central tip cap covering ``z = [-zt, +zt]`` at ``y=b/2``.
-      All faces at ``y = b/2`` are either internal (conformal) or the single
-      ``wingTip`` boundary face (tip cap front face). No block face overlaps
-      the wing interior or another block face, so the mesh has no
-      negative-volume or inside-out cells.
-    * Beyond-tip far field is the tip blocks themselves (``y`` to ``Ymax``);
-      the wing is fully inside the domain with cells beyond the tip.
+def _first_fraction_for_total_ratio(ratio: float, n_cells: int) -> float:
+    """First-cell height fraction for blockMesh ``simpleGrading`` ratio.
 
-    References: OpenFOAM v2312 blockMesh; pyaeromesh/mshGen half-wing tip
-    blocks; CFD-Online wing-tip blocking practice.
+    OpenFOAM's ``simpleGrading`` ratio ``R`` is the **total** last-cell /
+    first-cell expansion ratio (verified on the pinned OpenFOAM 2312 image).
+    The cell-to-cell ratio is ``q = R ** (1 / (n - 1))`` and the first-cell
+    fraction of the block height is ``(q - 1) / (q**n - 1)``.
     """
-    counts = counts_for(spec)
+    if n_cells <= 1:
+        return 1.0
+    if abs(ratio - 1.0) < 1e-12:
+        return 1.0 / n_cells
+    q = ratio ** (1.0 / (n_cells - 1))
+    return (q - 1.0) / (q ** n_cells - 1.0)
+
+
+def _grading_for_first_cell(
+    n_cells: int,
+    first_cell: float,
+    total_height: float,
+) -> float:
+    """Solve blockMesh ``simpleGrading`` total ratio for a first-cell height."""
+    if n_cells <= 1 or total_height <= 0.0 or first_cell <= 0.0:
+        return 1.0
+    target_fraction = first_cell / total_height
+    if target_fraction >= 1.0 / n_cells - 1e-12:
+        return 1.0
+
+    low = 1.0 + 1e-9
+    high = 2.0
+    while (
+        _first_fraction_for_total_ratio(high, n_cells) > target_fraction
+        and high < 1e9
+    ):
+        high *= 2.0
+    if _first_fraction_for_total_ratio(high, n_cells) > target_fraction:
+        return high
+    for _ in range(100):
+        mid = 0.5 * (low + high)
+        if _first_fraction_for_total_ratio(mid, n_cells) > target_fraction:
+            low = mid
+        else:
+            high = mid
+    return 0.5 * (low + high)
+
+
+def wall_normal_layout(spec: WingSpec, counts: dict[str, int]) -> dict[str, Any]:
+    """Pre-selected wall-strip layout: 4 layers at level 1, R=1.2, y+~200.
+
+    A dedicated wall strip is inserted in every upper/lower block of the
+    conformal H-grid; the strip has ``wall_layers`` cells at level 1 and
+    scales with the geometric refinement (level 2 -> 5, level 3 -> 7).  The
+    first-cell height is estimated from the turbulent flat-plate skin friction
+    (Schlichting ``Cf = 0.058 Re_x^-0.2``) so the wall-normal grading is
+    deterministic and independent of a previous solve.
+    """
+    grading = float(spec.wall_grading)
+    if not math.isfinite(grading) or grading < 1.0:
+        raise ValueError("wall_grading must be finite and >= 1")
+    zc = _zone_counts(counts)
+    nz_total = zc["nz_upper"]
+    scale = spec.r ** max(0, spec.level - 1)
+    n_layers = max(2, int(round(float(spec.wall_layers) * scale)))
+    if n_layers > nz_total - 2:
+        n_layers = max(2, nz_total // 2)
+    n_outer = max(2, nz_total - n_layers)
+
+    rey = max(float(spec.reynolds), 1.0)
+    cf_est = 0.058 * rey ** (-0.2)
+    u_tau_est = max(
+        float(spec.speed_ms) * math.sqrt(max(cf_est, 1e-12) / 2.0), 1e-9
+    )
+    first_cell = max(
+        float(spec.target_yplus) * float(spec.nu_m2_s) / u_tau_est, 1e-6
+    )
+    fraction = _first_fraction_for_total_ratio(grading, n_layers)
+    layer_thickness = first_cell / max(fraction, 1e-9)
+    hh = float(spec.half_height_chords) * float(spec.chord_m)
+    max_layer_thickness = 0.25 * hh
+    if layer_thickness > max_layer_thickness:
+        scale_back = max_layer_thickness / layer_thickness
+        first_cell *= scale_back
+        layer_thickness = max_layer_thickness
+    inner_ratio_per_cell = grading ** (1.0 / max(1, n_layers - 1))
+    inner_last = first_cell * inner_ratio_per_cell ** max(0, n_layers - 1)
+    # Keep the pre-selected total expansion ratio R=1.2 on the outer blocks
+    # too; this avoids the extreme far-field growth a continuous-match solve
+    # would create across only the coarse outer cell count.
+    outer_grading = grading
+    outer_first = _first_fraction_for_total_ratio(outer_grading, n_outer) * hh
+    return {
+        "n_layers": n_layers,
+        "n_outer": n_outer,
+        "grading": grading,
+        "outer_grading": outer_grading,
+        "first_cell_m": first_cell,
+        "inner_last_cell_m": inner_last,
+        "layer_thickness_m": layer_thickness,
+        "outer_target_first_cell_m": outer_first,
+        "u_tau_est_ms": u_tau_est,
+        "cf_estimate": cf_est,
+        "basis": (
+            "blockMesh simpleGrading total expansion ratio R=1.2; first cell "
+            "from target y+ and Schlichting Cf=0.058*Re^-0.2"
+        ),
+    }
+
+
+def _offset_kind(kind: tuple, offset: float) -> tuple:
+    """Translate a boundary-kind spec by ``offset`` in z."""
+    key = kind[0]
+    if key in ("upper", "upper_offset"):
+        return ("upper_offset", offset)
+    if key in ("lower", "lower_offset"):
+        return ("lower_offset", offset)
+    if key == "const":
+        return ("const", float(kind[1]) + offset)
+    if key == "linear":
+        _, xa, za, xb, zb = kind
+        return ("linear", xa, za + offset, xb, zb + offset)
+    raise ValueError(f"unknown z kind {kind}")
+
+
+def _span_intervals(spec: WingSpec, counts: dict[str, int]) -> list[dict[str, Any]]:
+    """Deterministic spanwise block intervals from root to tip farfield.
+
+    Tip-farfield stations are geometrically clustered toward the tip
+    (``y = b/2``) with a total expansion ratio chosen so the first cell next
+    to ``wingTip`` has the same wall-normal target first-cell height as the
+    airfoil surface strip.
+    """
     n_span = counts["n_span"]
-    c = spec.chord_m
+    n_tip = counts["n_tip_span"]
     b2 = spec.half_span_m
-    Ymax = b2 + spec.tip_farfield_chords * c
-    hh = spec.half_height_chords * c
-
-    xs_pts = [x * c for x in _surface_points()]  # cosine-clustered LE->TE
-
-    def zt_upper(x: float) -> float:
-        return naca0012_thickness(x, c)
-
-    def zt_lower(x: float) -> float:
-        return -naca0012_thickness(x, c)
-
+    tip_ext = spec.tip_farfield_chords * spec.chord_m
     wing_stations = [b2 * (i / n_span) for i in range(n_span + 1)]
+    tip_first = wall_normal_layout(spec, counts)["first_cell_m"]
+    if n_tip <= 1:
+        tip_stations = [b2 + tip_ext]
+    else:
+        tip_ratio = _grading_for_first_cell(n_tip, tip_first, tip_ext)
+        if abs(tip_ratio - 1.0) < 1e-12:
+            tip_stations = [b2 + tip_ext * (j / n_tip) for j in range(1, n_tip + 1)]
+        else:
+            q_tip = tip_ratio ** (1.0 / (n_tip - 1))
+            denom = q_tip ** n_tip - 1.0
+            tip_stations = [
+                b2 + tip_ext * (q_tip ** j - 1.0) / denom
+                for j in range(1, n_tip + 1)
+            ]
+    intervals: list[dict[str, Any]] = []
+    for i in range(n_span):
+        intervals.append({
+            "ya": wing_stations[i],
+            "yb": wing_stations[i + 1],
+            "wing": True,
+            "root": i == 0,
+            "tip_cap": False,
+            "ymax": False,
+        })
+    for j in range(n_tip):
+        ya = b2 if j == 0 else tip_stations[j - 1]
+        intervals.append({
+            "ya": ya,
+            "yb": tip_stations[j],
+            "wing": False,
+            "root": False,
+            "tip_cap": j == 0,
+            "ymax": j == n_tip - 1,
+        })
+    return intervals
 
-    # ---- block spec helpers -----------------------------------------------
-    def spec_blk(name, x0, x1, zb, zt, ya, yb, patches, nx, nz, ny=1):
-        return {
-            "name": name, "x0": x0, "x1": x1, "zb": zb, "zt": zt,
-            "ya": ya, "yb": yb, "patches": patches,
-            "nx": nx, "ny": ny, "nz": nz,
-        }
 
-    def const(v):
-        return ("const", float(v))
+def build_block_mesh_dict(spec: WingSpec) -> str:
+    """Render a complete OpenFOAM v2312 blockMeshDict for the half-wing."""
+    counts = counts_for(spec)
+    zc = _zone_counts(counts)
+    c = spec.chord_m
+    hh = spec.half_height_chords * c
+    x_up = spec.x_upstream * c
+    x_dn = spec.x_downstream * c
+    x_le = SECTION_LE_FRACTION * c
+    x_te = SECTION_TE_FRACTION * c
+    zt_le = naca0012_thickness(x_le, c)
+    zt_te = naca0012_thickness(x_te, c)
+    w_up_far = 0.5 * c
+    w_dn_far = 0.5 * c
+    section_fracs = _section_x_fractions()
 
-    nx_blk = max(1, counts["n_chord"] // 2)
-    nz_blk = max(1, counts["n_norm"])
-    tip_ny = max(1, counts["n_tip_span"])
+    def const(value: float) -> tuple[str, float]:
+        return ("const", float(value))
 
-    # ---- collect all unique vertices --------------------------------------
+    def linear(xa: float, za: float, xb: float, zb: float) -> tuple:
+        return ("linear", xa, za, xb, zb)
+
+    def z_of(kind: tuple, x: float) -> float:
+        key = kind[0]
+        if key == "const":
+            return float(kind[1])
+        if key == "linear":
+            _, xa, za, xb, zb = kind
+            if xb == xa:
+                return za
+            t = (x - xa) / (xb - xa)
+            if t <= 0.0:
+                return float(za)
+            if t >= 1.0:
+                return float(zb)
+            return za + (zb - za) * t
+        if key in ("upper", "upper_offset"):
+            offset = float(kind[1]) if len(kind) > 1 else 0.0
+            return naca0012_thickness(x, c) + offset
+        if key in ("lower", "lower_offset"):
+            offset = float(kind[1]) if len(kind) > 1 else 0.0
+            return -naca0012_thickness(x, c) + offset
+        raise ValueError(f"unknown z kind {kind}")
+
+    def curve_points(kind: tuple, y: float) -> list[tuple[float, float, float]]:
+        key = kind[0]
+        if key in ("upper", "upper_offset"):
+            sign = 1.0
+            offset = float(kind[1]) if len(kind) > 1 else 0.0
+        else:
+            sign = -1.0
+            offset = float(kind[1]) if len(kind) > 1 else 0.0
+        return [
+            (x * c, y, sign * naca0012_thickness(x * c, c) + offset)
+            for x in section_fracs
+        ]
+
+    interval_list = _span_intervals(spec, counts)
+
     vertex_index: dict[tuple[float, float, float], int] = {}
     vertices: list[tuple[float, float, float]] = []
 
@@ -370,228 +514,265 @@ def build_block_mesh_dict(spec: WingSpec) -> str:
             vertices.append(key)
         return vertex_index[key]
 
-    def z_of(kind, x: float) -> float:
-        k = kind[0]
-        v = kind[1] if len(kind) > 1 else None
-        if k == "const":
-            return v
-        if k == "curve_upper":
-            return zt_upper(x)
-        if k == "curve_lower":
-            return zt_lower(x)
-        raise ValueError(f"unknown z kind {kind}")
-
-    def curve_points(kind, ya: float, yb: float):
-        """Spline points for a curved z=zt(x) edge at y=ya and y=yb."""
-        k = kind[0]
-        if k == "curve_upper":
-            pts = [(x, zt_upper(x)) for x in xs_pts]
-        elif k == "curve_lower":
-            pts = [(x, zt_lower(x)) for x in xs_pts]
-        else:
-            return None
-        p_ya = " ".join(_vertex_str((x, ya, z)) for x, z in pts)
-        p_yb = " ".join(_vertex_str((x, yb, z)) for x, z in pts)
-        return p_ya, p_yb
-
-    # ---- build all block specs --------------------------------------------
-    blocks: list[dict] = []
-
-    def wing_block(name, x0, x1, zb, zt, ya, yb, patches):
-        blocks.append(spec_blk(
-            name, x0, x1, zb, zt, ya, yb, patches, nx_blk, nz_blk))
-
-    def tip_block(name, x0, x1, zb, zt, patches, nz):
-        blocks.append(spec_blk(
-            name, x0, x1, zb, zt, b2, Ymax, patches,
-            nx_blk, nz, tip_ny))
-
-    # Wing intervals y[0, b/2]. Back faces at y=b/2 are internal (match tip
-    # block front faces); surface bottom/top is ``wing`` everywhere.
-    for i in range(n_span):
-        ya, yb = wing_stations[i], wing_stations[i + 1]
-        root_patch = ("root",) if ya == 0.0 else ()
-        wing_block("upstream_upper", spec.x_upstream * c, 0.0,
-                   const(0.0), const(hh), ya, yb,
-                   {"left": ("inlet",), "top": ("farfield_top",),
-                    "front": root_patch, "back": ()})
-        wing_block("upstream_lower", spec.x_upstream * c, 0.0,
-                   const(-hh), const(0.0), ya, yb,
-                   {"left": ("inlet",), "bottom": ("farfield_bottom",),
-                    "front": root_patch, "back": ()})
-        wing_block("upper_surface", 0.0, c,
-                   ("curve_upper",), const(hh), ya, yb,
-                   {"bottom": ("wing",), "top": ("farfield_top",),
-                    "front": root_patch, "back": ()})
-        wing_block("lower_surface", 0.0, c,
-                   const(-hh), ("curve_lower",), ya, yb,
-                   {"top": ("wing",), "bottom": ("farfield_bottom",),
-                    "front": root_patch, "back": ()})
-        wing_block("downstream_upper", c, spec.x_downstream * c,
-                   const(0.0), const(hh), ya, yb,
-                   {"right": ("outlet",), "top": ("farfield_top",),
-                    "front": root_patch, "back": ()})
-        wing_block("downstream_lower", c, spec.x_downstream * c,
-                   const(-hh), const(0.0), ya, yb,
-                   {"right": ("outlet",), "bottom": ("farfield_bottom",),
-                    "front": root_patch, "back": ()})
-
-    # Tip blocks y[b/2, Ymax]. Front faces at y=b/2 are internal (conformal
-    # with wing back faces), except the tip cap front face which is wingTip.
-    tip_block("tip_upstream_upper", spec.x_upstream * c, 0.0,
-              const(0.0), const(hh),
-              {"left": ("farfield_inlet",), "top": ("farfield_top",),
-               "back": ("farfield_back",), "front": ()}, nz_blk)
-    tip_block("tip_upstream_lower", spec.x_upstream * c, 0.0,
-              const(-hh), const(0.0),
-              {"left": ("farfield_inlet",), "bottom": ("farfield_bottom",),
-               "back": ("farfield_back",), "front": ()}, nz_blk)
-    tip_block("tip_upper_surface", 0.0, c,
-              ("curve_upper",), const(hh),
-              {"top": ("farfield_top",), "back": ("farfield_back",),
-               "front": (), "bottom": ()}, nz_blk)
-    tip_block("tip_lower_surface", 0.0, c,
-              const(-hh), ("curve_lower",),
-              {"bottom": ("farfield_bottom",), "back": ("farfield_back",),
-               "front": (), "top": ()}, nz_blk)
-    # Central tip cap: z[-zt, +zt], y[b/2, Ymax]. Front face at y=b/2 is
-    # wingTip; top/bottom are internal to tip_upper/lower_surface.
-    # Use x[eps, c-eps] to avoid degenerate LE/TE faces (zt(0)=zt(c)=0 for NACA 0012);
-    # the near-LE/TE z[-zt,zt] gaps are O(zt) ≈ 0 and covered by upper/lower surfaces.
-    eps = 0.01 * c
-    tip_block("tip_cap", eps, c - eps,
-              ("curve_lower",), ("curve_upper",),
-              {"front": ("wingTip",), "back": ("farfield_back",),
-               "left": ("farfield_inlet",), "right": ("farfield_outlet",),
-               "top": (), "bottom": ()}, nz_blk)
-    tip_block("tip_downstream_upper", c, spec.x_downstream * c,
-              const(0.0), const(hh),
-              {"right": ("farfield_outlet",), "top": ("farfield_top",),
-               "back": ("farfield_back",), "front": ()}, nz_blk)
-    tip_block("tip_downstream_lower", c, spec.x_downstream * c,
-              const(-hh), const(0.0),
-              {"right": ("farfield_outlet",), "bottom": ("farfield_bottom",),
-               "back": ("farfield_back",), "front": ()}, nz_blk)
-
-    # ---- build hex vertices + edges --------------------------------------
     hex_entries: list[tuple[int, ...]] = []
-    block_grading: list[tuple[int, int, int]] = []
+    block_counts: list[tuple[int, int, int]] = []
+    block_gradings: list[tuple[float, float, float]] = []
     all_edges: list[str] = []
     seen_edge_pairs: set[tuple[int, int]] = set()
-    block_boundary_faces: list[list[tuple[str, tuple[int, ...]]]] = []
+    patch_faces: dict[str, list[tuple[int, ...]]] = {}
 
-    def face(a: int, b: int, c_: int, d: int) -> tuple[int, ...]:
-        return (a, b, c_, d)
+    def add_spline_edge(va: int, vb: int, kind: tuple, y: float) -> None:
+        key = tuple(sorted((va, vb)))
+        if key in seen_edge_pairs:
+            return
+        seen_edge_pairs.add(key)
+        pts = " ".join(_vertex_str(p) for p in curve_points(kind, y))
+        all_edges.append(f"spline {va} {vb}\n({pts})")
 
-    for blk in blocks:
-        x0, x1 = blk["x0"], blk["x1"]
-        ya, yb = blk["ya"], blk["yb"]
-        nx, ny, nz = blk["nx"], blk["ny"], blk["nz"]
-
-        def zb(x: float) -> float:
-            return z_of(blk["zb"], x)
-
-        def zt(x: float) -> float:
-            return z_of(blk["zt"], x)
-
-        # 8 hex vertices: canonical order x[x0,x1] y[ya,yb] z[zb,zt].
+    def add_block(
+        x0: float,
+        x1: float,
+        zb: tuple,
+        zt: tuple,
+        ya: float,
+        yb: float,
+        nx: int,
+        nz: int,
+        patches: dict[str, tuple[str, ...]],
+        grading: tuple[float, float, float],
+    ) -> None:
         verts = [
-            add_vertex(x0, ya, zb(x0)),   # v0
-            add_vertex(x1, ya, zb(x1)),   # v1
-            add_vertex(x1, yb, zb(x1)),   # v2
-            add_vertex(x0, yb, zb(x0)),   # v3
-            add_vertex(x0, ya, zt(x0)),   # v4
-            add_vertex(x1, ya, zt(x1)),   # v5
-            add_vertex(x1, yb, zt(x1)),   # v6
-            add_vertex(x0, yb, zt(x0)),   # v7
+            add_vertex(x0, ya, z_of(zb, x0)),
+            add_vertex(x1, ya, z_of(zb, x1)),
+            add_vertex(x1, yb, z_of(zb, x1)),
+            add_vertex(x0, yb, z_of(zb, x0)),
+            add_vertex(x0, ya, z_of(zt, x0)),
+            add_vertex(x1, ya, z_of(zt, x1)),
+            add_vertex(x1, yb, z_of(zt, x1)),
+            add_vertex(x0, yb, z_of(zt, x0)),
         ]
         hex_entries.append(tuple(verts))
-        block_grading.append((nx, ny, nz))
+        block_counts.append((nx, 1, nz))
+        block_gradings.append(grading)
 
-        edges: list[tuple[int, int, str]] = []
-        zb_kind = blk["zb"]
-        zt_kind = blk["zt"]
-        if zb_kind[0] == "curve_upper":
-            p_ya, p_yb = curve_points(zb_kind, ya, yb)
-            edges.append((verts[0], verts[1],
-                          f"spline {verts[0]} {verts[1]}\n({p_ya})"))
-            edges.append((verts[3], verts[2],
-                          f"spline {verts[3]} {verts[2]}\n({p_yb})"))
-        if zb_kind[0] == "curve_lower":
-            p_ya, p_yb = curve_points(zb_kind, ya, yb)
-            edges.append((verts[0], verts[1],
-                          f"spline {verts[0]} {verts[1]}\n({p_ya})"))
-            edges.append((verts[3], verts[2],
-                          f"spline {verts[3]} {verts[2]}\n({p_yb})"))
-        if zt_kind[0] == "curve_upper":
-            p_ya, p_yb = curve_points(zt_kind, ya, yb)
-            edges.append((verts[4], verts[5],
-                          f"spline {verts[4]} {verts[5]}\n({p_ya})"))
-            edges.append((verts[7], verts[6],
-                          f"spline {verts[7]} {verts[6]}\n({p_yb})"))
-        if zt_kind[0] == "curve_lower":
-            p_ya, p_yb = curve_points(zt_kind, ya, yb)
-            edges.append((verts[4], verts[5],
-                          f"spline {verts[4]} {verts[5]}\n({p_ya})"))
-            edges.append((verts[7], verts[6],
-                          f"spline {verts[7]} {verts[6]}\n({p_yb})"))
-        for va, vb, estr in edges:
-            key = tuple(sorted((va, vb)))
-            if key not in seen_edge_pairs:
-                seen_edge_pairs.add(key)
-                all_edges.append(estr)
+        edge_specs = (
+            (zb, verts[0], verts[1], ya),
+            (zb, verts[3], verts[2], yb),
+            (zt, verts[4], verts[5], ya),
+            (zt, verts[7], verts[6], yb),
+        )
+        for kind, va, vb, y in edge_specs:
+            if kind[0] in ("upper", "lower", "upper_offset", "lower_offset"):
+                add_spline_edge(va, vb, kind, y)
 
-        bottom = face(verts[0], verts[1], verts[2], verts[3])
-        top = face(verts[4], verts[5], verts[6], verts[7])
-        left = face(verts[0], verts[3], verts[7], verts[4])
-        right = face(verts[1], verts[2], verts[6], verts[5])
-        front = face(verts[0], verts[1], verts[5], verts[4])
-        back = face(verts[3], verts[2], verts[6], verts[7])
+        face_vertices = {
+            "bottom": (verts[0], verts[3], verts[2], verts[1]),
+            "top": (verts[4], verts[5], verts[6], verts[7]),
+            "left": (verts[0], verts[4], verts[7], verts[3]),
+            "right": (verts[1], verts[2], verts[6], verts[5]),
+            "front": (verts[0], verts[1], verts[5], verts[4]),
+            "back": (verts[3], verts[7], verts[6], verts[2]),
+        }
+        for face_name, fverts in face_vertices.items():
+            for patch in patches.get(face_name, ()):
+                patch_faces.setdefault(patch, []).append(fverts)
 
-        faces: list[tuple[str, tuple[int, ...]]] = []
-        patches = blk["patches"]
-        for fname, fverts in (("bottom", bottom), ("top", top),
-                              ("left", left), ("right", right),
-                              ("front", front), ("back", back)):
-            for patch in patches.get(fname, ()):
-                faces.append((patch, fverts))
-        block_boundary_faces.append(faces)
+    wlayout = wall_normal_layout(spec, counts)
+    n_wall = int(wlayout["n_layers"])
+    n_outer = int(wlayout["n_outer"])
+    g_wall = float(wlayout["grading"])
+    g_outer = float(wlayout["outer_grading"])
+    delta = float(wlayout["layer_thickness_m"])
+    g_up_inner = (1.0, 1.0, g_wall)
+    g_low_inner = (1.0, 1.0, 1.0 / g_wall)
+    g_up_outer = (1.0, 1.0, g_outer)
+    g_low_outer = (1.0, 1.0, 1.0 / g_outer)
+    g_mid = (1.0, 1.0, 1.0)
+    wall_first = float(wlayout["first_cell_m"])
+    # Cluster the streamwise cells toward the blunt LE/TE closure faces so the
+    # middle-block wall cells there get the same first-cell target as the
+    # airfoil surface strips.
+    gx_up = 1.0 / _grading_for_first_cell(
+        zc["nx_up"], wall_first, max(x_le - x_up, 1e-9)
+    )
+    gx_dn = _grading_for_first_cell(
+        zc["nx_down"], wall_first, max(x_dn - x_te, 1e-9)
+    )
+    g_up_inner_up = (gx_up, 1.0, g_wall)
+    g_low_inner_up = (gx_up, 1.0, 1.0 / g_wall)
+    g_up_outer_up = (gx_up, 1.0, g_outer)
+    g_low_outer_up = (gx_up, 1.0, 1.0 / g_outer)
+    g_mid_up = (gx_up, 1.0, 1.0)
+    g_up_inner_dn = (gx_dn, 1.0, g_wall)
+    g_low_inner_dn = (gx_dn, 1.0, 1.0 / g_wall)
+    g_up_outer_dn = (gx_dn, 1.0, g_outer)
+    g_low_outer_dn = (gx_dn, 1.0, 1.0 / g_outer)
+    g_mid_dn = (gx_dn, 1.0, 1.0)
 
-    # ---- render ----------------------------------------------------------
+    for interval in interval_list:
+        ya, yb = interval["ya"], interval["yb"]
+        wing = interval["wing"]
+        root = interval["root"]
+        ymax = interval["ymax"]
 
-    # ---- render ----------------------------------------------------------
-    lines: list[str] = []
-    lines.append("/*--------------------------------*- C++ -*----------------------------------*\\")
-    lines.append("| =========                 |                                                 |")
-    lines.append("| \\\\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |")
-    lines.append("|  \\\\    /   O peration     | Version:  v2312                                 |")
-    lines.append("|   \\\\  /    A nd           | Website:  www.openfoam.com                      |")
-    lines.append("|    \\\\/     M anipulation  |                                                 |")
-    lines.append("\\*---------------------------------------------------------------------------*/")
-    lines.append("")
-    lines.append("FoamFile")
-    lines.append("{")
-    lines.append("    version     2.0;")
-    lines.append("    format      ascii;")
-    lines.append("    class       dictionary;")
-    lines.append("    object      blockMeshDict;")
-    lines.append("}")
-    lines.append("")
-    lines.append("// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //")
-    lines.append("")
-    lines.append("scale 1;")
-    lines.append("")
-    lines.append("vertices")
-    lines.append("(")
+        left_patch = "inlet" if wing else "farfield_inlet"
+        right_patch = "outlet" if wing else "farfield_outlet"
+        root_patch = ("root",) if root else ()
+        back_base = ("farfield_back",) if ymax else ()
+        back_surf = ("farfield_tip",) if ymax else ()
+        wing_patch = ("wing",) if wing else ()
+
+        # Upstream upper: wall strip (inner) + outer block.
+        zb_up = linear(x_up, w_up_far, x_le, zt_le)
+        zb_up_int = _offset_kind(zb_up, +delta)
+        add_block(
+            x_up, x_le, zb_up, zb_up_int, ya, yb,
+            zc["nx_up"], n_wall,
+            {"left": (left_patch,), "front": root_patch, "back": back_base},
+            g_up_inner_up,
+        )
+        add_block(
+            x_up, x_le, zb_up_int, const(hh), ya, yb,
+            zc["nx_up"], n_outer,
+            {"top": ("farfield_top",), "left": (left_patch,),
+             "front": root_patch, "back": back_base},
+            g_up_outer_up,
+        )
+        add_block(
+            x_up, x_le,
+            linear(x_up, -w_up_far, x_le, -zt_le),
+            linear(x_up, w_up_far, x_le, zt_le), ya, yb,
+            zc["nx_up"], zc["nz_mid"],
+            {"left": (left_patch,), "right": wing_patch,
+             "front": root_patch, "back": back_base},
+            g_mid_up,
+        )
+        # Upstream lower: outer block + wall strip (inner).
+        zt_lo_up = linear(x_up, -w_up_far, x_le, -zt_le)
+        zt_lo_up_int = _offset_kind(zt_lo_up, -delta)
+        add_block(
+            x_up, x_le, const(-hh), zt_lo_up_int, ya, yb,
+            zc["nx_up"], n_outer,
+            {"bottom": ("farfield_bottom",), "left": (left_patch,),
+             "front": root_patch, "back": back_base},
+            g_low_outer_up,
+        )
+        add_block(
+            x_up, x_le, zt_lo_up_int, zt_lo_up, ya, yb,
+            zc["nx_up"], n_wall,
+            {"left": (left_patch,), "front": root_patch, "back": back_base},
+            g_low_inner_up,
+        )
+
+        # Surface upper: wall strip + outer block.
+        zb_su = ("upper",)
+        zb_su_int = _offset_kind(zb_su, +delta)
+        add_block(
+            x_le, x_te, zb_su, zb_su_int, ya, yb,
+            zc["nx_surface"], n_wall,
+            {"bottom": wing_patch, "front": root_patch, "back": back_surf},
+            g_up_inner,
+        )
+        add_block(
+            x_le, x_te, zb_su_int, const(hh), ya, yb,
+            zc["nx_surface"], n_outer,
+            {"top": ("farfield_top",), "front": root_patch, "back": back_surf},
+            g_up_outer,
+        )
+        # Surface lower: outer block + wall strip.
+        zt_sl = ("lower",)
+        zt_sl_int = _offset_kind(zt_sl, -delta)
+        add_block(
+            x_le, x_te, const(-hh), zt_sl_int, ya, yb,
+            zc["nx_surface"], n_outer,
+            {"bottom": ("farfield_bottom",), "front": root_patch, "back": back_surf},
+            g_low_outer,
+        )
+        add_block(
+            x_le, x_te, zt_sl_int, zt_sl, ya, yb,
+            zc["nx_surface"], n_wall,
+            {"top": wing_patch, "front": root_patch, "back": back_surf},
+            g_low_inner,
+        )
+        if not wing:
+            add_block(
+                x_le, x_te, ("lower",), ("upper",), ya, yb,
+                zc["nx_surface"], zc["nz_mid"],
+                {"front": (("wingTip",) if interval["tip_cap"] else ()),
+                 "back": back_surf},
+                g_mid,
+            )
+
+        # Downstream upper: wall strip + outer block.
+        zb_dn = linear(x_te, zt_te, x_dn, w_dn_far)
+        zb_dn_int = _offset_kind(zb_dn, +delta)
+        add_block(
+            x_te, x_dn, zb_dn, zb_dn_int, ya, yb,
+            zc["nx_down"], n_wall,
+            {"right": (right_patch,), "front": root_patch, "back": back_base},
+            g_up_inner_dn,
+        )
+        add_block(
+            x_te, x_dn, zb_dn_int, const(hh), ya, yb,
+            zc["nx_down"], n_outer,
+            {"top": ("farfield_top",), "right": (right_patch,),
+             "front": root_patch, "back": back_base},
+            g_up_outer_dn,
+        )
+        add_block(
+            x_te, x_dn,
+            linear(x_te, -zt_te, x_dn, -w_dn_far),
+            linear(x_te, zt_te, x_dn, w_dn_far), ya, yb,
+            zc["nx_down"], zc["nz_mid"],
+            {"left": wing_patch, "right": (right_patch,),
+             "front": root_patch, "back": back_base},
+            g_mid_dn,
+        )
+        # Downstream lower: outer block + wall strip.
+        zt_lo_dn = linear(x_te, -zt_te, x_dn, -w_dn_far)
+        zt_lo_dn_int = _offset_kind(zt_lo_dn, -delta)
+        add_block(
+            x_te, x_dn, const(-hh), zt_lo_dn_int, ya, yb,
+            zc["nx_down"], n_outer,
+            {"bottom": ("farfield_bottom",), "right": (right_patch,),
+             "front": root_patch, "back": back_base},
+            g_low_outer_dn,
+        )
+        add_block(
+            x_te, x_dn, zt_lo_dn_int, zt_lo_dn, ya, yb,
+            zc["nx_down"], n_wall,
+            {"right": (right_patch,), "front": root_patch, "back": back_base},
+            g_low_inner_dn,
+        )
+
+    lines: list[str] = [
+        "FoamFile",
+        "{",
+        "    version     2.0;",
+        "    format      ascii;",
+        "    class       dictionary;",
+        "    object      blockMeshDict;",
+        "}",
+        "",
+        "scale 1;",
+        "",
+        "vertices",
+        "(",
+    ]
     for v in vertices:
         lines.append("    " + _vertex_str(v))
     lines.append(");")
     lines.append("")
     lines.append("blocks")
     lines.append("(")
-    for entry, (nx, ny, nz) in zip(hex_entries, block_grading):
+    for entry, (nx, ny, nz), (gx, gy, gz) in zip(
+        hex_entries, block_counts, block_gradings
+    ):
         vidx = " ".join(str(i) for i in entry)
-        lines.append(f"    hex ({vidx}) ({nx} {ny} {nz}) simpleGrading (1 1 1)")
+        lines.append(
+            f"    hex ({vidx}) ({nx} {ny} {nz}) "
+            f"simpleGrading ({_f(gx)} {_f(gy)} {_f(gz)})"
+        )
     lines.append(");")
     lines.append("")
     lines.append("edges")
@@ -603,22 +784,7 @@ def build_block_mesh_dict(spec: WingSpec) -> str:
     lines.append("")
     lines.append("boundary")
     lines.append("(")
-    patch_faces: dict[str, list[tuple[int, ...]]] = {}
-    for faces in block_boundary_faces:
-        for patch, face in faces:
-            patch_faces.setdefault(patch, []).append(face)
-    for patch in (
-        "inlet",
-        "outlet",
-        "wing",
-        "wingTip",
-        "root",
-        "farfield_top",
-        "farfield_bottom",
-        "farfield_back",
-        "farfield_inlet",
-        "farfield_outlet",
-    ):
+    for patch in PATCH_ORDER:
         faces = patch_faces.get(patch, [])
         if not faces:
             continue
@@ -638,13 +804,10 @@ def build_block_mesh_dict(spec: WingSpec) -> str:
         lines.append("    }")
     lines.append(");")
     lines.append("")
-    lines.append("// Merge regions")
-    lines.append("""mergePatchPairs
-(
-);""")
+    lines.append("mergePatchPairs")
+    lines.append("(")
+    lines.append(");")
     lines.append("")
-    lines.append("// ************************************************************************* //")
-
     return "\n".join(lines) + "\n"
 
 
@@ -653,26 +816,26 @@ def counts_for(spec: WingSpec) -> dict[str, int]:
 
 
 def _estimated_cells(spec: WingSpec, counts: dict[str, int]) -> int:
-    """Estimate total cell count from block directions (analytic, no solver)."""
-    n_span = counts["n_span"]
-    n_tip = counts["n_tip_span"]
-    n_chord_half = max(1, counts["n_chord"] // 2)
-    n_norm = max(1, counts["n_norm"])
-    # Wing intervals: 6 blocks, each nx=n_chord/2, nz=n_norm, ny=1.
-    wing_cells = n_span * 6 * (n_chord_half * 1 * n_norm)
-    # Beyond-tip intervals: simple farfield blocks; approximate 4 blocks per interval.
-    tip_cells = n_tip * 4 * (n_chord_half * 1 * n_norm)
-    return wing_cells + tip_cells
+    """Exact blockMesh cell count for the generated H-grid topology."""
+    zc = _zone_counts(counts)
+    wing_interval = (
+        (zc["nx_up"] + zc["nx_down"])
+        * (zc["nz_upper"] + zc["nz_mid"] + zc["nz_lower"])
+        + zc["nx_surface"] * (zc["nz_upper"] + zc["nz_lower"])
+    )
+    tip_interval = wing_interval + zc["nx_surface"] * zc["nz_mid"]
+    return counts["n_span"] * wing_interval + counts["n_tip_span"] * tip_interval
 
 
 def manifest(spec: WingSpec, mesh_text: str, out_dir: Path) -> dict[str, Any]:
     """Build a deterministic evidence manifest for a generated mesh."""
     counts = counts_for(spec)
     total_cells = _estimated_cells(spec, counts)
+    wlayout = wall_normal_layout(spec, counts)
     # Representative cell size from domain volume / total cells (analytic h).
     volume = (
         (spec.x_downstream - spec.x_upstream) * spec.chord_m
-        * (2 * spec.half_span_m + spec.tip_farfield_chords * spec.chord_m)
+        * (spec.half_span_m + spec.tip_farfield_chords * spec.chord_m)
         * (2 * spec.half_height_chords * spec.chord_m)
     )
     h = (volume / total_cells) ** (1.0 / 3.0) if total_cells > 0 else 0.0
@@ -699,7 +862,18 @@ def manifest(spec: WingSpec, mesh_text: str, out_dir: Path) -> dict[str, Any]:
         "domain_volume_m3": volume,
         "h_m": h,
         "mesh_sha256": hashlib.sha256(mesh_text.encode("utf-8")).hexdigest(),
-        "topology": "half-wing C-grid (6 section blocks) extruded in span",
+        "topology": "half-wing conformal H-grid with wall-strip split (14 wing / 15 tip blocks per span interval)",
+        "wall_normal_grading": {
+            "enabled": True,
+            "target_yplus": spec.target_yplus,
+            "grading": spec.wall_grading,
+            "wall_layers": wlayout["n_layers"],
+            "outer_cells": wlayout["n_outer"],
+            "outer_grading": wlayout["outer_grading"],
+            "first_cell_m": wlayout["first_cell_m"],
+            "layer_thickness_m": wlayout["layer_thickness_m"],
+            "basis": wlayout["basis"],
+        },
         "patches": [
             "inlet", "outlet", "wing", "wingTip", "root",
             "farfield_top", "farfield_bottom", "farfield_tip",
@@ -803,10 +977,38 @@ def _fv_solution() -> str:
 solvers
 {
     p       { solver GAMG; tolerance 1e-6; relTol 0.1; smoother GaussSeidel; }
-    U       { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-5; relTol 0.1; }
+    pFinal  { solver GAMG; tolerance 1e-6; relTol 0; smoother GaussSeidel; }
+    "(U|k|omega)"
+    {
+        solver smoothSolver;
+        smoother symGaussSeidel;
+        tolerance 1e-5;
+        relTol 0.1;
+    }
+    "(U|k|omega)Final"
+    {
+        solver smoothSolver;
+        smoother symGaussSeidel;
+        tolerance 1e-5;
+        relTol 0;
+    }
 }
 
 SIMPLE    { nNonOrthogonalCorrectors 1; consistent yes; }
+
+relaxationFactors
+{
+    fields
+    {
+        p               0.3;
+    }
+    equations
+    {
+        U               0.7;
+        k               0.7;
+        omega           0.7;
+    }
+}
 
 // ************************************************************************* //
 
@@ -1570,6 +1772,8 @@ def write_flow_case(
     man = manifest(spec, md_text, dest)
     man["turbulence_model"] = "kOmegaSST"
     man["wall_layers"] = True
+    man["wall_normal_grading"] = dict(man.get("wall_normal_grading") or {})
+    man["wall_normal_grading"]["enabled"] = True
     man["u_inf_ms"] = spec.speed_ms
     man["aoa_deg"] = spec.aoa_deg
     man["reynolds"] = u_inf * spec.chord_m / spec.nu_m2_s
@@ -1593,6 +1797,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--speed-ms", type=float, default=10.29)
     parser.add_argument("--water-temp-c", type=float, default=18.0)
     parser.add_argument("--salinity-psu", type=float, default=35.0)
+    parser.add_argument(
+        "--wall-grading", type=float, default=DEFAULT_WALL_GRADING,
+        help="Wall-strip cell-to-cell growth ratio (default 1.2).",
+    )
+    parser.add_argument(
+        "--wall-layers", type=int, default=DEFAULT_WALL_LAYERS,
+        help="Base wall-strip cell count at level 1 (default 4).",
+    )
+    parser.add_argument(
+        "--target-yplus", type=float, default=DEFAULT_TARGET_YPLUS,
+        help="Flat-plate y+ target used to size the first wall cell (default 200).",
+    )
     args = parser.parse_args(argv)
 
     spec = default_spec(
@@ -1604,6 +1820,9 @@ def main(argv: list[str] | None = None) -> int:
         speed_ms=args.speed_ms,
         water_temp_c=args.water_temp_c,
         salinity_psu=args.salinity_psu,
+        wall_grading=args.wall_grading,
+        wall_layers=args.wall_layers,
+        target_yplus=args.target_yplus,
     )
     out = Path(args.out)
     man = write_case(out, spec)

@@ -1,0 +1,722 @@
+{
+  "attempt_file": "docs/evidence/hydrofoil-gci-finite-wing-attempt.json",
+  "errors": [
+    {
+      "category": "mesh_advisory",
+      "code": "CHECKMESH_STRICT_FAILED",
+      "details": {
+        "cells": 59742,
+        "concave_cells": 0,
+        "failed_mesh_checks": 3,
+        "has_mesh_ok": false,
+        "max_non_orthogonality": 32.000797,
+        "max_skewness": 0.35046514,
+        "mesh_ok": false
+      },
+      "elapsed_s": null,
+      "error_id": "err-00001",
+      "fatal": false,
+      "level": 2,
+      "log_path": "backend/jobs/finite-wing-gci-20261228T193849Z/level-2/log.checkMeshAll",
+      "log_sha256": "8481b4372b225ca4711e25278e3dab27bbe6a199cf9d51ab3de2bdb10c09e387",
+      "message": "level 2: checkMesh -allGeometry -allTopology is advisory-red (wall-resolved high-aspect cells); primary standard checkMesh is Mesh OK",
+      "phase": "mesh",
+      "rc": 0,
+      "remediation": "Keep standard checkMesh as the primary gate or refine tangential directions to recover determinant > 0.001; record the strict result in evaluation.",
+      "run_id": "fwgci-20261228T200404Z-369970",
+      "schema_version": "foil-cfd.gci.error.v1",
+      "severity": "warning",
+      "timeout_s": null,
+      "timestamp_utc": "2026-12-28T20:04:45Z",
+      "tool": "checkMesh"
+    },
+    {
+      "category": "mesh_advisory",
+      "code": "CHECKMESH_STRICT_FAILED",
+      "details": {
+        "cells": 129700,
+        "concave_cells": 0,
+        "failed_mesh_checks": 3,
+        "has_mesh_ok": false,
+        "max_non_orthogonality": 34.47923,
+        "max_skewness": 0.42387841,
+        "mesh_ok": false
+      },
+      "elapsed_s": null,
+      "error_id": "err-00002",
+      "fatal": false,
+      "level": 3,
+      "log_path": "backend/jobs/finite-wing-gci-20261228T193849Z/level-3/log.checkMeshAll",
+      "log_sha256": "4645ddfd3b54be4f58a15f206fc003d373ef5ff96af481959b89e69951df8981",
+      "message": "level 3: checkMesh -allGeometry -allTopology is advisory-red (wall-resolved high-aspect cells); primary standard checkMesh is Mesh OK",
+      "phase": "mesh",
+      "rc": 0,
+      "remediation": "Keep standard checkMesh as the primary gate or refine tangential directions to recover determinant > 0.001; record the strict result in evaluation.",
+      "run_id": "fwgci-20261228T200404Z-369970",
+      "schema_version": "foil-cfd.gci.error.v1",
+      "severity": "warning",
+      "timeout_s": null,
+      "timestamp_utc": "2026-12-28T20:27:27Z",
+      "tool": "checkMesh"
+    },
+    {
+      "category": "gci_gate",
+      "code": "GCI_GATE_FAILED",
+      "details": {},
+      "elapsed_s": null,
+      "error_id": "err-00003",
+      "fatal": false,
+      "level": null,
+      "log_path": null,
+      "log_sha256": null,
+      "message": "Cd/Cl GCI not both ok",
+      "phase": "gci",
+      "rc": null,
+      "remediation": "Inspect the GCI metrics and level results.",
+      "run_id": "fwgci-20261228T200404Z-369970",
+      "schema_version": "foil-cfd.gci.error.v1",
+      "severity": "error",
+      "timeout_s": null,
+      "timestamp_utc": "2026-12-28T21:19:13Z",
+      "tool": null
+    },
+    {
+      "category": "gci_gate",
+      "code": "GCI_GATE_FAILED",
+      "details": {},
+      "elapsed_s": null,
+      "error_id": "err-00004",
+      "fatal": false,
+      "level": null,
+      "log_path": null,
+      "log_sha256": null,
+      "message": "Cd GCI not ok",
+      "phase": "gci",
+      "rc": null,
+      "remediation": "Inspect the GCI metrics and level results.",
+      "run_id": "fwgci-20261228T200404Z-369970",
+      "schema_version": "foil-cfd.gci.error.v1",
+      "severity": "error",
+      "timeout_s": null,
+      "timestamp_utc": "2026-12-28T21:19:13Z",
+      "tool": null
+    },
+    {
+      "category": "gci_gate",
+      "code": "GCI_GATE_FAILED",
+      "details": {},
+      "elapsed_s": null,
+      "error_id": "err-00005",
+      "fatal": false,
+      "level": null,
+      "log_path": null,
+      "log_sha256": null,
+      "message": "Cl GCI not ok",
+      "phase": "gci",
+      "rc": null,
+      "remediation": "Inspect the GCI metrics and level results.",
+      "run_id": "fwgci-20261228T200404Z-369970",
+      "schema_version": "foil-cfd.gci.error.v1",
+      "severity": "error",
+      "timeout_s": null,
+      "timestamp_utc": "2026-12-28T21:19:13Z",
+      "tool": null
+    }
+  ],
+  "errors_file": "backend/jobs/finite-wing-gci-20261228T193849Z/errors.json",
+  "evaluation": {
+    "artifacts": {
+      "attempt_evidence": "docs/evidence/hydrofoil-gci-finite-wing-attempt.json",
+      "errors_json": "backend/jobs/finite-wing-gci-20261228T193849Z/errors.json",
+      "evaluation_json": "backend/jobs/finite-wing-gci-20261228T193849Z/evaluation.json",
+      "events_jsonl": "backend/jobs/finite-wing-gci-20261228T193849Z/events.jsonl",
+      "evidence": "docs/evidence/hydrofoil-gci-finite-wing.json",
+      "gci_json": "backend/jobs/finite-wing-gci-20261228T193849Z/gci.json",
+      "root": "backend/jobs/finite-wing-gci-20261228T193849Z"
+    },
+    "error_count": 5,
+    "errors_sha256": "56c1bd54f050ebf593a06ed36380f93171d50f22bfd102d1cc79efa6b7c8bacf",
+    "event_count": 36,
+    "events_sha256": "113a2b93dcf64c14f01385f1ea50df04f15c926e669927788b4bfd67627e2e14",
+    "fatal_error_count": 0,
+    "gate_failures": [
+      "Cd/Cl GCI not both ok",
+      "Cd GCI not ok",
+      "Cl GCI not ok"
+    ],
+    "gates": {
+      "coefficient_drift": {
+        "failures": [],
+        "passed": true
+      },
+      "gci": {
+        "cd": {
+          "cells": [
+            129700,
+            59742,
+            27216
+          ],
+          "coarse": -0.03093301164466667,
+          "fine": -0.030693470589333333,
+          "medium": -0.031498443723,
+          "monotonic": false,
+          "r21": 1.2948518238872258,
+          "r32": 1.2996262870766768,
+          "status": "inconclusive",
+          "warning": "oscillatory convergence; apparent order cannot be trusted"
+        },
+        "cl": {
+          "cells": [
+            129700,
+            59742,
+            27216
+          ],
+          "coarse": -0.35527285272666664,
+          "fine": -0.356621220665,
+          "medium": -0.354705271595,
+          "monotonic": false,
+          "r21": 1.2948518238872258,
+          "r32": 1.2996262870766768,
+          "status": "inconclusive",
+          "warning": "oscillatory convergence; apparent order cannot be trusted"
+        },
+        "passed": false,
+        "status": "inconclusive"
+      },
+      "h_ratios": {
+        "h_coarse_m": 0.2342230825932728,
+        "h_fine_m": 0.13918458294664549,
+        "h_medium_m": 0.18022341108544676,
+        "min_required": 1.25,
+        "ok": true,
+        "r21": 1.2948518238872258,
+        "r32": 1.2996262870766768
+      },
+      "mesh_primary_standard": {
+        "levels": [
+          {
+            "cells": 27216,
+            "level": 1,
+            "max_aspect_ratio": null,
+            "max_non_orthogonality": 29.349409,
+            "max_skewness": 0.3474876,
+            "mesh_ok": true
+          },
+          {
+            "cells": 59742,
+            "level": 2,
+            "max_aspect_ratio": null,
+            "max_non_orthogonality": 32.000797,
+            "max_skewness": 0.35046514,
+            "mesh_ok": true
+          },
+          {
+            "cells": 129700,
+            "level": 3,
+            "max_aspect_ratio": null,
+            "max_non_orthogonality": 34.47923,
+            "max_skewness": 0.42387841,
+            "mesh_ok": true
+          }
+        ],
+        "passed": true,
+        "policy": "standard checkMesh Mesh OK"
+      },
+      "mesh_strict_all_geometry": {
+        "advisory": true,
+        "failed_levels": [
+          1,
+          2,
+          3
+        ],
+        "levels": [
+          {
+            "concave_cells": 0,
+            "level": 1,
+            "mesh_ok": false
+          },
+          {
+            "concave_cells": 0,
+            "level": 2,
+            "mesh_ok": false
+          },
+          {
+            "concave_cells": 0,
+            "level": 3,
+            "mesh_ok": false
+          }
+        ],
+        "passed": false,
+        "policy": "advisory when wall-resolved high-aspect wall strips are present"
+      },
+      "residual_reduction": {
+        "failures": [],
+        "passed": true
+      },
+      "y_plus": {
+        "levels": [
+          {
+            "level": 1,
+            "wing": 203.2857,
+            "wing_avg": 111.90312,
+            "wing_max": 203.2857,
+            "wing_tip_max": 119.9835
+          },
+          {
+            "level": 2,
+            "wing": 196.05565,
+            "wing_avg": 109.66879,
+            "wing_max": 196.05565,
+            "wing_tip_max": 120.01345
+          },
+          {
+            "level": 3,
+            "wing": 185.22683,
+            "wing_avg": 107.76665,
+            "wing_max": 185.22683,
+            "wing_tip_max": 123.18114
+          }
+        ],
+        "passed": true,
+        "patches": [
+          "wing",
+          "wingTip"
+        ],
+        "target": 300.0
+      }
+    },
+    "mode": "full",
+    "parameters": {
+      "aoa_deg": 4.5,
+      "chord_m": 0.14,
+      "iterations": 1200,
+      "levels": [
+        1,
+        2,
+        3
+      ],
+      "openfoam_runner": {
+        "docker": "/usr/bin/docker",
+        "image": "foil-cfd-site-backend:openfoam",
+        "mode": "docker",
+        "user": "1000:1000"
+      },
+      "r": 1.3,
+      "salinity_psu": 35.0,
+      "span_m": 0.92,
+      "speed_ms": 10.29,
+      "target_yplus": 200.0,
+      "wall_grading": 1.2,
+      "wall_layers": 4,
+      "water_temp_c": 18.0,
+      "yplus_gate": 300.0
+    },
+    "run_id": "fwgci-20261228T200404Z-369970",
+    "schema_version": "foil-cfd.gci.evaluation.v1",
+    "status": "inconclusive",
+    "warning_count": 2
+  },
+  "evaluation_file": "backend/jobs/finite-wing-gci-20261228T193849Z/evaluation.json",
+  "events_file": "backend/jobs/finite-wing-gci-20261228T193849Z/events.jsonl",
+  "evidence_file": null,
+  "gci": {
+    "cd": {
+      "cells": [
+        129700,
+        59742,
+        27216
+      ],
+      "coarse": -0.03093301164466667,
+      "fine": -0.030693470589333333,
+      "medium": -0.031498443723,
+      "monotonic": false,
+      "r21": 1.2948518238872258,
+      "r32": 1.2996262870766768,
+      "status": "inconclusive",
+      "warning": "oscillatory convergence; apparent order cannot be trusted"
+    },
+    "cl": {
+      "cells": [
+        129700,
+        59742,
+        27216
+      ],
+      "coarse": -0.35527285272666664,
+      "fine": -0.356621220665,
+      "medium": -0.354705271595,
+      "monotonic": false,
+      "r21": 1.2948518238872258,
+      "r32": 1.2996262870766768,
+      "status": "inconclusive",
+      "warning": "oscillatory convergence; apparent order cannot be trusted"
+    }
+  },
+  "geometry": {
+    "aoa_deg": 4.5,
+    "chord_m": 0.14,
+    "depth_m": 0.65,
+    "iterations": 1200,
+    "mesh_level": 2,
+    "salinity_psu": 35.0,
+    "span_m": 0.92,
+    "speed_ms": 10.29,
+    "water_temp_c": 18.0
+  },
+  "iterations": 1200,
+  "levels": [
+    {
+      "cd": -0.03093301164466667,
+      "cells": 27216,
+      "checkmesh": {
+        "all_geometry": {
+          "cells": 27216,
+          "concave_cells": 0,
+          "failed_mesh_checks": 3,
+          "has_mesh_ok": false,
+          "max_non_orthogonality": 29.349409,
+          "max_skewness": 0.3474876,
+          "mesh_ok": false
+        },
+        "standard": {
+          "cells": 27216,
+          "concave_cells": 0,
+          "failed_mesh_checks": 0,
+          "has_mesh_ok": true,
+          "max_non_orthogonality": 29.349409,
+          "max_skewness": 0.3474876,
+          "mesh_ok": true
+        },
+        "strict_advisory": true
+      },
+      "cl": -0.35527285272666664,
+      "coefficient_drift": {
+        "cd_drift_percent": 4.2026300401778445e-05,
+        "cd_last": -0.0309330107,
+        "cd_window_start": -0.0309330237,
+        "cl_drift_percent": 3.096211345192099e-06,
+        "cl_last": -0.355272906,
+        "cl_window_start": -0.355272917,
+        "rows": 1200,
+        "window": 20
+      },
+      "domain_volume_m3": 349.7142857142857,
+      "elapsed_s": 647.3,
+      "h_basis": "actual_checkMesh_cells_and_blockMesh_domain_volume",
+      "h_m": 0.2342230825932728,
+      "iterations": 1200,
+      "level": 1,
+      "log_hashes": {
+        "log.blockMesh": "b6429b50b9b7b9d1ebc43967b3f745a2f20ebdf26bb67f8a46705cb15d1ee429",
+        "log.checkMesh": "ff43a6d1555a9ab4834461f81faca807af557e09c8e018ada9dafb4cf97786a8",
+        "log.checkMeshAll": "818590ea5edc45fe9e4e0ee869362c32ea156bcb8b955f426865f8856bcd1150",
+        "log.simpleFoam": "b12cc351f1db271c0329d28e258b928b12773906cec9392f39860a45527739fd",
+        "log.yPlus": "66949eba93db45572c2edea5130fa0fd3e15d0926bb7cb875ca1c9053ceec8ee"
+      },
+      "mesh_ok": true,
+      "planned_cells": 27216,
+      "residuals": {
+        "Ux": {
+          "first": 0.99999996,
+          "last": 5.2638521e-06,
+          "orders_decrease": 5.2786963043506345,
+          "samples": 1200
+        },
+        "Uy": {
+          "first": 0.9999932,
+          "last": 8.22824e-06,
+          "orders_decrease": 5.084690096147447,
+          "samples": 1200
+        },
+        "Uz": {
+          "first": 0.99999989,
+          "last": 1.0212006e-05,
+          "orders_decrease": 4.990888890928321,
+          "samples": 1200
+        },
+        "k": {
+          "first": 1.0,
+          "last": 8.4092427e-06,
+          "orders_decrease": 5.075243113122416,
+          "samples": 1200
+        },
+        "omega": {
+          "first": 0.043715488,
+          "last": 7.7621189e-06,
+          "orders_decrease": 3.7506550398504457,
+          "samples": 1200
+        },
+        "p": {
+          "first": 1.0,
+          "last": 1.9238168e-06,
+          "orders_decrease": 5.715836287047291,
+          "samples": 2400
+        }
+      },
+      "wall_normal_grading": {
+        "basis": "blockMesh simpleGrading total expansion ratio R=1.2; first cell from target y+ and Schlichting Cf=0.058*Re^-0.2",
+        "enabled": true,
+        "first_cell_m": 0.0034442082224317473,
+        "grading": 1.2,
+        "layer_thickness_m": 0.015126624304898023,
+        "outer_cells": 9,
+        "outer_grading": 1.2,
+        "target_yplus": 200.0,
+        "wall_layers": 4
+      },
+      "y_plus": {
+        "body_avg": 111.90312,
+        "body_max": 203.2857,
+        "body_min": 29.232819,
+        "patch": "wing",
+        "wing_tip": {
+          "body_avg": 99.378295,
+          "body_max": 119.9835,
+          "body_min": 74.540476,
+          "patch": "wingTip"
+        }
+      }
+    },
+    {
+      "cd": -0.031498443723,
+      "cells": 59742,
+      "checkmesh": {
+        "all_geometry": {
+          "cells": 59742,
+          "concave_cells": 0,
+          "failed_mesh_checks": 3,
+          "has_mesh_ok": false,
+          "max_non_orthogonality": 32.000797,
+          "max_skewness": 0.35046514,
+          "mesh_ok": false
+        },
+        "standard": {
+          "cells": 59742,
+          "concave_cells": 0,
+          "failed_mesh_checks": 0,
+          "has_mesh_ok": true,
+          "max_non_orthogonality": 32.000797,
+          "max_skewness": 0.35046514,
+          "mesh_ok": true
+        },
+        "strict_advisory": true
+      },
+      "cl": -0.354705271595,
+      "coefficient_drift": {
+        "cd_drift_percent": 0.008163796808818373,
+        "cd_last": -0.0314963743,
+        "cd_window_start": -0.031493803,
+        "cl_drift_percent": 0.0014860174804748071,
+        "cl_last": -0.35470646,
+        "cl_window_start": -0.354711731,
+        "rows": 1200,
+        "window": 20
+      },
+      "domain_volume_m3": 349.7142857142857,
+      "elapsed_s": 1377.7,
+      "h_basis": "actual_checkMesh_cells_and_blockMesh_domain_volume",
+      "h_m": 0.18022341108544676,
+      "iterations": 1200,
+      "level": 2,
+      "log_hashes": {
+        "log.blockMesh": "8c8b153e658aa080537166de71bd98c20fcc42ca8685d01de94d134c6b50069a",
+        "log.checkMesh": "84b054a78e904b49e428ddbf40c484dae0a81d77e1f306061f9c51c63870225d",
+        "log.checkMeshAll": "8481b4372b225ca4711e25278e3dab27bbe6a199cf9d51ab3de2bdb10c09e387",
+        "log.simpleFoam": "05fea29b964498086b9e9265d3a89dc1b936dffbeae608af35b94a3bf8b9dc96",
+        "log.yPlus": "96119e7fc165d97827a8cfd25ca69ad26c8249b8c8afc8768a54dd4d9edcda41"
+      },
+      "mesh_ok": true,
+      "planned_cells": 59742,
+      "residuals": {
+        "Ux": {
+          "first": 0.99999985,
+          "last": 9.733605e-06,
+          "orders_decrease": 5.011726216720789,
+          "samples": 1200
+        },
+        "Uy": {
+          "first": 0.9999963,
+          "last": 9.0810536e-06,
+          "orders_decrease": 5.041862154044408,
+          "samples": 1200
+        },
+        "Uz": {
+          "first": 0.99999968,
+          "last": 1.0249492e-05,
+          "orders_decrease": 4.989297520225589,
+          "samples": 1200
+        },
+        "k": {
+          "first": 1.0,
+          "last": 8.2014347e-06,
+          "orders_decrease": 5.086110168617352,
+          "samples": 1200
+        },
+        "omega": {
+          "first": 0.04672684,
+          "last": 7.8404862e-06,
+          "orders_decrease": 3.7752234171927608,
+          "samples": 1200
+        },
+        "p": {
+          "first": 1.0,
+          "last": 2.4687584e-05,
+          "orders_decrease": 4.607521409331261,
+          "samples": 2400
+        }
+      },
+      "wall_normal_grading": {
+        "basis": "blockMesh simpleGrading total expansion ratio R=1.2; first cell from target y+ and Schlichting Cf=0.058*Re^-0.2",
+        "enabled": true,
+        "first_cell_m": 0.0034442082224317473,
+        "grading": 1.2,
+        "layer_thickness_m": 0.018903921219839522,
+        "outer_cells": 12,
+        "outer_grading": 1.2,
+        "target_yplus": 200.0,
+        "wall_layers": 5
+      },
+      "y_plus": {
+        "body_avg": 109.66879,
+        "body_max": 196.05565,
+        "body_min": 28.607073,
+        "patch": "wing",
+        "wing_tip": {
+          "body_avg": 99.795557,
+          "body_max": 120.01345,
+          "body_min": 72.989554,
+          "patch": "wingTip"
+        }
+      }
+    },
+    {
+      "cd": -0.030693470589333333,
+      "cells": 129700,
+      "checkmesh": {
+        "all_geometry": {
+          "cells": 129700,
+          "concave_cells": 0,
+          "failed_mesh_checks": 3,
+          "has_mesh_ok": false,
+          "max_non_orthogonality": 34.47923,
+          "max_skewness": 0.42387841,
+          "mesh_ok": false
+        },
+        "standard": {
+          "cells": 129700,
+          "concave_cells": 0,
+          "failed_mesh_checks": 0,
+          "has_mesh_ok": true,
+          "max_non_orthogonality": 34.47923,
+          "max_skewness": 0.42387841,
+          "mesh_ok": true
+        },
+        "strict_advisory": true
+      },
+      "cl": -0.356621220665,
+      "coefficient_drift": {
+        "cd_drift_percent": 0.013299669208202523,
+        "cd_last": -0.0306894851,
+        "cd_window_start": -0.0306935667,
+        "cl_drift_percent": 0.0003437904990403465,
+        "cl_last": -0.356612531,
+        "cl_window_start": -0.356613757,
+        "rows": 1200,
+        "window": 20
+      },
+      "domain_volume_m3": 349.7142857142857,
+      "elapsed_s": 3129.8,
+      "h_basis": "actual_checkMesh_cells_and_blockMesh_domain_volume",
+      "h_m": 0.13918458294664549,
+      "iterations": 1200,
+      "level": 3,
+      "log_hashes": {
+        "log.blockMesh": "76df7fbbb1fbb0cb3a4750e4d0be8f333455c4d5f089d067b3acfbc51d952be0",
+        "log.checkMesh": "9ed80350b039cbd318bc6794d2b73ce6c7419480039cc63c123f1b261e55d6fc",
+        "log.checkMeshAll": "4645ddfd3b54be4f58a15f206fc003d373ef5ff96af481959b89e69951df8981",
+        "log.simpleFoam": "41ac0177fdbe34b878ecd031e1127b0535000aad3e7173312046fa68bb4a885a",
+        "log.yPlus": "27988daf1b1a13339a349f56f7ed664d0fc5e8f9a52bd64a04bc416b8a7e1a90"
+      },
+      "mesh_ok": true,
+      "planned_cells": 129700,
+      "residuals": {
+        "Ux": {
+          "first": 0.99999906,
+          "last": 1.1581668e-05,
+          "orders_decrease": 4.936228480469265,
+          "samples": 1200
+        },
+        "Uy": {
+          "first": 0.99999702,
+          "last": 9.9054589e-06,
+          "orders_decrease": 5.004124105469499,
+          "samples": 1200
+        },
+        "Uz": {
+          "first": 0.99999938,
+          "last": 1.6402098e-05,
+          "orders_decrease": 4.785100328326973,
+          "samples": 1200
+        },
+        "k": {
+          "first": 1.0,
+          "last": 8.7568689e-06,
+          "orders_decrease": 5.057651152111756,
+          "samples": 1200
+        },
+        "omega": {
+          "first": 0.045260971,
+          "last": 8.5980216e-06,
+          "orders_decrease": 3.7213253349759436,
+          "samples": 1200
+        },
+        "p": {
+          "first": 1.0,
+          "last": 6.9612843e-05,
+          "orders_decrease": 4.157310629218682,
+          "samples": 2400
+        }
+      },
+      "wall_normal_grading": {
+        "basis": "blockMesh simpleGrading total expansion ratio R=1.2; first cell from target y+ and Schlichting Cf=0.058*Re^-0.2",
+        "enabled": true,
+        "first_cell_m": 0.0034442082224317473,
+        "grading": 1.2,
+        "layer_thickness_m": 0.026459387022701942,
+        "outer_cells": 15,
+        "outer_grading": 1.2,
+        "target_yplus": 200.0,
+        "wall_layers": 7
+      },
+      "y_plus": {
+        "body_avg": 107.76665,
+        "body_max": 185.22683,
+        "body_min": 28.855353,
+        "patch": "wing",
+        "wing_tip": {
+          "body_avg": 99.259962,
+          "body_max": 123.18114,
+          "body_min": 73.431086,
+          "patch": "wingTip"
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Three-grid GCI checks discretization sensitivity only; it does not validate turbulence, cavitation, or geometry.",
+    "Steady RANS coefficients remain screening evidence; correlate with experiment before design decisions.",
+    "Use the same geometry, flow conditions, solver settings, and iteration count on all three meshes."
+  ],
+  "mesh_mode": "structuredX3d",
+  "method": "OpenFOAM finite-span 3D structured half-wing H-grid GCI (kOmegaSST, wall-strip graded, R=1.2, 4->7 layers)",
+  "note": "Deterministic conformal half-wing H-grid with wall-normal grading (g=1.2, base layers=4, target y+=200.0). Primary mesh gate is standard checkMesh Mesh OK; strict allGeometry/allTopology is recorded as advisory because wall-resolved high-aspect cells fail the determinant/interpolation-weight checks at this tangential resolution. INCONCLUSIVE ATTEMPT: primary evidence file was not written.",
+  "root": "backend/jobs/finite-wing-gci-20261228T193849Z",
+  "status": "inconclusive",
+  "synthetic": false,
+  "turbulence_model": "kOmegaSST",
+  "wall_layers": true,
+  "wall_normal_grading": {
+    "base_layers": 4,
+    "grading": 1.2,
+    "target_yplus": 200.0
+  }
+}

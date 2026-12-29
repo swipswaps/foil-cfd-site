@@ -708,18 +708,51 @@ Implemented:
   backend; host STL UI run keeps 3-level real result and a11y clean. Finite-wing
   audit found and fixed flow-case `endTime`/iterations, `rho rhoInf`, missing
   field patches/braces, missing `div((nuEff*...))` and Cd+Cl finalize/evidence
-  gating; its blockMesh topology still fails host checkMesh (defaultFaces,
-  multiple regions), so finite-wing evidence remains absent honestly.
+  gating. Follow-up (same day): the finite-wing topology was replaced with a
+  conformal half-wing H-grid (8 wing / 9 tip blocks, tip-cap block filling the
+  section, blunt LE/TE closure faces, standard NACA 0012 `5*t` thickness,
+  half-span 3.2857 chord) and wall-normal grading was added (R=1.2, 4 base
+  wall-strip layers scaling 4->7, target y+~200, tip-frame and LE/TE closure
+  clustering). Levels 1-3 (27,216 / 59,742 / 129,700 cells) pass standard
+  `checkMesh` **Mesh OK** with y+ max 192 / 181 / 170 (`wing`) and 123 / 123 /
+  124 (`wingTip`) in the 20-iteration host pipeline; strict
+  `-allGeometry -allTopology` is recorded as advisory-red (`CHECKMESH_STRICT_FAILED`
+  warnings) because the wall-resolved high-aspect cells fail determinant.
+  Reusable pipeline `scripts/gci-finite-wing-e2e.sh` writes event/error/
+  evaluation fields and gates evidence; UI evidence was captured in Chrome
+  (`docs/evidence/screenshots/gci-finite-wing-ui.mp4`, `...real-ui.png`,
+  `...ui-evaluation.json`, 30-iteration live run, GCI inconclusive).
+  Full 1200-iteration M3 host attempt (`fwgci-20261228T200404Z-369970`,
+  4509.7 s) completed all levels: standard `checkMesh` **Mesh OK**,
+  `y+` max 203.29 / 196.06 / 185.23 (`wing`) and 119.98 / 120.01 / 123.18
+  (`wingTip`), h ratios 1.2949 / 1.2996, residual/drift/y+ gates pass;
+  Cd (-0.030933 / -0.031498 / -0.030693) and Cl (-0.355273 / -0.354705 /
+  -0.356621) are oscillatory, so GCI is inconclusive. Primary evidence remains
+  absent honestly; `docs/evidence/hydrofoil-gci-finite-wing-attempt.json`
+  records the attempt. `scripts/verify-finite-wing-gci.sh [--require-pass]
+  [--ui] [root]` verifies hashes/counts, exports
+  `evaluation-summary.json` / `gci_errors.json` / `telemetry-once.jsonl`,
+  prints verbatim EVENT/ERROR/SYSTEM/APP records, and never overwrites
+  `evaluation.json`.
 - **Verification:** `python3 -m unittest discover -s backend -p 'test_*.py'`
-  (128 tests, including fixture manifests, non-metre unit scaling, evidence
-  recompute, laminar/box/features, finite-wing flow-case coverage, both-Cd/Cl
-  finalize), `npm run typecheck`, `npm run lint`, `npm run build`,
+  (133 tests, including fixture manifests, non-metre unit scaling, evidence
+  recompute, laminar/box/features, finite-wing flow-case, conformal H-grid
+  topology and wall-normal grading coverage, both-Cd/Cl finalize), `npm run typecheck`, `npm run lint`, `npm run build`,
   `node scripts/check-bundle-budget.mjs` passed on 2026-12-28. Playwright:
   light backend `8 passed` (4.0 m, incl. invalid/corrupt UI, reference error,
   verified ellipsoid and OBJ browser flows); host OpenFOAM backend
   `5 passed, 3 skipped` (6.4 m; light-only tests skip by design) with a real
   level-1/2/3 solve, progress polling, result table and provenance in Chrome,
-  plus simulated backend rejection.
+  plus simulated backend rejection. Follow-up (2026-12-29): 133 tests pass;
+  `scripts/verify-finite-wing-gci.sh` verified the M3 root (36 EVENT, 5 ERROR,
+  3 GCI errors, 1 SYSTEM, 1 APP; `evaluation.json` hashes/counts match;
+  derived `evaluation-summary.json` / `gci_errors.json` /
+  `telemetry-once.jsonl` pass), `--require-pass` returns 1 for inconclusive,
+  and `--ui` against the current `openfoam-fwui` image passed in Chrome
+  (5 screenshots, H.264 1440x900 374 s MP4, 0 errors). The running 8002
+  container was found to be a stale Dec-26 image without `structuredX3d`
+  (HTTP 422); rebuild it or use the current image before running the UI
+  recorder.
 
 No open blocker remains for the named benchmark. Residual scope: the fixture
 is a laminar low-Re verification case (Re≈97), so it validates mesh/solver

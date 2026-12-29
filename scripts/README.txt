@@ -60,11 +60,92 @@ serve_local.py
     python3 scripts/serve_local.py --dist dist --base /foil-cfd-site/
     --api http://127.0.0.1:8002 --listen 127.0.0.1:4399
 
+start-local.sh
+    One-command local stack: checks /api/health, starts the OpenFOAM backend
+    via docker compose only if down, builds the same-origin app, serves
+    127.0.0.1:4174, optionally opens the browser, and streams EVENT / ERROR /
+    SYSTEM / APP JSON lines to stdout and logs/local-stack-<utc>-<pid>.jsonl.
+    Usage: bash scripts/start-local.sh [--open] [--check] [--port N]
+    [--no-build] [--no-start-backend] [--api URL] [--heartbeat SECONDS].
+    --check starts, verifies UI + proxied health, then stops the local server
+    (previews/errors include remediation and non-zero exit).
+
+local_stack.py
+    Python implementation behind start-local.sh: backend health/start, build
+    with same-origin env, serve_local process supervision, HTTP/API readiness,
+    host/system snapshots, structured JSONL telemetry, signal cleanup and
+    already-running detection.
+
 record-demo.sh
     Records the Playwright walkthroughs (tests/e2e/demo-use-case.spec.ts) and
     converts the webm output to public/media/*.mp4 plus poster stills. Needs the
     same-origin server running and the backend up for the live clip. Usage:
     bash scripts/serve-local.sh --port 4399 & bash scripts/record-demo.sh
+
+record-benchy-e2e.sh
+    One-command Playwright/Chrome 3DBenchy arbitrary-STL walkthrough. Checks
+    backend health at FOIL_API, builds same-origin and starts its own preview at
+    PLAYWRIGHT_BASE_URL (default http://127.0.0.1:4173/foil-cfd-site) when not
+    already serving, runs tests/e2e/foil-benchy-walkthrough.spec.ts with
+    BENCHY_E2E=1, copies six benchy-e2e-*.png screenshots to
+    docs/evidence/screenshots/, encodes the WebM to
+    public/media/foil-cfd-3dbenchy-e2e.mp4 (H.264 Baseline, 5 fps) plus poster,
+    and always stops its preview (existing evidence kept on failure). Env:
+    FOIL_API, PLAYWRIGHT_BASE_URL, BENCHY_E2E_PORT, PLAYWRIGHT_CHROME_PATH.
+    Verified 2026-12-29: 1 passed (20.7 m), 6 screenshots, 736.2 s MP4;
+    auto-preview + cleanup smoke-tested with a forced browser launch failure.
+
+gci-finite-wing-e2e.sh
+    Thin wrapper for finite_wing_gci_e2e.py: deterministic graded half-wing
+    GCI pipeline. Supports --mesh-only, --levels, --iterations, --resume,
+    --openfoam-mode auto|host|docker. Prints live tool start/finish and 15 s
+    heartbeats with the current simpleFoam Time. --resume without --out reuses
+    the newest backend/jobs/finite-wing-gci-* root and skips matching completed
+    levels. Writes level cases under backend/jobs, events.jsonl, errors.json,
+    evaluation.json, and primary evidence only on a full gate pass (else the
+    labelled attempt evidence).
+
+finite_wing_gci_e2e.py
+    Reusable Python implementation behind gci-finite-wing-e2e.sh: wall-strip
+    grading, blockMesh/checkMesh/simpleFoam/yPlus/forceCoeffs, GCI finalize,
+    primary/advisory mesh gates, y+/residual/drift gates, and structured
+    event/error/evaluation schemas (foil-cfd.gci.*.v1).
+
+record-finite-wing-evidence.sh
+    Records the live finite-span 3D GCI UI flow in Chrome through the
+    same-origin local proxy. Uses Playwright built-in WebM video, converts to
+    H.264 MP4, falls back to a screenshot-frame MP4 if needed, verifies with
+    ffprobe, and writes screenshots + gci-finite-wing-ui-evaluation.json.
+
+finite_wing_ui_evidence.mjs
+    Node/Playwright driver behind record-finite-wing-evidence.sh; captures
+    screenshots, DOM result table, localStorage result, events/errors and
+    video/fallback frames.
+
+watch-finite-wing-gci.sh
+    Thin wrapper for finite_wing_telemetry.py. Auto-follows the newest
+    finite-wing-gci-* pipeline root and prints verbatim JSON-line records:
+    EVENT (exact events.jsonl line), ERROR (verbatim error row), SYSTEM
+    (host/mem/disk/process/active-level snapshot), APP (raw relevant
+    application log lines). Env: FOIL_WATCH_INTERVAL.
+
+finite_wing_telemetry.py
+    Python implementation of verbatim finite-wing telemetry; also imported by
+    finite_wing_gci_e2e.py so future pipeline runs print EVENT/ERROR/SYSTEM/APP
+    records to stdout directly.
+
+verify-finite-wing-gci.sh
+    Thin wrapper for finite_wing_gci_verify.py. Verifies a completed or
+    inconclusive run without overwriting canonical files: checks
+    events/errors hashes and counts, writes evaluation-summary.json,
+    gci_errors.json and telemetry-once.jsonl under the run root, and prints
+    verbatim EVENT/ERROR/SYSTEM/APP lines. Usage:
+    bash scripts/verify-finite-wing-gci.sh [--require-pass] [--ui] [root]
+    Env: FOIL_GCI_ROOT (default: newest finite-wing-gci-* root).
+
+finite_wing_gci_verify.py
+    Python implementation behind verify-finite-wing-gci.sh; optional --ui runs
+    scripts/record-finite-wing-evidence.sh for the Chrome/Playwright UI flow.
 
 One-shot repairs (not maintained here)
 --------------------------------------

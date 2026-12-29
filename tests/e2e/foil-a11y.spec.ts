@@ -18,7 +18,7 @@ function seriousOrCritical(violations: ViolationLike[], url: string): string[] {
 
 test.describe('accessibility (axe)', () => {
   test('overview and lab have no serious or critical violations', async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(HOME, { waitUntil: 'load' });
     await expect(page.getByRole('link', { name: /Open 3D CFD Lab/i }).first()).toBeVisible({

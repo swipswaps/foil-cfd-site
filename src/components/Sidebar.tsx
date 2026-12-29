@@ -402,13 +402,15 @@ export function Sidebar({
               <summary>Run it locally</summary>
               <p>
                 On the host with the solver, run{' '}
-                <code>bash scripts/serve-local.sh</code> and open its URL. It serves
-                the app and /api on one origin, so there is no CORS or local-network
-                prompt.
+                <code>bash scripts/start-local.sh --open</code>. It checks or starts
+                the backend, builds same-origin, serves the app, opens the browser,
+                and streams EVENT / ERROR / SYSTEM / APP messages to
+                logs/local-stack-*.jsonl.
               </p>
               <p>
-                Start the backend first:{' '}
-                <code>docker compose -f docker-compose.openfoam.yml up -d --build</code>.
+                Manual alternative:{' '}
+                <code>docker compose -f docker-compose.openfoam.yml up -d --build</code>{' '}
+                then <code>bash scripts/serve-local.sh --build --port 4174</code>.
               </p>
             </details>
           </div>
@@ -460,7 +462,9 @@ export function Sidebar({
 
       <nav className="sidebar-nav" aria-label="Sidebar sections">
         <a href="#top" onClick={onClose}>Overview</a>
+        <a href="#quickstart" onClick={onClose}>Quick start</a>
         <a href="#cfd" onClick={onClose}>CFD Lab</a>
+        <a href="#media" onClick={onClose}>Demos &amp; 3D files</a>
         <a href="#guide" onClick={onClose}>Guide</a>
         <a href="#readme" onClick={onClose}>README</a>
         <a href="#projects" onClick={onClose}>Projects</a>

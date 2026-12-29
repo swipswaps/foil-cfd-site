@@ -19,7 +19,7 @@ const AREAS: GuideArea[] = [
   {
     id: 'start',
     title: 'Start here',
-    blurb: 'The two views, the sidebar, and the solver status pill.',
+    blurb: 'The quick start, two views, sidebar, and solver status pill.',
   },
   {
     id: 'run',
@@ -75,6 +75,18 @@ const AREAS: GuideArea[] = [
 
 const ITEMS: GuideItem[] = [
   // Start here
+  {
+    id: 'quickstart',
+    area: 'start',
+    title: 'Quick start panel',
+    what: 'One copyable command, three browser actions, and a disclosure listing where every EVENT / ERROR / SYSTEM / APP message appears.',
+    how: [
+      'Press Copy command, run it on the host, and open the printed http://127.0.0.1:4174/foil-cfd-site/ URL (or let --open open it).',
+      'Open Solver & report → Arbitrary STL/OBJ 3D GCI, upload a closed STL/OBJ, and press Run STL/OBJ 3D GCI.',
+      'Expand “Where every message appears” to see the launcher log path, job watcher, evidence recorder and finite-wing watcher commands.',
+    ],
+    note: 'The launcher prints labeled EVENT, ERROR, SYSTEM and APP JSON lines and mirrors them to logs/local-stack-<utc>-<pid>.jsonl.',
+  },
   {
     id: 'views',
     area: 'start',
@@ -280,7 +292,8 @@ const ITEMS: GuideItem[] = [
     title: 'Self-host the solver',
     what: 'Instructions for running the OpenFOAM backend on your own machine.',
     how: [
-      'On the host with Docker, run docker compose up --build -d, then bash scripts/serve-local.sh and open its URL.',
+      'On the host with Docker, run bash scripts/start-local.sh --open: it starts the backend via Docker if down, builds same-origin, serves the app, and opens the browser.',
+      'Manual alternative: docker compose up --build -d, then bash scripts/serve-local.sh --build --port 4174 and open its URL.',
       'If you open the app another way, press Connect again and allow local-network access when the browser asks.',
     ],
   },
@@ -468,7 +481,7 @@ const ITEMS: GuideItem[] = [
     title: 'Connect a local backend',
     what: 'Turns on live solving by reaching the local OpenFOAM service.',
     how: [
-      'Recommended: on the host run bash scripts/serve-local.sh and open its http://127.0.0.1 URL (same origin, no CORS).',
+      'Recommended: on the host run bash scripts/start-local.sh --open and use the http://127.0.0.1:4174 URL it opens (same origin, no CORS).',
       'Otherwise press Connect local backend and allow local-network access if prompted. The pill turns green when /api/health answers.',
     ],
   },
@@ -627,7 +640,7 @@ const ITEMS: GuideItem[] = [
     id: 'navbar',
     area: 'start',
     title: 'Top navigation',
-    what: 'The persistent bar with the menu (☰), the brand, and links to Lab, Guide, Projects, README, and GitHub.',
+    what: 'The persistent bar with the menu (☰), the brand, and links to Start, Lab, Demos, Guide, Projects, README, and GitHub.',
     how: ['Use it to jump between sections. On any screen the ☰ opens the sidebar.'],
   },
   {
@@ -641,22 +654,26 @@ const ITEMS: GuideItem[] = [
     id: 'readme-projects',
     area: 'start',
     title: 'README and project showcase',
-    what: 'The in-app README (the same text as README.txt) and the related CFD/3D project cards.',
-    how: ['Read the README for citations and limits; the project cards link to sibling repositories and live demos.'],
+    what: 'The in-app README renders README.md directly from the repo at build time (headings, tables, links, evidence images, and copy buttons for every code block), plus the related CFD/3D project cards.',
+    how: [
+      'Use the “On this page” table of contents to jump to Where we are now, How we got here, How to use, Exactly how to use, or Troubleshooting.',
+      'Code blocks have a Copy code button; media and evidence images resolve inside the app; repo-only paths link to GitHub.',
+    ],
   },
 
   // Run it locally
   {
     id: 'serve-local',
     area: 'run',
-    title: 'Start the local server (recommended)',
-    what: 'Serves the built app and proxies /api on one origin, so the solver works without CORS, mixed content, or a local-network prompt.',
+    title: 'Start the local stack (recommended)',
+    what: 'Checks or starts the OpenFOAM backend, builds same-origin, serves the app and /api on one origin, opens the browser, and streams EVENT / ERROR / SYSTEM / APP JSONL (also written to logs/local-stack-<utc>-<pid>.jsonl).',
     how: [
-      'On the host with the solver running, run: bash scripts/serve-local.sh',
-      'Open the printed URL (http://127.0.0.1:PORT/foil-cfd-site/). The status pill should turn green.',
-      'Use --build to rebuild, --port to choose a port, and --api to point at another backend.',
+      'On the host with Docker, run: bash scripts/start-local.sh --open',
+      'Open the printed URL (http://127.0.0.1:4174/foil-cfd-site/). The status pill should turn green.',
+      'Use --check for a non-interactive startup check, --port N to choose a port, --no-build to reuse dist/, and --no-start-backend when you manage Docker yourself.',
+      'Lower-level alternative: bash scripts/serve-local.sh --build --port 4174.',
     ],
-    note: 'GitHub Pages is static-only; a public HTTPS page cannot call a local http solver. Use this server or a tailnet HTTPS proxy.',
+    note: 'GitHub Pages is static-only; a public HTTPS page cannot call a local http solver. Use start-local.sh or a tailnet HTTPS proxy.',
   },
   {
     id: 'same-origin',
@@ -665,7 +682,7 @@ const ITEMS: GuideItem[] = [
     what: 'A page and its API on the same scheme, host, and port avoid cross-origin restrictions.',
     how: [
       'If the page is https and the API is http loopback, the browser blocks it (mixed content) and may require local-network permission.',
-      'serve-local.sh removes both problems by serving the page and /api from the same http origin.',
+      'start-local.sh (and the lower-level serve-local.sh) remove both problems by serving the page and /api from the same http origin.',
     ],
   },
   {
@@ -825,6 +842,10 @@ export function GuideSection() {
             rel="noreferrer"
           >
             Guide tour (14 s)
+          </a>
+          {' · '}
+          <a href="#media">
+            ▶ All demos + 3D file player
           </a>
         </p>
         <nav className="guide-chips" aria-label="Guide areas">

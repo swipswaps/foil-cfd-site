@@ -12,6 +12,11 @@ set -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 INTERVAL="${FOIL_WATCH_INTERVAL:-5}"
+ONCE=0
+if [ "${1:-}" = "--once" ]; then
+    ONCE=1
+    shift
+fi
 JOB="${1:-}"
 if [ -n "$JOB" ] && [ ! -d "$JOB" ]; then
     # Accept a bare job id as well as a path.
@@ -37,7 +42,7 @@ if [ -z "$JOB" ]; then
     exit 2
 fi
 
-exec python3 -u - "$JOB" "$INTERVAL" <<'PY'
+exec python3 -u - "$JOB" "$INTERVAL" "$ONCE" <<'PY'
 import datetime
 import json
 import os
@@ -48,6 +53,7 @@ from pathlib import Path
 
 job = Path(sys.argv[1]).resolve()
 interval = float(sys.argv[2])
+once = len(sys.argv) > 3 and sys.argv[3] == "1"
 job_id = job.name
 
 TIME = re.compile(r"^Time = (?P<time>[-+0-9.eE]+)")
@@ -91,7 +97,7 @@ def mtime(name):
 def iso(ts):
     if not ts:
         return ""
-    return datetime.datetime.utcfromtimestamp(ts).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def parse_at(value):
@@ -313,10 +319,21 @@ def events(records):
     return found
 
 
+def tool_finished(tool):
+    if not tool:
+        return False
+    if tool == "checkMesh":
+        body = text("log.checkMesh")
+        return "Mesh OK" in body or "\nEnd\n" in body
+    return "\nEnd\n" in text(f"log.{tool}")
+
+
 def status(tool, records):
     for record in reversed(records):
         if record.get("kind") in ("completed", "failed"):
             return record["kind"]
+    if tool and tool_finished(tool):
+        return "finished"
     return "running" if tool else "queued"
 
 
@@ -350,7 +367,7 @@ def show():
         sysparts.append(f"elapsed {sysinfo['elapsed_s']}s")
     if sysinfo["solver_elapsed_s"] is not None:
         sysparts.append(f"tool {sysinfo['solver_elapsed_s']}s")
-    if sysinfo["timeout_remaining_s"] is not None:
+    if state == "running" and sysinfo["timeout_remaining_s"] is not None:
         sysparts.append(f"timeout {sysinfo['timeout_remaining_s']}s left")
     if sysinfo["log_age_s"] is not None:
         sysparts.append(f"log age {sysinfo['log_age_s']}s")
@@ -394,5 +411,7 @@ while True:
         show()
     except Exception as exc:  # never die silently mid-solve
         print(f"watch error: {exc}")
+    if once:
+        break
     time.sleep(interval)
 PY
