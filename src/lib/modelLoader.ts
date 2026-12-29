@@ -22,9 +22,12 @@ const LOADERS: Record<string, LoaderFactory> = {
   wrl: () => import('three/examples/jsm/loaders/VRMLLoader.js').then((m) => m.VRMLLoader as never),
 };
 
+const STEP_EXTENSIONS = new Set(['step', 'stp']);
+const SUPPORTED_FORMATS = [...Object.keys(LOADERS), 'step', 'stp'];
+
 export const MODEL_ACCEPT =
-  '.stl,.obj,.gltf,.glb,.ply,.fbx,.dae,.3mf,.wrl,' +
-  'model/stl,model/gltf-binary,model/gltf+json,application/octet-stream';
+  '.stl,.obj,.gltf,.glb,.ply,.fbx,.dae,.3mf,.wrl,.step,.stp,' +
+  'model/stl,model/gltf-binary,model/gltf+json,model/step,model/stp,application/step,application/octet-stream';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -45,31 +48,36 @@ export async function loadModelFile(file: File): Promise<{
   sphere: FlowSphere;
 }> {
   const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const isStep = STEP_EXTENSIONS.has(ext);
   const factory = LOADERS[ext];
-  if (!factory) {
+  if (!factory && !isStep) {
     throw new Error(
-      `.${ext} not supported. Use: ${Object.keys(LOADERS).map((k) => '.' + k).join(', ')}`
+      `.${ext} not supported. Use: ${SUPPORTED_FORMATS.map((k) => '.' + k).join(', ')}`
     );
   }
   if (file.size > MAX_BYTES) {
     throw new Error(`File too large (${(file.size / 1024 / 1024).toFixed(1)} MB > 50 MB)`);
   }
 
-  const Loader = await factory();
-  const url = URL.createObjectURL(file);
-
   let result: unknown;
-  try {
-    result = await new Promise<unknown>((resolve, reject) => {
-      try {
-        const loader = new Loader();
-        loader.load(url, resolve, undefined, reject);
-      } catch (e) {
-        reject(e);
-      }
-    });
-  } finally {
-    URL.revokeObjectURL(url);
+  if (isStep) {
+    const { loadStepObject } = await import('./stepLoader');
+    result = await loadStepObject(await file.arrayBuffer());
+  } else {
+    const Loader = await factory!();
+    const url = URL.createObjectURL(file);
+    try {
+      result = await new Promise<unknown>((resolve, reject) => {
+        try {
+          const loader = new Loader();
+          loader.load(url, resolve, undefined, reject);
+        } catch (e) {
+          reject(e);
+        }
+      });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   }
 
   const group = new THREE.Group();

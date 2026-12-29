@@ -220,7 +220,7 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
                 Drop file or click
               </span>
               <span className="upload-drop-hint">
-                .stl .obj .gltf .glb .ply .fbx .dae .3mf .wrl
+                .stl .obj .gltf .glb .ply .fbx .dae .3mf .wrl .step .stp
               </span>
             </>
           )}

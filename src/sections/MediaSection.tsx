@@ -58,6 +58,7 @@ function formatFileSize(bytes: number): string {
 function Model3DPlayer() {
   const [content, setContent] = useState<SceneContent>({ kind: 'default', token: 0 });
   const [loading, setLoading] = useState(false);
+  const [loadingStep, setLoadingStep] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const contentRef = useRef<SceneContent>(content);
   const loadRef = useRef(0);
@@ -73,6 +74,7 @@ function Model3DPlayer() {
   const handleFile = async (file: File) => {
     setError(null);
     setLoading(true);
+    setLoadingStep(/\.(step|stp)$/i.test(file.name));
     const loadToken = ++loadRef.current;
     try {
       const { object, sphere } = await loadModelFile(file);
@@ -93,19 +95,25 @@ function Model3DPlayer() {
         setError(e instanceof Error ? e.message : 'Failed to load 3D file');
       }
     } finally {
-      if (loadToken === loadRef.current) setLoading(false);
+      if (loadToken === loadRef.current) {
+        setLoading(false);
+        setLoadingStep(false);
+      }
     }
   };
 
   const reset = () => {
     loadRef.current += 1;
     setLoading(false);
+    setLoadingStep(false);
     setError(null);
     applyContent({ kind: 'default', token: ++tokenRef.current });
   };
 
   const status = loading
-    ? 'Loading 3D file…'
+    ? loadingStep
+      ? 'Tessellating STEP/STP locally with OpenCASCADE…'
+      : 'Loading 3D file…'
     : content.kind === 'model'
       ? `${content.filename} · ${formatFileSize(content.filesize)}`
       : 'Sample NACA 16-series airfoil';
@@ -116,8 +124,9 @@ function Model3DPlayer() {
         <div>
           <h3>3D file player</h3>
           <p>
-            Open a local 3D model directly in the browser: STL, OBJ, glTF, GLB, PLY, FBX, DAE, 3MF, or WRL
-            (up to 50 MB). Nothing is uploaded to a server.
+            Open a local 3D model directly in the browser: STL, OBJ, glTF, GLB, PLY, FBX, DAE, 3MF, WRL,
+            STEP, or STP (up to 50 MB). Nothing is uploaded to a server; STEP/STP is tessellated locally with
+            OpenCASCADE WebAssembly.
           </p>
         </div>
         <div className="media-3d-actions">
@@ -165,7 +174,8 @@ function Model3DPlayer() {
       )}
       <p className="media-3d-hint">
         For full CFD solves and field-coloured results, use the 3D Lab tab above. STL/OBJ watertightness checks
-        use the local backend, same as the sidebar 3D model uploader.
+        use the local backend, same as the sidebar 3D model uploader. Large STEP/STP files can take up to a
+        minute to tessellate locally; the rest of the page stays responsive while it runs in a worker.
       </p>
     </div>
   );

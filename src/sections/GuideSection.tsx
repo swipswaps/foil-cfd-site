@@ -178,10 +178,11 @@ const ITEMS: GuideItem[] = [
     id: 'upload',
     area: 'sidebar',
     title: '3D model upload',
-    what: 'Loads your own model (STL, OBJ, GLTF, GLB, PLY, FBX, DAE, 3MF, WRL) into the scene.',
+    what: 'Loads your own model (STL, OBJ, GLTF, GLB, PLY, FBX, DAE, 3MF, WRL, STEP, STP) into the scene.',
     how: [
       'Drag a file onto the drop zone, or click it to choose a file (max 50 MB).',
       'After loading, the status line shows the file. Press Reset to return to the default airfoil.',
+      'STEP/STP files are tessellated locally in the browser with OpenCASCADE WebAssembly; a large CAD file can take several seconds.',
     ],
     note: 'Watertightness is checked for STL and OBJ only, and only when the backend is connected.',
   },
