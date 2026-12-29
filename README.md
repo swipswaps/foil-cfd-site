@@ -583,9 +583,13 @@ work to make it a real solver-backed tool, in the order it happened:
   (`#media`) opens five native `<video controls>` players — including
   `foil-cfd-3dbenchy-e2e.mp4`, the CI UX audit, study walkthrough, live-solve
   demo and guide tour — with posters and direct MP4 links. The same section has
-  a local 3D file player for STL/OBJ/glTF/GLB/PLY/FBX/DAE/3MF/WRL (up to 50 MB)
-  that renders in-browser with no upload. The 3DBenchy clip is H.264 Baseline
-  and verified `loadeddata` in Chrome; the in-app Guide links to `#media` too.
+  a local 3D file player for STL/OBJ/glTF/GLB/PLY/FBX/DAE/3MF/WRL/STEP/STP
+  (up to 50 MB) that renders in-browser with no upload; STEP/STP is tessellated
+  locally with OpenCASCADE WebAssembly in a background worker (verification:
+  `docs/evidence/step-3d-player-2026-12-29.json` and
+  `docs/evidence/step-3dbenchy-player-2026-12-29.png`). The 3DBenchy clip is
+  H.264 Baseline and verified `loadeddata` in Chrome; the in-app Guide links to
+  `#media` too.
 - **Synced README + quick start (2026-12-29).** The in-app README imports
   `README.md` at build time (the same file as GitHub), renders headings, tables,
   links, code blocks with copy buttons, and lazy-loaded evidence images, and
@@ -876,7 +880,7 @@ family, async API, provenance/evidence gate) is in
 ## What it can screen, and the standards boundary
 
 The viewer and the solver are not limited to aerofoils. The static viewer accepts
-uploaded meshes (STL/OBJ/GLTF/GLB/PLY/FBX/DAE/3MF/WRL), and the lab now includes
+uploaded meshes (STL/OBJ/GLTF/GLB/PLY/FBX/DAE/3MF/WRL/STEP/STP), and the lab now includes
 a **Screening forces** card so a planning team can get a first lift/drag estimate
 for a foil, hydrofoil, building or facade, solar array, tent/awning, or tree
 canopy. The card computes dynamic pressure and force from the NASA form:
@@ -1171,8 +1175,10 @@ triangle/vertex counts, surface area, volume, watertightness, edge defects, and
 orientation. An export that is open or inconsistently oriented is rejected as a
 CFD candidate instead of silently producing a leaking mesh. The sidebar shows
 the same watertight/edge status after an STL or OBJ upload when the backend is
-online. STEP/Parasolid need a CAD kernel (OpenCASCADE) and are not accepted by
-this layer yet.
+online. STEP/STP can be previewed locally in the browser 3D file player
+(OpenCASCADE WebAssembly), but are not accepted by this backend watertightness
+layer yet; export STL or OBJ for CFD. Parasolid still needs a CAD kernel and is
+not accepted by this layer.
 
 ### B2b. Arbitrary STL/OBJ 3D GCI (asynchronous screening)
 

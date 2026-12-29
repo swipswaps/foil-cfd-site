@@ -1,0 +1,84 @@
+{
+  "schema_version": "foil-cfd.step-3d-player.v1",
+  "recorded_utc": "2026-12-29T22:46:12Z",
+  "purpose": "Verify the in-browser 3D file player accepts STEP and STP CAD files, including the downloaded 3DBenchy STEP source",
+  "implementation": {
+    "parser": "occt-import-js 0.0.23",
+    "license": "LGPL-2.1",
+    "worker": "src/lib/stepWorker.ts (module worker; UI stays responsive during tessellation)",
+    "loader": "src/lib/stepLoader.ts",
+    "tessellation": {
+      "linearUnit": "millimeter",
+      "linearDeflectionType": "bounding_box_ratio",
+      "linearDeflection": 0.005,
+      "angularDeflection": 0.6
+    },
+    "wasm_asset_bytes": 7604031,
+    "worker_chunk_bytes": 59415,
+    "accept_extensions": [".step", ".stp"]
+  },
+  "fixtures": {
+    "cube_stp": {
+      "path": "tests/fixtures/cube.stp",
+      "source": "occt-import-js test/testfiles/simple-basic-cube/cube.stp",
+      "bytes": 8247,
+      "sha256": "f2e8c17cddf0421e925db847412080bac15713396dfaf134f195e9dad216a3f2"
+    },
+    "benchy_step_local_download": {
+      "path": "~/Downloads/3DBenchy by Daniel Norée & Paulo Kiefe - CC0 1.0 Universal.step",
+      "bytes": 5404495,
+      "sha256": "aac319c100080e3a6c7757a26a53144465c0c4e8d393e422cf7fddca1bc07aac",
+      "entity_counts": {
+        "MANIFOLD_SOLID_BREP": 1,
+        "CLOSED_SHELL": 1,
+        "ADVANCED_FACE": 1385
+      },
+      "node_parse": {
+        "success": true,
+        "meshes": 1,
+        "triangles": 16122,
+        "vertices": 17703,
+        "parse_ms": 40921
+      }
+    }
+  },
+  "verification": {
+    "local_playwright_cube": {
+      "command": "PLAYWRIGHT_BASE_URL=http://127.0.0.1:4477/foil-cfd-site npx playwright test tests/e2e/foil-media.spec.ts -g \"STEP/STP\" --project=desktop-chrome --retries=0 --workers=1",
+      "result": "1 passed (44.0 s); test body 27.5 s; status showed cube.stp; zero .media-3d-error",
+      "network": [
+        "200 /foil-cfd-site/assets/stepLoader-2OcncHy3.js",
+        "200 /foil-cfd-site/assets/stepWorker-IbjUaPB2.js",
+        "200 /foil-cfd-site/assets/occt-import-js-BhHfLpto.wasm"
+      ]
+    },
+    "local_playwright_benchy": {
+      "command": "Playwright Chromium on http://127.0.0.1:4480/foil-cfd-site/ with ~/Downloads/3DBenchy ... .step",
+      "status_after_load": "3DBenchy by Daniel Norée & Paulo Kiefe - CC0 1.0 Universal.step · 5.15 MB",
+      "error_count": 0,
+      "stage_visible": true,
+      "observed_load_seconds": 78,
+      "screenshot": "docs/evidence/step-3dbenchy-player-2026-12-29.png",
+      "screenshot_bytes": 59122
+    },
+    "bundle_budget": {
+      "status": "PASS",
+      "total_js_gzip_bytes": 951569,
+      "total_js_gzip_limit": 965000,
+      "largest_chunk_gzip_bytes": 401317,
+      "largest_chunk_gzip_limit": 445000,
+      "note": "STEP support adds ~21.9 kB gzip to total JS (occt glue + worker); wasm is 7.6 MB fetched only when a STEP/STP file is chosen"
+    },
+    "checks": {
+      "typecheck": "pass",
+      "lint": "pass",
+      "build": "pass",
+      "source_guard": "0 findings",
+      "npm_audit_high": "0 vulnerabilities"
+    }
+  },
+  "limits": [
+    "The backend CAD watertightness/CFD layer still accepts STL and OBJ only; STEP/STP is previewed in the browser 3D player.",
+    "Large STEP/STP files are tessellated in a Web Worker; 3DBenchy took about 78 s in headless Chromium on this host (worker kept the page responsive)."
+  ]
+}

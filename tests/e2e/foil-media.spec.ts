@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 const BASE = (process.env.PLAYWRIGHT_BASE_URL || 'https://swipswaps.github.io/foil-cfd-site').replace(/\/$/, '');
 const HOME = BASE + '/';
@@ -81,5 +82,24 @@ test.describe('in-app media players and 3D file viewer', () => {
 
     await expect(page.locator('.media-3d-status')).toContainText('cube.stl');
     await expect(page.locator('.media-3d-error')).toHaveCount(0);
+  });
+
+  test('STEP/STP file tessellates locally in the 3D player', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.goto(HOME, { waitUntil: 'load' });
+
+    const fileInput = page.locator('#media-3d-file');
+    await expect(fileInput).toHaveAttribute('accept', /\.step/);
+    await expect(fileInput).toHaveAttribute('accept', /\.stp/);
+    await fileInput.setInputFiles({
+      name: 'cube.stp',
+      mimeType: 'model/step',
+      buffer: readFileSync('tests/fixtures/cube.stp'),
+    });
+
+    await expect(page.locator('.media-3d-status')).toContainText('cube.stp', { timeout: 90_000 });
+    await expect(page.locator('.media-3d-status')).not.toContainText('Loading 3D file');
+    await expect(page.locator('.media-3d-error')).toHaveCount(0);
+    await expect(page.locator('.media-3d-stage')).toBeVisible();
   });
 });
