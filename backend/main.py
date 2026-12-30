@@ -1868,9 +1868,13 @@ def flow_match(sha256: str = "", filename: str = ""):
         elif not sha and name and source.get("filename") == name:
             matches.append((float(job.get("started_at") or 0.0), job_id, source))
     if not matches:
-        raise HTTPException(404, "no completed solved flow matches this geometry")
+        return {
+            "matched": False,
+            "detail": "no completed solved flow matches this geometry",
+        }
     _, job_id, source = max(matches, key=lambda item: item[0])
     return {
+        "matched": True,
         "job_id": job_id,
         "kind": REGISTRY[job_id].get("kind") or REGISTRY[job_id].get("case_id"),
         "source": {

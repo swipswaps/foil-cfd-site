@@ -66,7 +66,7 @@
         "GET /api/flow-match?sha256=<sha256>"
       ],
       "match_key": "SHA-256 of uploaded STL/OBJ plus latest completed solved job with matching source.sha256",
-      "browser_flow": "ModelUploader hashes STL/OBJ with SubtleCrypto, queries /api/flow-match, and stores flowUrl/flowJobId/flowSource on the SceneContent model; FlowParticles loads the per-model streamlines JSON.",
+      "browser_flow": "ModelUploader hashes STL/OBJ with SubtleCrypto, queries /api/flow-match (no-match returns HTTP 200 matched=false, never a console-error 404), and stores flowUrl/flowJobId/flowSource on the SceneContent model when matched; FlowParticles loads the per-model streamlines JSON.",
       "matched_label": "On — solved streamlines · job <first 8>",
       "unmatched_fallback": "Potential-flow streamlines around body bounds, labelled illustrative; NACA/default use the same labelled potential-flow path.",
       "verified_match": {

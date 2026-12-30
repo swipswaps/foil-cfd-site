@@ -187,19 +187,23 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
           const matchRes = await backendFetch(`${origin}/api/flow-match?sha256=${sha}`);
           if (matchRes.ok) {
             const match = await matchRes.json() as {
+              matched?: boolean;
               job_id?: string;
               kind?: string;
               streamlines_url?: string;
               source?: { filename?: string };
+              detail?: string;
             };
-            if (match.job_id && match.streamlines_url) {
+            if (match.matched !== false && match.job_id && match.streamlines_url) {
               flowJobId = match.job_id;
               flowUrl = `${origin}${match.streamlines_url}`;
               flowSource = match.source?.filename ?? file.name;
               pushLog('EVENT', `matched solved ${match.kind ?? 'CFD'} job ${match.job_id.slice(0, 8)}; hero uses per-model solved streamlines`);
+            } else {
+              pushLog('SYSTEM', `no completed solved job matches ${file.name} (${match.detail ?? 'no matching geometry'}); hero uses potential-flow streamlines until a solve runs`);
             }
           } else {
-            pushLog('SYSTEM', `no completed solved job matches ${file.name}; hero uses potential-flow streamlines until a solve runs`);
+            pushLog('SYSTEM', `flow-match returned HTTP ${matchRes.status} for ${file.name}; hero uses potential-flow streamlines`);
           }
         } catch (e) {
           pushLog('SYSTEM', `solved-flow match skipped: ${e instanceof Error ? e.message : String(e)}`);
