@@ -1813,3 +1813,71 @@ def job_flow(job_id: str):
     except Exception as exc:
         raise HTTPException(404, f"Flow field not available for this job: {exc}") from exc
     return FileResponse(vtp, media_type="application/octet-stream", filename="flow.vtp")
+
+
+@app.get("/api/jobs/{job_id}/streamlines.json")
+def job_streamlines(job_id: str):
+    if job_id not in REGISTRY:
+        raise HTTPException(404, "Job not found")
+    directory = REGISTRY[job_id]["directory"]
+    out = directory / "streamlines.json"
+    marker = directory / "streamlines.json.source"
+    from cfd_analysis import _resolve_case_dir, export_streamlines
+    target = str(_resolve_case_dir(directory)) + "|streamlines-v2"
+    fresh = False
+    try:
+        fresh = (
+            out.exists()
+            and out.stat().st_size > 0
+            and marker.exists()
+            and marker.read_text(encoding="utf-8").strip() == target
+        )
+    except OSError:
+        fresh = False
+    if not fresh:
+        try:
+            payload = export_streamlines(directory)
+        except Exception as exc:
+            raise HTTPException(404, f"Streamlines not available for this job: {exc}") from exc
+        job = REGISTRY[job_id]
+        source = job.get("source") or {}
+        payload.update({
+            "job_id": job_id,
+            "kind": job.get("kind") or job.get("case_id"),
+            "source_filename": source.get("filename"),
+            "source_sha256": source.get("sha256"),
+        })
+        out.write_text(json.dumps(payload, separators=(",", ":")) + "\n", encoding="utf-8")
+        marker.write_text(target + "\n", encoding="utf-8")
+    return FileResponse(out, media_type="application/json", filename="streamlines.json")
+
+
+@app.get("/api/flow-match")
+def flow_match(sha256: str = "", filename: str = ""):
+    sha = sha256.strip().lower()
+    if sha and not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise HTTPException(400, "sha256 must be 64 hex characters")
+    name = Path(filename.replace("\\", "/")).name if filename else ""
+    matches: list[tuple[float, str, dict]] = []
+    for job_id, job in REGISTRY.items():
+        if job.get("status") != "completed":
+            continue
+        source = job.get("source") or {}
+        if sha and source.get("sha256") == sha:
+            matches.append((float(job.get("started_at") or 0.0), job_id, source))
+        elif not sha and name and source.get("filename") == name:
+            matches.append((float(job.get("started_at") or 0.0), job_id, source))
+    if not matches:
+        raise HTTPException(404, "no completed solved flow matches this geometry")
+    _, job_id, source = max(matches, key=lambda item: item[0])
+    return {
+        "job_id": job_id,
+        "kind": REGISTRY[job_id].get("kind") or REGISTRY[job_id].get("case_id"),
+        "source": {
+            "filename": source.get("filename"),
+            "sha256": source.get("sha256"),
+        },
+        "streamlines_url": f"/api/jobs/{job_id}/streamlines.json",
+        "surface_url": f"/api/jobs/{job_id}/surface.vtp",
+        "flow_url": f"/api/jobs/{job_id}/flow.vtp",
+    }

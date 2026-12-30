@@ -3,9 +3,10 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { FlowSphere } from '../data/scene';
 import {
+  BENCHY_FLOW_URL,
   buildPotentialStreamlines,
   isBenchyFlowModel,
-  loadBenchyFlowField,
+  loadFlowField,
   type FlowFieldData,
   type FlowStreamline,
 } from '../lib/flowStreamlines';
@@ -18,6 +19,7 @@ interface Props {
   speed?: number;
   windVector?: [number, number, number];
   filename?: string;
+  flowUrl?: string;
 }
 
 const IDENTITY = new THREE.Quaternion();
@@ -113,19 +115,22 @@ export function FlowParticles({
   speed = 2.0,
   windVector = [1, 0, 0],
   filename,
+  flowUrl,
 }: Props) {
-  const useActual = isBenchyFlowModel(filename, flowSphere);
-  const [actualFlow, setActualFlow] = useState<FlowFieldData | null | undefined>(undefined);
+  const solvedUrl = flowUrl || (isBenchyFlowModel(filename, flowSphere) ? BENCHY_FLOW_URL : null);
+  const [loadedFlow, setLoadedFlow] = useState<{ url: string; data: FlowFieldData | null } | null>(null);
   const dotTexture = useMemo(() => makeDotTexture(), []);
 
   useEffect(() => {
-    if (!useActual) return;
+    if (!solvedUrl) return;
     let cancelled = false;
-    loadBenchyFlowField().then((data) => {
-      if (!cancelled) setActualFlow(data);
+    loadFlowField(solvedUrl).then((data) => {
+      if (!cancelled) setLoadedFlow({ url: solvedUrl, data });
     });
     return () => { cancelled = true; };
-  }, [useActual]);
+  }, [solvedUrl]);
+
+  const actualFlow = solvedUrl && loadedFlow?.url === solvedUrl ? loadedFlow.data : undefined;
 
   useEffect(() => () => {
     dotTexture?.dispose();
@@ -137,12 +142,12 @@ export function FlowParticles({
   }, [bodyQuaternion, windVector]);
 
   const paths = useMemo<FlowStreamline[]>(() => {
-    if (useActual) {
+    if (solvedUrl) {
       if (actualFlow === undefined) return [];
       if (actualFlow?.streamlines?.length) return actualFlow.streamlines;
     }
     return buildPotentialStreamlines({ mode, flowSphere, wind: windLocal });
-  }, [useActual, actualFlow, mode, flowSphere, windLocal]);
+  }, [solvedUrl, actualFlow, mode, flowSphere, windLocal]);
 
   const pathMetas = useMemo(() => buildPathMeta(paths), [paths]);
 

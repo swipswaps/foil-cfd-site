@@ -132,19 +132,19 @@ test.describe('in-app media players and 3D file viewer', () => {
       buffer: readFileSync('tests/fixtures/cube.stp'),
     });
 
-    await expect(page.locator('.upload-live-status')).toContainText(/Loading cube\.stp/, { timeout: 15_000 });
-    await expect(page.locator('.upload-drop')).toContainText(/STEP|OpenCASCADE|reading/i, { timeout: 15_000 });
-    await expect(page.locator('.upload-diagnostics')).toContainText('[SYSTEM]', { timeout: 15_000 });
-    await expect(page.locator('.upload-diagnostics')).toContainText('SketchForge-3D CAD editor is optional', { timeout: 15_000 });
-    await expect(page.locator('.upload-diagnostics')).toContainText('[EVENT]', { timeout: 15_000 });
+    await expect(page.locator('.upload-what')).toContainText("What's really happening", { timeout: 15_000 });
+    await expect(page.locator('.upload-drop')).toContainText(/Loading cube\.stp/, { timeout: 15_000 });
+    await expect(page.locator('.upload-drop')).toContainText(/ETA/, { timeout: 15_000 });
+    await expect(page.locator('.upload-progress')).toHaveAttribute('aria-valuenow', /[0-9]+/, { timeout: 15_000 });
+    await expect(page.locator('.upload-what')).toContainText('[SYSTEM]', { timeout: 15_000 });
+    await expect(page.locator('.upload-what')).toContainText('SketchForge-3D CAD editor is optional', { timeout: 15_000 });
+    await expect(page.locator('.upload-what')).toContainText('[EVENT]', { timeout: 15_000 });
+    await expect(page.locator('.upload-live-status')).toHaveCount(0);
 
     await expect(page.locator('.upload-status')).toContainText('cube.stp', { timeout: 90_000 });
-    const details = page.locator('.upload-diagnostics');
-    if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
-      await details.locator('summary').click();
-    }
-    await expect(details).toContainText('OpenCASCADE WebAssembly ready');
-    await expect(details).toContainText('watertightness check supports STL/OBJ');
+    const what = page.locator('.upload-what');
+    await expect(what).toContainText('OpenCASCADE WebAssembly ready');
+    await expect(what).toContainText('watertightness check supports STL/OBJ');
     await expect(page.locator('.upload-error')).toHaveCount(0);
 
     await input.setInputFiles({
@@ -155,5 +155,46 @@ test.describe('in-app media players and 3D file viewer', () => {
     await expect(page.locator('.upload-status')).toContainText('3dbenchy.stl', { timeout: 30_000 });
     await expect(page.locator('.flow-source-note')).toContainText(/actual OpenFOAM simpleFoam level-3 streamlines/i, { timeout: 15_000 });
     await expect(page.locator('.app-sidebar .toggle-label')).toContainText(/OpenFOAM level-3 streamlines/i);
+  });
+
+  test('matched solved job loads per-model hero streamlines', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto(HOME, { waitUntil: 'load' });
+    if (!(await page.getByText(/Live solver|Backend online/).count())) {
+      test.skip(true, 'local backend required for /api/flow-match');
+    }
+    const jobId = '20a4ac9b-e12c-438c-baad-a8283e62dc71';
+    const flowJson = readFileSync('public/demo/benchy-flow-streamlines.json', 'utf8');
+    let matchRequested = false;
+    let streamlinesRequested = false;
+    await page.route('**/api/flow-match*', async (route) => {
+      matchRequested = true;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          job_id: jobId,
+          kind: 'geometry-gci',
+          source: { filename: 'matched.stl', sha256: 'a'.repeat(64) },
+          streamlines_url: `/api/jobs/${jobId}/streamlines.json`,
+        }),
+      });
+    });
+    await page.route(`**/api/jobs/${jobId}/streamlines.json`, async (route) => {
+      streamlinesRequested = true;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: flowJson });
+    });
+
+    await page.locator('.nav-burger').first().click();
+    await page.locator('.app-sidebar input[type=file]').setInputFiles({
+      name: 'matched.stl',
+      mimeType: 'model/stl',
+      buffer: Buffer.from(TINY_STL),
+    });
+    await expect(page.locator('.upload-status')).toContainText('matched.stl', { timeout: 30_000 });
+    await expect(page.locator('.upload-what')).toContainText(/matched solved geometry-gci job 20a4ac9b/i, { timeout: 15_000 });
+    await expect(page.locator('.app-sidebar .toggle-label')).toContainText(/solved streamlines · job 20a4ac9b/i);
+    await expect(page.locator('.flow-source-note')).toContainText(/Per-model solved OpenFOAM streamlines from job 20a4ac9b/i);
+    await expect.poll(() => matchRequested && streamlinesRequested, { timeout: 15_000 }).toBe(true);
   });
 });

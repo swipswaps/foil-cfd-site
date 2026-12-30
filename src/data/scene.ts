@@ -15,5 +15,8 @@ export type SceneContent =
       filename: string;
       filesize: number;
       sphere: FlowSphere;
+      flowUrl?: string;
+      flowJobId?: string;
+      flowSource?: string;
       token: number;
     };

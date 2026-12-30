@@ -183,9 +183,10 @@ const ITEMS: GuideItem[] = [
       'Drag a file onto the drop zone, or click it to choose a file (max 50 MB).',
       'After loading, the status line shows the file. Press Reset to return to the default airfoil.',
       'STEP/STP files are tessellated locally in the browser with OpenCASCADE WebAssembly; a large CAD file can take several seconds.',
-      'While loading, the drop zone, progress bar and Upload diagnostics panel print every EVENT / SYSTEM / ERROR line with elapsed seconds; failures and the 120 s timeout appear verbatim.',
+      'While loading, the drop zone shows percent/elapsed/ETA and the What\'s really happening panel prints the current stage plus visible EVENT / SYSTEM / ERROR lines; failures and the 120 s timeout appear verbatim.',
+      'For STL/OBJ, its SHA-256 is matched against completed solved jobs; a match loads per-model OpenFOAM streamlines into the hero.',
     ],
-    note: 'Watertightness is checked for STL and OBJ only, and only when the backend is connected. The optional SketchForge-3D CAD editor is not required for STEP preview.',
+    note: 'Watertightness is checked for STL and OBJ only, and only when the backend is connected. The optional SketchForge-3D CAD editor is not required for STEP preview; STEP preview streamlines remain reference/potential unless an STL/OBJ job matches.',
   },
   {
     id: 'flow',
@@ -194,10 +195,10 @@ const ITEMS: GuideItem[] = [
     what: 'Toggles the streamline/particle overlay around the object.',
     how: [
       'Turn it On to show coherent streamlines with moving particles, Off for the model alone.',
-      '3DBenchy uses the solved OpenFOAM level-3 streamlines; other models use potential-flow streamlines.',
-      'Rotate the object to change its angle to the wind; open the 3D Lab for measured field slices.',
+      '3DBenchy uses the solved OpenFOAM level-3 streamlines; uploaded STL/OBJ models match completed solved jobs by SHA-256 for per-model solved streamlines.',
+      'Other/NACA models without a matched solved job use potential-flow streamlines; rotate the object to change its angle to the wind; open the 3D Lab for measured field slices.',
     ],
-    note: 'Only the 3DBenchy overlay is solved CFD; other model overlays are potential-flow illustrations.',
+    note: 'Solved overlays are CFD; unmatched/NACA overlays are potential-flow illustrations and are labelled as such.',
   },
   {
     id: 'rotation',

@@ -175,10 +175,11 @@ export function Sidebar({
           <span className="speed-value">{speed.toFixed(1)}×</span>
         </div>
         <div className="flow-approx">
-          Streamlines and moving particles follow the body. 3DBenchy uses the
-          actual OpenFOAM level-3 solved streamlines; other models use
-          potential-flow streamlines. Rotate the object to change its angle to
-          the wind; for measured field slices, open the 3D Lab.
+          Streamlines and moving particles follow the body. Uploaded STL/OBJ
+          models with a matching completed solve use per-model OpenFOAM
+          streamlines; 3DBenchy has a built-in solved reference, and unmatched
+          models use potential-flow streamlines. Rotate to change the wind
+          angle; for measured field slices, open the 3D Lab.
         </div>
       </div>
 
