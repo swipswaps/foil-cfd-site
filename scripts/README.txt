@@ -130,6 +130,18 @@ gh-run-watch-telemetry.sh
     bash scripts/gh-run-watch-telemetry.sh <run-id> [gh run watch args...]
     Example: bash scripts/gh-run-watch-telemetry.sh 52844589092 --exit-status --interval 15
 
+verify-real-upload.mjs
+    Real-browser proof of the per-model solved-streamline upload path (no route
+    mocks): drives a real solved STL through the sidebar, waits for the live
+    /api/flow-match matched=true response and the real streamlines.json 200,
+    and asserts the solved-job note/toggle/transcript labels. Emits stage logs
+    with elapsed seconds and a JSON summary; on failure prints diagnostics and
+    takes a screenshot. Usage:
+      FOIL_BENCHY_STL=/path/to/3dbenchy.stl node scripts/verify-real-upload.mjs
+    Env: FOIL_BASE_URL, FOIL_BENCHY_STL, FOIL_SCREENSHOT, FOIL_TIMEOUT_MS.
+    The companion env-gated Playwright case is
+    tests/e2e/foil-real-upload.spec.ts (skipped unless FOIL_BENCHY_STL is set).
+
 record-flow-viewer.sh
     Real-Chrome walkthrough of the solved GCI flow viewer using the local
     backend: loads /?job=<id>#cfd, switches Solved surface -> Flow field slice,
