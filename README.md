@@ -220,9 +220,10 @@ streamlines** are now exposed by the local backend:
   source geometry SHA-256 matches.
 - Uploading an STL/OBJ in the sidebar hashes it with SubtleCrypto, calls
   `/api/flow-match`, and loads those solved streamlines into the hero; the
-  sidebar label becomes `On — solved streamlines · job <id>`. Unmatched uploads
-  and NACA/default bodies fall back to potential-flow streamlines and are
-  explicitly labelled illustrative, not measured CFD.
+  sidebar label becomes `On — solved streamlines · job <id>`. Unmatched uploads,
+  STEP previews (OpenFOAM accepts STL/OBJ only; no reference-STL mismatch), and
+  NACA/default bodies fall back to potential-flow streamlines around their
+  actual bounds and are explicitly labelled illustrative, not measured CFD.
 
 ![3DBenchy hero with OpenFOAM level-3 streamlines](docs/evidence/screenshots/hero-benchy-openfoam-streamlines.png)
 
