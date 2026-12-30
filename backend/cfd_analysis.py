@@ -102,8 +102,26 @@ def _with_point_fields(block):
     return block
 
 
-def _read_case_block(case_dir: Path):
-    foam_file = case_dir / "case.foam"
+def _resolve_case_dir(case_dir: Path) -> Path:
+    """Pick the freshest GCI level case, or the job case itself."""
+    if not (case_dir / "level-1").is_dir():
+        return case_dir
+    levels: list[tuple[int, Path]] = []
+    for child in case_dir.iterdir():
+        if not child.is_dir() or not child.name.startswith("level-"):
+            continue
+        try:
+            level = int(child.name.split("-", 1)[1])
+        except ValueError:
+            continue
+        if (child / "constant" / "polyMesh").is_dir():
+            levels.append((level, child))
+    return max(levels)[1] if levels else case_dir
+
+
+def _read_case_data(case_dir: Path):
+    target = _resolve_case_dir(case_dir)
+    foam_file = target / "case.foam"
     if not foam_file.exists():
         foam_file.write_text("FOAM 4.1")
     reader = pv.get_reader(str(foam_file))
@@ -114,13 +132,56 @@ def _read_case_block(case_dir: Path):
             reader.set_active_time_value(max(times))
     except Exception:
         pass
-    dataset = reader.read()
+    return reader.read()
+
+
+def _internal_block(dataset):
     if isinstance(dataset, pv.MultiBlock):
-        blocks = [dataset[i] for i in range(dataset.n_blocks)]
-        for block in blocks:
-            if block is not None and int(getattr(block, "n_points", 0)) > 0:
+        for i in range(dataset.n_blocks):
+            block = dataset[i]
+            if block is None or isinstance(block, pv.MultiBlock):
+                continue
+            if int(getattr(block, "n_points", 0)) > 0:
                 return _with_point_fields(block)
-        return blocks[0] if blocks else None
+        return None
+    return _with_point_fields(dataset)
+
+
+def _preferred_patch(dataset):
+    """Return the solid body wall patch when the OpenFOAM reader exposes one."""
+    if not isinstance(dataset, pv.MultiBlock):
+        return None
+    wanted = ("body", "wing", "aerofoil", "airfoil", "wall")
+    ignored = ("inlet", "outlet", "farfield", "frontandback", "front", "back", "top", "bottom")
+    for i in range(dataset.n_blocks):
+        block = dataset[i]
+        if not isinstance(block, pv.MultiBlock):
+            continue
+        keys = [str(k) for k in block.keys()]
+        for name in wanted:
+            for j, key in enumerate(keys):
+                if key.lower() == name or name in key.lower():
+                    patch = block[j]
+                    if patch is not None and int(getattr(patch, "n_points", 0)) > 0:
+                        return _with_point_fields(patch)
+        for j, key in enumerate(keys):
+            if not any(word in key.lower() for word in ignored):
+                patch = block[j]
+                if isinstance(patch, pv.PolyData) and int(patch.n_points) > 0:
+                    return _with_point_fields(patch)
+    return None
+
+
+def _read_case_block(case_dir: Path):
+    dataset = _read_case_data(case_dir)
+    block = _internal_block(dataset)
+    if block is not None:
+        return block
+    patch = _preferred_patch(dataset)
+    if patch is not None:
+        return patch
+    if isinstance(dataset, pv.MultiBlock):
+        return dataset[0] if dataset.n_blocks else None
     return _with_point_fields(dataset)
 
 
@@ -137,8 +198,10 @@ def summarize_openfoam_case(case_dir: Path, case_info: dict | None = None) -> di
     note = ""
     block = None
     try:
-        block = _read_case_block(case_dir)
+        target = _resolve_case_dir(case_dir)
+        block = _read_case_block(target)
     except Exception as exc:
+        target = case_dir
         note = f"reader: {exc}"
 
     used_fallback = block is None or int(getattr(block, "n_points", 0)) == 0
@@ -165,7 +228,7 @@ def summarize_openfoam_case(case_dir: Path, case_info: dict | None = None) -> di
         stats["velocity_magnitude_max"] = _finite(mags.max()) if mags.size else 0.0
 
     forces = summarize_forces(
-        case_dir,
+        target,
         reference_area_m2=case_info.get("reference_area_m2"),
         speed_ms=case_info.get("free_stream_speed_ms"),
         density_kg_m3=case_info.get("fluid_density_kg_m3"),
@@ -174,7 +237,7 @@ def summarize_openfoam_case(case_dir: Path, case_info: dict | None = None) -> di
     )
     if forces:
         stats["forces"] = forces
-    coefficients = summarize_force_coefficients(case_dir)
+    coefficients = summarize_force_coefficients(target)
     if coefficients:
         stats["force_coefficients"] = coefficients
     return stats
@@ -182,11 +245,46 @@ def summarize_openfoam_case(case_dir: Path, case_info: dict | None = None) -> di
 
 def export_surface(case_dir: Path, output_vtp: Path) -> Path:
     try:
-        block = _read_case_block(case_dir)
+        dataset = _read_case_data(case_dir)
+        patch = _preferred_patch(dataset)
+        if patch is not None and int(getattr(patch, "n_points", 0)) > 0:
+            patch.save(str(output_vtp), binary=False)
+            return output_vtp
+        block = _internal_block(dataset)
         if block is not None and int(getattr(block, "n_points", 0)) > 0:
             surf = block.extract_surface() if hasattr(block, "extract_surface") else block
-            surf.save(str(output_vtp))
+            surf.save(str(output_vtp), binary=False)
             return output_vtp
     except Exception:
         pass
     return ensure_default_surface(output_vtp)
+
+
+def export_flow_field(case_dir: Path, output_vtp: Path) -> Path:
+    """Export a mid-plane velocity/pressure slice of the solved flow field."""
+    dataset = _read_case_data(case_dir)
+    mesh = _internal_block(dataset)
+    if mesh is None or int(getattr(mesh, "n_points", 0)) == 0:
+        raise ValueError("no solved mesh available for flow extraction")
+    if "U" not in mesh.point_data and "U" in mesh.cell_data:
+        mesh = mesh.cell_data_to_point_data()
+    cx, cy, cz = (float(v) for v in mesh.center)
+    plane = mesh.slice(normal=(0, 1, 0), origin=(cx, cy, cz))
+    if plane is None or int(plane.n_points) == 0:
+        raise ValueError("flow slice is empty")
+    patch = _preferred_patch(dataset)
+    if patch is not None and int(getattr(patch, "n_points", 0)) > 0:
+        b = [float(v) for v in patch.bounds]
+        dx = max(b[1] - b[0], 1e-6)
+        dz = max(b[5] - b[4], 1e-6)
+        box = [b[0] - 0.4 * dx, b[1] + 1.1 * dx, -1e9, 1e9, b[4] - 0.5 * dz, b[5] + 0.5 * dz]
+        try:
+            clipped = plane.clip_box(box, invert=False)
+            if clipped is not None and int(clipped.n_points) > 0:
+                plane = clipped.extract_surface() if not isinstance(clipped, pv.PolyData) else clipped
+        except Exception:
+            pass
+    if not isinstance(plane, pv.PolyData):
+        plane = plane.extract_surface()
+    plane.save(str(output_vtp), binary=False)
+    return output_vtp

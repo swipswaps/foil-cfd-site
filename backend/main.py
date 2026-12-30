@@ -1736,6 +1736,22 @@ def job_analysis(job_id: str):
             "lift_axis": "z",
             "note": "Generated from study inputs; screening evidence, separate from the verified reference case.",
         }
+    elif j.get("kind") == "geometry-gci":
+        ref = j.get("reference_values") or {}
+        source = j.get("source") or {}
+        case_info = {
+            **case_info,
+            "case_id": "geometry-gci",
+            "label": f"{source.get('filename', 'geometry')} · arbitrary STL/OBJ 3D GCI",
+            "external_aero": True,
+            "verified": False,
+            "reference_area_m2": ref.get("reference_area_m2"),
+            "fluid_density_kg_m3": ref.get("rho_kg_m3"),
+            "free_stream_speed_ms": ref.get("speed_ms"),
+            "drag_axis": "x",
+            "lift_axis": "z",
+            "note": "Geometry-GCI job; surface and flow field exported from the finest solved level.",
+        }
     return summarize_openfoam_case(j["directory"], case_info=case_info)
 
 
@@ -1746,14 +1762,54 @@ def default_surface():
     return FileResponse(vtp, media_type="application/octet-stream", filename="surface.vtp")
 
 
+def _cached_job_vtp(job_id: str, name: str, exporter):
+    directory = REGISTRY[job_id]["directory"]
+    vtp = directory / name
+    marker = directory / f"{name}.source"
+    from cfd_analysis import _resolve_case_dir
+    target = str(_resolve_case_dir(directory)) + "|v2"
+    try:
+        fresh = (
+            vtp.exists()
+            and vtp.stat().st_size > 0
+            and marker.exists()
+            and marker.read_text(encoding="utf-8").strip() == target
+        )
+    except OSError:
+        fresh = False
+    if not fresh:
+        with SURFACE_LOCK:
+            try:
+                fresh = (
+                    vtp.exists()
+                    and vtp.stat().st_size > 0
+                    and marker.exists()
+                    and marker.read_text(encoding="utf-8").strip() == target
+                )
+            except OSError:
+                fresh = False
+            if not fresh:
+                exporter(directory, vtp)
+                marker.write_text(target + "\n", encoding="utf-8")
+    return vtp
+
+
 @app.get("/api/jobs/{job_id}/surface.vtp")
 def job_surface(job_id: str):
     if job_id not in REGISTRY:
         raise HTTPException(404, "Job not found")
-    vtp = REGISTRY[job_id]["directory"] / "surface.vtp"
-    if not vtp.exists() or vtp.stat().st_size == 0:
-        from cfd_analysis import export_surface
-        with SURFACE_LOCK:
-            if not vtp.exists() or vtp.stat().st_size == 0:
-                export_surface(REGISTRY[job_id]["directory"], vtp)
+    from cfd_analysis import export_surface
+    vtp = _cached_job_vtp(job_id, "surface.vtp", export_surface)
     return FileResponse(vtp, media_type="application/octet-stream", filename="surface.vtp")
+
+
+@app.get("/api/jobs/{job_id}/flow.vtp")
+def job_flow(job_id: str):
+    if job_id not in REGISTRY:
+        raise HTTPException(404, "Job not found")
+    from cfd_analysis import export_flow_field
+    try:
+        vtp = _cached_job_vtp(job_id, "flow.vtp", export_flow_field)
+    except Exception as exc:
+        raise HTTPException(404, f"Flow field not available for this job: {exc}") from exc
+    return FileResponse(vtp, media_type="application/octet-stream", filename="flow.vtp")

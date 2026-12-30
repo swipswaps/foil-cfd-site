@@ -119,6 +119,7 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
   const [events, setEvents] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<GeometryGciResult | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
   const pollToken = useRef(0);
   const inspectToken = useRef(0);
 
@@ -154,6 +155,7 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
     pollToken.current += 1;
     setRunning(false);
     setResult(null);
+    setJobId(null);
     setError(null);
     setProgress(null);
     setEvents([]);
@@ -260,6 +262,7 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
       }
       const jobId = startBody.job_id as string;
       if (!jobId) throw new Error('Backend did not return a job id.');
+      setJobId(jobId);
       setProgress('Queued on backend…');
       for (let attempt = 0; attempt < 3600; attempt += 1) {
         if (pollToken.current !== token) return;
@@ -474,6 +477,18 @@ export function GeometryGciPanel({ backendOrigin, backendOnline, solverAvailable
           </div>
           {result.note && <p style={{ margin: 0 }}>{result.note}</p>}
           {result.error && <p role="alert" style={{ margin: 0, color: '#FCA5A5' }}>{result.error}</p>}
+          {jobId && (
+            <p style={{ margin: 0 }}>
+              <a
+                href={`${import.meta.env.BASE_URL}?job=${encodeURIComponent(jobId)}#cfd`}
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: '#38BDF8', fontWeight: 600 }}
+              >
+                Inspect solved surface and flow field in 3D Lab ↗
+              </a>
+            </p>
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.8rem', fontSize: '0.78rem', color: '#93C5FD' }}>
             <span>source sha256: <code>{result.source?.sha256 ?? '—'}</code></span>
             {result.source?.format && <span>format {result.source.format}</span>}

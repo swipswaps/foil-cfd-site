@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-30",
+  "job_id": "20a4ac9b-e12c-438c-baad-a8283e62dc71",
+  "geometry": {
+    "fixture": "backend/fixtures/3dbenchy.stl",
+    "filename": "3dbenchy.stl",
+    "sha256": "3cde89693c5a12734646fcac77edfe5c68f866ae1ae4ba73bab846b4cc218a16",
+    "triangles": 225106,
+    "watertight": true
+  },
+  "backend": {
+    "image": "foil-cfd-site-backend:openfoam",
+    "health": "online",
+    "solver_available": true,
+    "vtk_data_available": true,
+    "openfoam": "v2312",
+    "dependencies_added": ["xvfb", "ffmpeg"],
+    "pyvista": "0.43.5",
+    "vtk": "9.3.1"
+  },
+  "endpoints": {
+    "surface.vtp": {
+      "path": "/api/jobs/20a4ac9b-e12c-438c-baad-a8283e62dc71/surface.vtp",
+      "level": "level-3",
+      "source": "OpenFOAM body wall patch",
+      "points": 3899,
+      "polys": 3614,
+      "fields": ["U", "p", "yPlus"],
+      "bytes": 589908
+    },
+    "flow.vtp": {
+      "path": "/api/jobs/20a4ac9b-e12c-438c-baad-a8283e62dc71/flow.vtp",
+      "level": "level-3",
+      "active_time_s": 20.0,
+      "source": "clipped mid-plane y=0 slice of solved internal mesh",
+      "mesh_points": 92194,
+      "mesh_cells": 82779,
+      "slice_points": 2540,
+      "slice_cells": 3857,
+      "body_points": 3899,
+      "body_cells": 3614,
+      "bytes": 644010,
+      "fields": ["U", "p", "yPlus"],
+      "U_min_m_s": 0.0,
+      "U_max_m_s": 0.01148791890591383,
+      "p_min_Pa": -5.0067101255990565e-05,
+      "p_max_Pa": 5.003662590752356e-05
+    }
+  },
+  "flow_video": {
+    "path": "public/media/foil-cfd-3dbenchy-flow.mp4",
+    "poster": "public/media/foil-cfd-3dbenchy-flow.png",
+    "codec": "h264",
+    "profile": "Baseline",
+    "width": 1280,
+    "height": 720,
+    "fps": 12,
+    "frames": 120,
+    "duration_s": 10.0,
+    "bytes": 1574321,
+    "ffmpeg_decode_rc": 0,
+    "render_seconds": 120,
+    "pyvista_render_seconds": 104.28,
+    "script": "bash scripts/render-flow-evidence.sh"
+  },
+  "viewer_video": {
+    "path": "public/media/foil-cfd-3dbenchy-flow-viewer.mp4",
+    "poster": "public/media/foil-cfd-3dbenchy-flow-viewer.png",
+    "codec": "h264",
+    "profile": "Baseline",
+    "width": 1280,
+    "height": 800,
+    "fps": 10,
+    "frames": 922,
+    "duration_s": 92.2,
+    "bytes": 900050,
+    "ffmpeg_decode_rc": 0,
+    "script": "bash scripts/record-flow-viewer.sh"
+  },
+  "viewer_test": {
+    "spec": "tests/e2e/foil-flow-viewer.spec.ts",
+    "chrome": true,
+    "passed": true,
+    "result": "1 passed (3.2m)",
+    "checks": [
+      "?job=...#cfd loads completed geometry-GCI job",
+      "Solved surface: 3899 pts / 3614 cells",
+      "Flow field slice: 2540 pts / 3857 cells, field=U, |U| legend",
+      "Velocity vectors toggled",
+      "drag rotate and + zoom",
+      "probe p / |U| / y+ reading",
+      "Colour by pressure switch",
+      "zero non-benign console errors"
+    ],
+    "screenshots": [
+      "docs/evidence/screenshots/benchy-flow-viewer-01-flow-lab-surface.png",
+      "docs/evidence/screenshots/benchy-flow-viewer-02-flow-lab-slice.png",
+      "docs/evidence/screenshots/benchy-flow-viewer-03-flow-lab-vectors.png",
+      "docs/evidence/screenshots/benchy-flow-viewer-04-flow-lab-rotated-zoomed.png",
+      "docs/evidence/screenshots/benchy-flow-viewer-05-flow-lab-probe.png",
+      "docs/evidence/screenshots/benchy-flow-viewer-06-flow-lab-pressure.png"
+    ]
+  },
+  "stills": [
+    "docs/evidence/screenshots/benchy-flow-3d.png",
+    "docs/evidence/screenshots/benchy-flow-side.png",
+    "docs/evidence/screenshots/benchy-flow-pressure.png"
+  ],
+  "commands": [
+    "docker compose -f docker-compose.openfoam.yml up -d --build backend",
+    "bash scripts/render-flow-evidence.sh",
+    "bash scripts/record-flow-viewer.sh",
+    "FLOW_VIEWER_E2E=1 FLOW_JOB_ID=20a4ac9b-e12c-438c-baad-a8283e62dc71 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4175/foil-cfd-site npx playwright test tests/e2e/foil-flow-viewer.spec.ts --project=desktop-chrome"
+  ]
+}

@@ -89,12 +89,14 @@ playback (the earlier `mpeg4` encode failed with
 
 ## Demo
 
-Five recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still to play the clip:
+Seven recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still to play the clip:
 
 [![CI UX audit walkthrough](public/media/foil-cfd-ux-audit.png)](public/media/foil-cfd-ux-audit.mp4)
 [![Hydrofoil study walkthrough](public/media/foil-cfd-study-walkthrough.png)](public/media/foil-cfd-study-walkthrough.mp4)
 [![Live solve walkthrough](public/media/foil-cfd-demo-live-solve.png)](public/media/foil-cfd-demo-live-solve.mp4)
 [![Guide tour](public/media/foil-cfd-demo-guide.png)](public/media/foil-cfd-demo-guide.mp4)
+[![3DBenchy solved flow field (level 3)](public/media/foil-cfd-3dbenchy-flow.png)](public/media/foil-cfd-3dbenchy-flow.mp4)
+[![In-browser 3DBenchy flow lab](public/media/foil-cfd-3dbenchy-flow-viewer.png)](public/media/foil-cfd-3dbenchy-flow-viewer.mp4)
 [![3DBenchy end-to-end arbitrary STL GCI walkthrough](public/media/foil-cfd-3dbenchy-e2e.png)](public/media/foil-cfd-3dbenchy-e2e.mp4)
 
 - **CI UX audit (294 s)** — the exact `UX-AUDIT-001` test: intent guide, mission, geometry deltas, envelope, report/manifest downloads, GCI preview, trade-study comparison and exports, physics boundary screens, axe accessibility, parametric lab handoff, and phone sidebar.
@@ -109,10 +111,19 @@ Five recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still t
   simpleFoam run, progress polling, and result/GCI/provenance table. The replay
   ran against the rebuilt backend on 8002 (job `20a4ac9b-e12c-438c-baad-a8283e62dc71`)
   and refreshed the screenshots and MP4 below. Full step-by-step commands are below.
+- **3DBenchy solved flow field (10 s H.264 MP4)** — PyVista render under Xvfb of
+  the actual level-3 solution: mid-plane `y=0` slice coloured by `|U|` around the
+  solved 3DBenchy body, plus a pressure render. It is generated from
+  `GET /api/jobs/{job_id}/flow.vtp` by `bash scripts/render-flow-evidence.sh`.
+- **In-browser 3DBenchy flow lab (92 s H.264 MP4)** — real Chrome walkthrough that
+  opens `/?job=20a4ac9b-e12c-438c-baad-a8283e62dc71#cfd`, switches from the solved
+  surface to **Flow field slice**, toggles velocity vectors, rotates, zooms,
+  probes `p/|U|/y+`, and switches the colour field to pressure. Recorded by
+  `bash scripts/record-flow-viewer.sh`.
 
-Recorded with `bash scripts/record-ux-audit.sh`, `bash scripts/record-study-demo.sh`, `bash scripts/record-demo.sh`, and `bash scripts/record-benchy-e2e.sh` against
-`http://127.0.0.1:4174/foil-cfd-site/` (the Benchy script uses
-`http://127.0.0.1:4173/foil-cfd-site/` by default); the clips live in `public/media/` and are
+Recorded with `bash scripts/record-ux-audit.sh`, `bash scripts/record-study-demo.sh`, `bash scripts/record-demo.sh`, `bash scripts/record-benchy-e2e.sh`, `bash scripts/render-flow-evidence.sh`, and `bash scripts/record-flow-viewer.sh` against
+`http://127.0.0.1:4174/foil-cfd-site/` (the Benchy scripts use
+`http://127.0.0.1:4173/foil-cfd-site/` and `http://127.0.0.1:4175/foil-cfd-site/` by default); the clips live in `public/media/` and are
 also linked from the in-app Guide and the in-page `Demos & 3D files` video players.
 
 ## 3DBenchy end-to-end arbitrary STL walkthrough (computer use)
@@ -130,6 +141,69 @@ WebM recording is retained under the Playwright output directory during a run;
 the published MP4 is a complete VLC-compatible encode verified with `ffprobe`
 and a full `ffmpeg` decode (`rc=0`). The 2026-12-27 recording
 (695 s / 25,535,251 bytes) was replaced by this 2026-12-29 replay.
+
+### Solved flow-field visualisation (3DBenchy level 3)
+
+The 27.6 min walkthrough above is a **process recording** (upload → validation →
+3-level mesh/solve → GCI table); it does not show the velocity field. The two
+clips below are the actual **level-3 OpenFOAM `simpleFoam` fields** from job
+`20a4ac9b-e12c-438c-baad-a8283e62dc71`, exported by the local backend:
+
+- `GET /api/jobs/20a4ac9b-e12c-438c-baad-a8283e62dc71/surface.vtp` → 3DBenchy
+  body patch, 3,899 points / 3,614 polys, fields `U, p, yPlus`.
+- `GET /api/jobs/20a4ac9b-e12c-438c-baad-a8283e62dc71/flow.vtp` → clipped
+  mid-plane `y=0` flow slice, 2,540 points / 3,857 polys, fields `U, p, yPlus`
+  (mesh behind it: 92,194 points / 82,779 cells at time 20.0 s).
+- Measured ranges on the slice: `|U|` 0–0.0114879 m/s, `p`
+  −5.0067×10⁻⁵ … 5.0037×10⁻⁵ Pa; the wake and recirculation are visible
+  downstream of the boat in the rendered slice.
+
+**Rendered flow field MP4** — level-3 mid-plane slice, rotating view, colour =
+`|U|` (0–0.0115 m/s); scalar bar and title are baked into the render:
+
+<video controls muted playsinline preload="metadata" poster="public/media/foil-cfd-3dbenchy-flow.png" src="public/media/foil-cfd-3dbenchy-flow.mp4" title="3DBenchy solved flow field (level 3)"></video>
+
+**In-browser 3D Lab MP4** — real Chrome: solved surface → Flow field slice →
+velocity vectors → rotate/zoom → probe → colour by pressure:
+
+<video controls muted playsinline preload="metadata" poster="public/media/foil-cfd-3dbenchy-flow-viewer.png" src="public/media/foil-cfd-3dbenchy-flow-viewer.mp4" title="In-browser 3DBenchy flow lab"></video>
+
+![3DBenchy solved flow field, mid-plane |U|](docs/evidence/screenshots/benchy-flow-3d.png)
+![3DBenchy solved surface pressure on mid-plane](docs/evidence/screenshots/benchy-flow-pressure.png)
+![In-browser flow lab: flow slice with velocity vectors](docs/evidence/screenshots/benchy-flow-viewer-03-flow-lab-vectors.png)
+![In-browser flow lab: probe on flow slice](docs/evidence/screenshots/benchy-flow-viewer-05-flow-lab-probe.png)
+
+**How to use the full local CFD flow viewer**
+
+1. Start/reuse the OpenFOAM backend: `bash scripts/start-local.sh --open` (or
+   `docker compose -f docker-compose.openfoam.yml up -d --build backend`).
+   The backend image now provisions `xvfb` and `ffmpeg` alongside
+   PyVista/VTK/OpenFOAM so server-side rendering works with no host display.
+2. Open `http://127.0.0.1:4174/foil-cfd-site/?job=20a4ac9b-e12c-438c-baad-a8283e62dc71#cfd`
+   (or run a fresh GCI job and press **Inspect solved surface and flow field in 3D Lab ↗**
+   in the Hydro result panel).
+3. In **CFD Laboratory**, use **Solved surface** / **Flow field slice**; switch
+   **Colour by** between `p`, `|U|`, and `y+`; press **Velocity vectors**; drag
+   to rotate; `+`/`-` to zoom; **Reset**, **Top**, **Side**; click the slice or
+   press **Probe station** to read `p`, `|U|`, and `y+`; export VTP/CSV/probe
+   JSON. The chordwise Cp chart is for the surface dataset; the flow slice shows
+   a flow-field note instead of a misleading chordwise curve.
+4. Re-render or re-record:
+
+```bash
+# PyVista/Xvfb frames -> ffmpeg H.264 MP4 + stills (job defaults to the recorded 3DBenchy job)
+bash scripts/render-flow-evidence.sh
+# Real Chrome flow viewer walkthrough -> screenshots + MP4
+bash scripts/record-flow-viewer.sh
+```
+
+Verification: `foil-flow-viewer.spec.ts` passed in Chrome (`1 passed (3.2 m)`,
+zero non-benign console errors); both new MP4s decode with `ffmpeg -v error -i
+<file> -f null -` (`rc=0`) and are H.264 Baseline. Structured measurements are in
+`docs/evidence/flow-field-3dbenchy.json` and
+`docs/evidence/flow-field-visualization-2026-12-30.json`; screenshots are
+`docs/evidence/screenshots/benchy-flow-*.png` and
+`docs/evidence/screenshots/benchy-flow-viewer-*.png`.
 
 ### Model provenance and preparation
 
@@ -272,12 +346,15 @@ The MP4 is H.264 Baseline, 1280x800, 5 fps, 3850 frames, 1,330,399 bytes.
   `EVENT` / `ERROR` / `SYSTEM` / `APP` telemetry. For remote use, a local proxy
   plus Tailscale Serve provides one HTTPS origin (`src/hooks/useBackendProbe.ts`).
 - **Local backend.** FastAPI receives a job, copies the case, runs OpenFOAM
-  `blockMesh` and `simpleFoam`, and exports the surface and summary
-  (`backend/main.py`, `backend/cfd_analysis.py`,
-  `docker-compose.openfoam.yml`).
+  `blockMesh` and `simpleFoam`, and exports the solved surface, mid-plane flow
+  slice, and summary (`backend/main.py`, `backend/cfd_analysis.py`,
+  `docker-compose.openfoam.yml`). Geometry-GCI jobs resolve to their finest
+  (`level-3`) case, return the body wall patch at `/surface.vtp`, and expose a
+  clipped `y=0` velocity/pressure slice at `/flow.vtp`.
 - **Tools on the user’s computer.** Docker, OpenFOAM, Python/FastAPI,
-  PyVista/VTK, the case files, and the job output. The browser only renders and
-  orchestrates.
+  PyVista/VTK, `xvfb`, `ffmpeg`, the case files, and the job output. The browser
+  only renders and orchestrates; the 3D Lab rotates/zooms/probes the backend VTP
+  data with VTK.js.
 - **Why local, not cloud.** CFD jobs are bursty and can be large. Local compute
   keeps marginal cost near zero, keeps geometry private, and avoids paying for
   idle cloud machines. A managed cloud option can come later.
@@ -554,6 +631,27 @@ work to make it a real solver-backed tool, in the order it happened:
     path, early-return `exit_code` accounting, and PID-unique log filenames.
     Audit telemetry/counts: `docs/evidence/local-stack-ux-audit-2026-12-29.json`.
 
+23. **Solved flow-field visualisation + backend provisioning (2026-12-30).**
+    Fixed the GCI `/surface.vtp` fallback: it had returned the 246-point default
+    NACA wing for geometry-GCI jobs; it now resolves the finest `level-3` case,
+    extracts the `body` wall patch (3,899 points / 3,614 polys) and exports it
+    with `U, p, yPlus`. Added `/api/jobs/{job_id}/flow.vtp` (clipped `y=0`
+    mid-plane slice, 2,540 points / 3,857 polys, 92,194-point / 82,779-cell
+    level-3 mesh at t=20 s). Added `xvfb` and `ffmpeg` to both backend images;
+    verified PyVista offscreen rendering in the rebuilt OpenFOAM container. Added
+    **Solved surface / Flow field slice** toggle in the 3D Lab, adaptive velocity
+    glyph sizing and small-value legend formatting, a Hydro result link
+    `?job=<id>#cfd`, and README `<video>` rendering. Rendered
+    `public/media/foil-cfd-3dbenchy-flow.mp4` (120 frames, 12 fps, 10.0 s,
+    1,574,321 bytes, H.264 Baseline, decode `rc=0`) and recorded the Chrome flow
+    viewer `public/media/foil-cfd-3dbenchy-flow-viewer.mp4` (92.2 s, 922 frames,
+    900,050 bytes, H.264 Baseline, decode `rc=0`). Playwright flow-viewer test
+    passed (3.2 m), axe/console clean. Evidence:
+    `docs/evidence/flow-field-3dbenchy.json`, `benchy-flow-*.png`, and
+    `benchy-flow-viewer-*.png`; scripts:
+    `scripts/render-flow-evidence.sh`, `scripts/render-flow-frames.py`,
+    `scripts/record-flow-viewer.sh`.
+
 ## Where we are now
 
 - **Same-origin local stack (`scripts/start-local.sh`, lower-level `scripts/serve-local.sh`).**
@@ -579,17 +677,28 @@ work to make it a real solver-backed tool, in the order it happened:
   `--check` verifies and exits; `--no-build` / `--port` / `--no-start-backend`
   remain available for controlled runs. `scripts/record-benchy-e2e.sh` now
   auto-starts and cleans up its own evidence preview.
-- **In-app media players + 3D file viewer (2026-12-29).** The `Demos` nav link
-  (`#media`) opens five native `<video controls>` players — including
-  `foil-cfd-3dbenchy-e2e.mp4`, the CI UX audit, study walkthrough, live-solve
-  demo and guide tour — with posters and direct MP4 links. The same section has
-  a local 3D file player for STL/OBJ/glTF/GLB/PLY/FBX/DAE/3MF/WRL/STEP/STP
-  (up to 50 MB) that renders in-browser with no upload; STEP/STP is tessellated
-  locally with OpenCASCADE WebAssembly in a background worker (verification:
+- **In-app media players + 3D file viewer (2026-12-30).** The `Demos` nav link
+  (`#media`) opens seven native `<video controls>` players — the 3DBenchy
+  process clip, **3DBenchy solved flow field**, **in-browser 3DBenchy flow lab**,
+  CI UX audit, study walkthrough, live-solve demo, and guide tour — with posters
+  and direct MP4 links. The no-audio 3DBenchy clips carry `muted` so Chrome keeps
+  the controls visible instead of showing the autoplay/screening warning. The
+  same section has a local 3D file player for
+  STL/OBJ/glTF/GLB/PLY/FBX/DAE/3MF/WRL/STEP/STP (up to 50 MB) that renders
+  in-browser with no upload; STEP/STP is tessellated locally with OpenCASCADE
+  WebAssembly in a background worker (verification:
   `docs/evidence/step-3d-player-2026-12-29.json` and
-  `docs/evidence/step-3dbenchy-player-2026-12-29.png`). The 3DBenchy clip is
+  `docs/evidence/step-3dbenchy-player-2026-12-29.png`). The 3DBenchy clips are
   H.264 Baseline and verified `loadeddata` in Chrome; the in-app Guide links to
   `#media` too.
+- **Backend flow-field viewer (2026-12-30).** Completed geometry-GCI jobs expose
+  `/api/jobs/{id}/surface.vtp` (level-3 body patch) and `/api/jobs/{id}/flow.vtp`
+  (mid-plane flow slice). In the 3D Lab, **Solved surface / Flow field slice**
+  switches between them; colour by `p`, `|U|`, or `y+`, toggle velocity vectors,
+  rotate/zoom, probe, and export VTP/CSV/probe JSON. The Hydro GCI result links
+  directly to `?job=<id>#cfd`. Backend image provisions `xvfb` + `ffmpeg` for
+  PyVista offscreen renders; README embeds the resulting MP4s and screenshots
+  (the in-app README renders `<video>` tags from `README.md`).
 - **Synced README + quick start (2026-12-29).** The in-app README imports
   `README.md` at build time (the same file as GitHub), renders headings, tables,
   links, code blocks with copy buttons, and lazy-loaded evidence images, and
@@ -652,7 +761,9 @@ work to make it a real solver-backed tool, in the order it happened:
 - **Guided hydrofoil design study (`hydro.html`).** Three multiple-choice **Intent guide** questions (design, decision, deliverable) deduce the template, highest cavitation-safe speed, best non-cavitating L/D, geometry fit, or export recommendation. Four steps (Mission, Geometry, Envelope, Solver & report) turn a craft brief into a reproducible screening deliverable: water properties, Reynolds and cavitation numbers, assumption ledger, nine-point operating envelope CSV, self-contained HTML report, JSON manifest, a three-mesh **GCI** panel, and a **trade-study comparison** of saved candidates with best markers and CSV/HTML/JSON exports. Live solve generates a **parametric NACA 0012 case** from the study inputs (real host run: 64,160 cells, checkMesh OK, Cd `0.0519`, Cl `0.3834` at 60 iterations; the 3D snappy GCI runs returned honest **inconclusive** at 150, 120, 100, 100, 100 and 80 iterations (latest finer 54/62/70-block family, 99.6-99.9% coverage, y+ 264-277, Mesh OK); the new **structured 2D NACA 0012 GCI verification completed** (Cd and Cl ok, GCI fine 0.94% / 0.29%, asymptotic ratios 0.981 / 1.004; infinite span, no tip effects). Reports and manifests record deduced intent; "Open 3D Lab with study inputs" carries the brief and a completed solve attaches to the Deliverable panel; **Physics boundary screens** add free-surface, cavitation, structural, low-Re and unsteady indicators with JSON export.
 - **Current dependencies.** `npm outdated` is empty; Python backend requirements
   were upgraded and verified against `/api/health` and a saved hydrofoil analysis
-  (Cd/Cl unchanged). JS transfer budget is re-recorded at 2026-12-25 in
+  (Cd/Cl unchanged). Backend system packages now include `xvfb` and `ffmpeg`
+  (with `libgl1`, `libglx-mesa0`) for PyVista offscreen rendering and video
+  encoding. JS transfer budget is re-recorded at 2026-12-25 in
   `scripts/bundle-budget.json` after the vtk.js 38.3.3 upgrade.
 - **CI.** `build` (npm ci, audit, lint, typecheck, build, JS budget check) -> `e2e`
   (starts the docker backend, runs advanced online + static offline + component

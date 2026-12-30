@@ -557,6 +557,25 @@ a { color: inherit; }
   border: 1px solid #1E3A4A;
   border-radius: 8px;
 }
+.readme-video-figure {
+  margin: 0.4rem 0 1.1rem;
+  border: 1px solid #1E3A4A;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #030A10;
+}
+.readme-video-figure video {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  background: #030A10;
+}
+.readme-video-caption {
+  padding: 0.45rem 0.7rem;
+  color: #B8CFDC;
+  font-size: 0.78rem;
+  border-top: 1px solid #16324F;
+}
 .readme-code-block { position: relative; margin: 0 0 1rem; }
 .readme-copy { position: absolute; top: 0.45rem; right: 0.45rem; z-index: 1; }
 .readme-pre {
@@ -1539,6 +1558,24 @@ html[data-sidebar='closed'] .app-sidebar:not(.open) {
   font-size: 0.72rem;
   color: #93C5FD;
 }
+.cfd-dataset-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.35rem 0 0.15rem;
+  font-size: 0.76rem;
+  color: #93C5FD;
+}
+.cfd-dataset-toggle button[aria-pressed="true"] {
+  border-color: #38BDF8;
+  background: #0C4A6E;
+  color: #E0F2FE;
+}
+.cfd-dataset-note {
+  color: #7FB6D4;
+  font-size: 0.76rem;
+}
 .cfd-lab-field select {
   background: #0F2942;
   color: #E0F2FE;
@@ -2415,11 +2452,37 @@ body.sidebar-locked { overflow: hidden; }
   display: flex;
   flex-direction: column;
 }
+.media-video-wrap {
+  position: relative;
+  background: #030A10;
+}
 .media-video {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   background: #030A10;
+}
+.media-video-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0.55rem 0.95rem;
+  border: 1px solid #38BDF8;
+  border-radius: 999px;
+  background: rgba(4, 16, 29, 0.88);
+  color: #E0F2FE;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+.media-video-play:hover,
+.media-video-play:focus-visible {
+  background: #0C4A6E;
+  outline: 2px solid #7DD3FC;
+  outline-offset: 2px;
 }
 .media-card-body {
   padding: 0.9rem 1rem 1rem;

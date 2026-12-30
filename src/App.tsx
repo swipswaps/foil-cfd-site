@@ -579,6 +579,7 @@ export default function App() {
                   }
                   datasetUrl={labDatasetUrl}
                   jobId={backendOnline ? cfdJobId : null}
+                  jobKind={cfdJobTelemetry?.kind ?? null}
                   jobStatus={backendOnline ? cfdJobStatus : 'static'}
                   analysis={cfdAnalysis}
                   speed={speed}
