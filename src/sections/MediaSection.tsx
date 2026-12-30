@@ -10,7 +10,7 @@ const VIDEOS = [
   {
     id: 'benchy',
     title: '3DBenchy arbitrary STL → 3D GCI',
-    meta: '20.2 min walkthrough · 6 screenshots · MP4',
+    meta: '27.6 min OpenFOAM GCI run · 6 screenshots · MP4',
     note: 'Upload, watertight validation, three nested snappyHexMesh levels, simpleFoam, and result gates.',
     src: `${MEDIA}foil-cfd-3dbenchy-e2e.mp4`,
     poster: `${MEDIA}foil-cfd-3dbenchy-e2e.png`,

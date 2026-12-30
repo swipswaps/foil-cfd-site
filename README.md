@@ -77,11 +77,11 @@ Each line is `<LABEL> <JSON>` and is mirrored to
 | `APP` | Verbatim subprocess output from `npm run build`, `serve_local.py`, and Docker/backend status lines | `subprocess output` with `source`, `line` |
 
 Latest computer-use proof (2026-12-29, rebuilt backend 8002): Playwright/Chrome
-drove upload -> validation -> 3-level solve -> result in **20.2 min** (job
-`76d1e621-9bae-44fd-b238-eb9bbe433d44`); 6 screenshots are in
-`docs/evidence/screenshots/benchy-e2e-*.png` and the 736.2 s H.264 walkthrough
+drove upload -> validation -> 3-level solve -> result in **27.6 min** (job
+`20a4ac9b-e12c-438c-baad-a8283e62dc71`); 6 screenshots are in
+`docs/evidence/screenshots/benchy-e2e-*.png` and the 770.0 s H.264 walkthrough
 is `public/media/foil-cfd-3dbenchy-e2e.mp4`. The published MP4 is H.264
-Baseline, 1280x800, 5 fps, 3681 frames, 6,673,279 bytes; it passed a full
+Baseline, 1280x800, 5 fps, 3850 frames, 1,330,399 bytes; it passed a full
 `ffmpeg -v error -i ... -f null -` decode (`rc=0`) and Chrome `loadeddata`
 playback (the earlier `mpeg4` encode failed with
 `DEMUXER_ERROR_NO_SUPPORTED_STREAMS`). The structured run details are in
@@ -103,11 +103,11 @@ Five recorded walkthroughs (Playwright, 1280×800 or 1280×720). Click a still t
   case, run simpleFoam, then read the probe, the solved Cp chart, and the
   screening card.
 - **Guide tour (14 s)** — the in-app "How to use every tool" guide and its filter.
-- **3DBenchy arbitrary STL end-to-end (2026-12-29 host OpenFOAM computer-use test, 20.2 min, 736 s / 6.7 MB H.264 MP4)** —
+- **3DBenchy arbitrary STL end-to-end (2026-12-29 host OpenFOAM computer-use test, 27.6 min, 770 s / 1.3 MB H.264 MP4)** —
   browser upload of the public-domain 3DBenchy model, geometry validation,
   low-Re laminar screening configuration, asynchronous 3-level snappyHexMesh +
   simpleFoam run, progress polling, and result/GCI/provenance table. The replay
-  ran against the rebuilt backend on 8002 (job `76d1e621-9bae-44fd-b238-eb9bbe433d44`)
+  ran against the rebuilt backend on 8002 (job `20a4ac9b-e12c-438c-baad-a8283e62dc71`)
   and refreshed the screenshots and MP4 below. Full step-by-step commands are below.
 
 Recorded with `bash scripts/record-ux-audit.sh`, `bash scripts/record-study-demo.sh`, `bash scripts/record-demo.sh`, and `bash scripts/record-benchy-e2e.sh` against
@@ -118,10 +118,10 @@ also linked from the in-app Guide and the in-page `Demos & 3D files` video playe
 ## 3DBenchy end-to-end arbitrary STL walkthrough (computer use)
 
 Full MP4: [`public/media/foil-cfd-3dbenchy-e2e.mp4`](public/media/foil-cfd-3dbenchy-e2e.mp4)
-(1280×800 H.264 Baseline, 5 fps, 736.2 s, 3681 frames, 6,673,279 bytes;
-recorded 2026-12-29 from the 20.2 min host OpenFOAM
+(1280×800 H.264 Baseline, 5 fps, 770.0 s, 3850 frames, 1,330,399 bytes;
+recorded 2026-12-29 from the 27.6 min host OpenFOAM
 computer-use test against rebuilt backend 8002, job
-`76d1e621-9bae-44fd-b238-eb9bbe433d44`). It was captured by the
+`20a4ac9b-e12c-438c-baad-a8283e62dc71`). It was captured by the
 Playwright/Chrome spec
 [`tests/e2e/foil-benchy-walkthrough.spec.ts`](tests/e2e/foil-benchy-walkthrough.spec.ts)
 with real Chrome, video recording on, axe-core accessibility checks (zero
@@ -214,13 +214,13 @@ level/tool (`level 1 blockMesh`, `snappyHexMesh`, `checkMesh`, `simpleFoam`,
 run the result is **GCI INCONCLUSIVE** (expected: iteration/drift gates are
 short of convergence), with provenance **screening / unverified geometry** and
 the exact source SHA-256. The 2026-12-29 20-iteration host run (job
-`76d1e621-9bae-44fd-b238-eb9bbe433d44`) produced:
+`20a4ac9b-e12c-438c-baad-a8283e62dc71`) produced:
 
 | Level | Cells | h (m) | Cd | Cl | y+ max | Mesh | Elapsed |
 |---|---|---|---|---|---|---|---|
-| 1 | 10,913 | 0.0103 | 0.30650 | -0.08048 | 5.05 | OK | 37.0 s |
-| 2 | 28,917 | 0.0074 | 0.32448 | -0.08288 | 4.72 | OK | 76.5 s |
-| 3 | 82,779 | 0.0052 | 0.34669 | -0.07950 | 3.62 | OK | 196.3 s |
+| 1 | 10,913 | 0.0103 | 0.30650 | -0.08048 | 5.05 | OK | 43.0 s |
+| 2 | 28,917 | 0.0074 | 0.32448 | -0.08288 | 4.72 | OK | 72.4 s |
+| 3 | 82,779 | 0.0052 | 0.34669 | -0.07950 | 3.62 | OK | 191.3 s |
 
 h ratios were 1.42 / 1.38; Mesh OK on all levels; gate failures show the
 short 20-iteration drift/residual gates. This walkthrough proves the arbitrary
@@ -257,10 +257,10 @@ preview when OpenFOAM is absent. Override with `FOIL_API`,
 `PLAYWRIGHT_BASE_URL` or `BENCHY_E2E_PORT` if needed.
 
 Re-verified end to end on 2026-12-29 with the rebuilt backend:
-`1 passed (20.7 m)` (test 20.2 m), 6 screenshots, zero non-benign console
-errors, zero serious/critical axe-core violations, 736.2 s MP4, full decode
-`rc=0`, job `76d1e621-9bae-44fd-b238-eb9bbe433d44` completed all three levels.
-The MP4 is H.264 Baseline, 1280x800, 5 fps, 3681 frames, 6,673,279 bytes.
+`1 passed (27.9 m)` (test 27.6 m), 6 screenshots, zero non-benign console
+errors, zero serious/critical axe-core violations, 770.0 s MP4, full decode
+`rc=0`, job `20a4ac9b-e12c-438c-baad-a8283e62dc71` completed all three levels.
+The MP4 is H.264 Baseline, 1280x800, 5 fps, 3850 frames, 1,330,399 bytes.
 
 ## How it works
 
@@ -527,15 +527,15 @@ work to make it a real solver-backed tool, in the order it happened:
     OpenAPI pattern `^(snappy3d|structured2d|structuredX3d)$`. Replayed the
     3DBenchy computer-use walkthrough in real Chrome against the rebuilt
     backend: upload/validate -> configure -> run -> poll -> result. Playwright
-    `1 passed (20.7 m)` (test 20.2 m), zero non-benign console errors, zero
+    `1 passed (27.9 m)` (test 27.6 m), zero non-benign console errors, zero
     serious/critical axe-core violations, job
-    `76d1e621-9bae-44fd-b238-eb9bbe433d44` completed all three levels
+    `20a4ac9b-e12c-438c-baad-a8283e62dc71` completed all three levels
     (`10,913 / 28,917 / 82,779` cells, Cd `0.30650 / 0.32448 / 0.34669`,
     Cl `-0.08048 / -0.08288 / -0.07950`, all Mesh OK, result
     `inconclusive` as expected for 20 iterations). Refreshed
     `docs/evidence/screenshots/benchy-e2e-*.png` (6 screenshots) and
-    `public/media/foil-cfd-3dbenchy-e2e.mp4` (6,673,279 bytes; H.264 Baseline,
-    1280x800, 5 fps, 3681 frames, 736.2 s; full `ffmpeg` decode `rc=0`), plus
+    `public/media/foil-cfd-3dbenchy-e2e.mp4` (1,330,399 bytes; H.264 Baseline,
+    1280x800, 5 fps, 3850 frames, 770.0 s; full `ffmpeg` decode `rc=0`), plus
     `docs/evidence/benchy-e2e-rerun-2026-12-29.json`.
 
 22. **One-command local stack and UX audit (2026-12-29).** The `how to use`
@@ -566,7 +566,7 @@ work to make it a real solver-backed tool, in the order it happened:
   canonical backend on `127.0.0.1:8002` (`foil-cfd-site-backend:openfoam`,
   healthy, OpenAPI pattern includes `structuredX3d`). The 3DBenchy
   upload -> validation -> 3-level snappyHexMesh + simpleFoam computer-use
-  replay passed in Chrome (job `76d1e621-9bae-44fd-b238-eb9bbe433d44`; all
+  replay passed in Chrome (job `20a4ac9b-e12c-438c-baad-a8283e62dc71`; all
   three Mesh OK; `GCI INCONCLUSIVE` expected at 20 iterations; no fatal
   errors). Evidence: `docs/evidence/screenshots/benchy-e2e-*.png`,
   `public/media/foil-cfd-3dbenchy-e2e.mp4`, and
