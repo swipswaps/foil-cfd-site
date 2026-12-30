@@ -47,7 +47,7 @@ export function Hero({ content, flow, speed, rotationX, rotationY, rotationZ, ta
   };
 
   return (
-    <section id="top" className="hero-section">
+    <section id="top" className={`hero-section ${tab === 'lab' ? 'hero-section-lab' : ''}`}>
       <h1 className="sr-only">FOIL.CFD — browser CFD screening with an optional local OpenFOAM solve</h1>
       <div className="hero-tabs" role="tablist" aria-label="Hero view" onKeyDown={onTabKeyDown}>
         <button

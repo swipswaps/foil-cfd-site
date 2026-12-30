@@ -112,6 +112,24 @@ render-flow-evidence.sh
     render directory. Usage: bash scripts/render-flow-evidence.sh [JOB_ID]
     (default: recorded 3DBenchy job 20a4ac9b...). Env: FLOW_FRAMES.
 
+run-with-stall-telemetry.sh
+    Run any command without silent stalls. Streams stdout/stderr unchanged and
+    emits STALL JSON every >=2 s of silence (elapsed, silent time, child PID,
+    state, RSS, CPU ticks, load1, last output line) plus RUN/EXIT events; logs
+    each row to logs/stall-telemetry-<utc>-<pid>.jsonl. Usage:
+    bash scripts/run-with-stall-telemetry.sh [--stall-seconds 2] -- <command...>
+    Do not pipe through tail (tail buffers until EOF and hides stalls).
+
+run_with_stall_telemetry.py
+    Python implementation of the stall-telemetry wrapper: select-loop over the
+    child pipe, 0.2 s poll, empty-chunk EOF break, /proc pid stats, JSONL mirror,
+    SIGINT forwarding/exit code propagation.
+
+gh-run-watch-telemetry.sh
+    Convenience wrapper for GitHub Actions runs with the 2 s stall telemetry:
+    bash scripts/gh-run-watch-telemetry.sh <run-id> [gh run watch args...]
+    Example: bash scripts/gh-run-watch-telemetry.sh 52844589092 --exit-status --interval 15
+
 record-flow-viewer.sh
     Real-Chrome walkthrough of the solved GCI flow viewer using the local
     backend: loads /?job=<id>#cfd, switches Solved surface -> Flow field slice,

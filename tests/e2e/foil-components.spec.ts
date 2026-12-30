@@ -224,6 +224,37 @@ test.describe('layout + retry regressions', () => {
     }
   });
 
+  test('lab sections do not overlap following media and wind field stays bounded', async ({ page }) => {
+    await page.route(BE, r => r.abort('failed'));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(HOME + '#cfd', { waitUntil: 'load' });
+    await expect(page.locator('.cfd-wind-field')).toBeVisible({ timeout: 30_000 });
+    const metrics = await page.evaluate(() => {
+      const box = (sel: string) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width };
+      };
+      return {
+        hero: box('.hero-section'),
+        surface: box('.cfd-surface-pressure'),
+        panel: box('.cfd-panel-flow'),
+        wind: box('.cfd-wind-field'),
+        windSvg: box('.cfd-wind-field-svg'),
+        media: box('#media'),
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    expect(metrics.hero && metrics.media && metrics.media.top).toBeGreaterThanOrEqual((metrics.hero?.bottom ?? 0) - 1);
+    expect(metrics.surface && metrics.panel && metrics.panel.top).toBeGreaterThanOrEqual((metrics.surface?.bottom ?? 0) - 1);
+    expect(metrics.panel && metrics.wind && metrics.wind.top).toBeGreaterThanOrEqual((metrics.panel?.bottom ?? 0) - 1);
+    expect(metrics.windSvg?.width ?? 9999).toBeLessThanOrEqual(660);
+    expect(metrics.windSvg?.left ?? 0).toBeGreaterThanOrEqual(0);
+    expect(metrics.windSvg?.right ?? 9999).toBeLessThanOrEqual(1280);
+    expect(metrics.overflow).toBeLessThanOrEqual(2);
+  });
+
   test('Retry flips offline -> online when a loopback backend answers', async ({ page }) => {
     await page.route(BE, r => r.abort('failed'));
     await page.goto(HOME, { waitUntil: 'load' });

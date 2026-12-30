@@ -726,6 +726,22 @@ work to make it a real solver-backed tool, in the order it happened:
     Verified `foil-media.spec.ts` 4 passed (3.5 m), including
     `matched solved job loads per-model hero streamlines`.
 
+26. **Lab layout overlap + stall telemetry (2026-12-30).** The 3D Lab tab kept
+    `.hero-section { height: 100vh }` while its cards exceeded 2700 px, so the
+    following QuickStart/Media sections were positioned at 100vh and visibly
+    overlapped Surface pressure, PV/T and Wind field cards. Added
+    `.hero-section-lab { height: auto; min-height: 100vh }`,
+    `html { scroll-padding-top: 5rem }`, `hero-lab scroll-margin-top: 5rem`,
+    capped the wind-field SVG at 640 px (412 px tall) with rotor labels clamped
+    inside the plot, and added a layout regression test. Verified at 1280×800:
+    hero 2755 px tall, hero bottom 2875 px, media top 3417 px, zero overlap,
+    wind SVG 640×412 px, horizontal overflow 0. Added stall telemetry tooling:
+    `scripts/run-with-stall-telemetry.sh` / `run_with_stall_telemetry.py` and
+    `scripts/gh-run-watch-telemetry.sh` emit `STALL` JSON every ≥2 s of silence
+    (elapsed, silent_s, pid, state, RSS, CPU ticks, load1, last line) plus
+    RUN/EXIT events and mirror rows to `logs/stall-telemetry-*.jsonl`; verified
+    with a 5 s synthetic stall (2 STALL rows at 2.03 s and 4.03 s, rc=0).
+
 ## Where we are now
 
 - **Same-origin local stack (`scripts/start-local.sh`, lower-level `scripts/serve-local.sh`).**
@@ -785,6 +801,15 @@ work to make it a real solver-backed tool, in the order it happened:
   `[ERROR]` transcript (plus a 120 s STEP timeout). Evidence:
   `docs/evidence/hero-flow-upload-diagnostics-2026-12-30.json` and
   `docs/evidence/screenshots/step-upload-diagnostics*.png`.
+- **Lab layout + stall telemetry (2026-12-30).** The 3D Lab tab now grows with
+  its content (auto-height hero in lab mode), so QuickStart/Media no longer
+  overlap the Lab cards; sticky-nav scroll padding is 5rem and the wind-field
+  SVG is capped at 640px with clamped rotor labels. Layout regression test:
+  `tests/e2e/foil-components.spec.ts :: lab sections do not overlap following
+  media and wind field stays bounded`. Long-running commands must use
+  `scripts/run-with-stall-telemetry.sh` / `scripts/gh-run-watch-telemetry.sh`
+  (STALL telemetry every ≥2 s of silence, never pipe through `tail`); evidence:
+  `docs/evidence/layout-stall-telemetry-2026-12-30.json`.
 - **Synced README + quick start (2026-12-29).** The in-app README imports
   `README.md` at build time (the same file as GitHub), renders headings, tables,
   links, code blocks with copy buttons, and lazy-loaded evidence images, and
@@ -1528,6 +1553,17 @@ prints one JSON record per line with labels: `EVENT <exact events.jsonl line>`,
 `ERROR <verbatim error record>`, `SYSTEM <host/process/active-level snapshot>`,
 and `APP <raw application log lines>`; finished levels do not print false stalls.
 `scripts/watch-job.sh --once <level-dir>` remains the compact human snapshot.
+Long-running commands / CI watches must not stall silently for more than 2 s:
+```bash
+# generic wrapper: emits STALL JSON every >=2 s of silence + RUN/EXIT events
+bash scripts/run-with-stall-telemetry.sh --stall-seconds 2 -- <command...>
+# GitHub Actions watch convenience wrapper (do NOT pipe through tail)
+bash scripts/gh-run-watch-telemetry.sh <run-id> --exit-status --interval 15
+```
+STALL rows include `elapsed_s`, `silent_s`, child `pid`/`state`/`rss_kb`/
+`cpu_ticks`, `load1`, and `last_line`; every row is mirrored to
+`logs/stall-telemetry-<utc>-<pid>.jsonl`. Piping through `tail` buffers until
+EOF and hides stalls, so use the wrapper directly.
 The pipeline writes
 `backend/jobs/finite-wing-gci-*/{events.jsonl,errors.json,gci.json,evaluation.json}`;
 `scripts/verify-finite-wing-gci.sh` validates hashes/counts and writes

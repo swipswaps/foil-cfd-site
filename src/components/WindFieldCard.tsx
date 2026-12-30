@@ -46,7 +46,7 @@ export function WindFieldCard() {
   const [nx, ny, nz] = field.metadata.dimensions;
   const { x: bx, y: by } = field.metadata.bounds;
 
-  const plot = { left: 24, top: 20, width: 372, height: 220 };
+  const plot = { left: 24, top: 42, width: 372, height: 200 };
   const sx = (x: number) => plot.left + ((x - bx[0]) / Math.max(1, bx[1] - bx[0])) * plot.width;
   const sy = (y: number) => plot.top + plot.height - ((y - by[0]) / Math.max(1, by[1] - by[0])) * plot.height;
 
@@ -118,12 +118,12 @@ export function WindFieldCard() {
 
       <svg
         className="cfd-wind-field-svg"
-        viewBox="0 0 420 270"
+        viewBox="0 0 420 290"
         role="img"
         aria-label={`Top-down wind field with ${rotors.length} rotor markers`}
       >
-        <rect x="0" y="0" width="420" height="270" fill="#06121a" rx="8" />
-        <text x="24" y="14" fill="#94c3df" fontSize="10">Plan view · arrows show local wind</text>
+        <rect x="0" y="0" width="420" height="290" fill="#06121a" rx="8" />
+        <text x="24" y="18" fill="#94c3df" fontSize="10">Plan view · arrows show local wind</text>
         {samples.map((sample, index) => {
           const x = sx(sample.pos[0]);
           const y = sy(sample.pos[1]);
@@ -142,12 +142,25 @@ export function WindFieldCard() {
           const x = sx(sample.pos[0]);
           const y = sy(sample.pos[1]);
           const rpm = rotorRpm(sample.speed, radius, tsr);
+          const flipLabel = x > plot.left + plot.width * 0.65;
+          const labelX = flipLabel ? x - 12 : x + 12;
+          const nearTop = y < plot.top + 24;
+          const nearBottom = y > plot.top + plot.height - 20;
+          const labelY = nearTop ? y + 16 : nearBottom ? y - 12 : y + 4;
           return (
             <g key={`rotor-${index}`}>
               <circle cx={x} cy={y} r="9" fill="none" stroke="#e2f4ff" strokeWidth="1.5" />
               <line x1={x - 7} y1={y} x2={x + 7} y2={y} stroke="#e2f4ff" strokeWidth="1" />
               <line x1={x} y1={y - 7} x2={x} y2={y + 7} stroke="#e2f4ff" strokeWidth="1" />
-              <text x={x + 12} y={y + 4} fill="#e2f4ff" fontSize="9">R{index + 1} {rpm.toFixed(0)} rpm</text>
+              <text
+                x={labelX}
+                y={labelY}
+                textAnchor={flipLabel ? 'end' : 'start'}
+                fill="#e2f4ff"
+                fontSize="9"
+              >
+                R{index + 1} {rpm.toFixed(0)} rpm
+              </text>
             </g>
           );
         })}
