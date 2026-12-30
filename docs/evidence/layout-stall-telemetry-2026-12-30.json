@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-30",
+  "trigger_screenshots": [
+    "../notes/Screenshot_2026-12-30_16-31-59.png",
+    "../notes/Screenshot_2026-12-30_16-33-07.png",
+    "../notes/Screenshot_2026-12-30_16-34-19.png",
+    "../notes/Screenshot_2026-12-30_16-34-52.png"
+  ],
+  "root_causes": [
+    ".hero-section kept height:100vh while the 3D Lab tab grew thousands of px tall; following QuickStart/Media sections were laid out at 100vh and overlapped Surface pressure, PV/T and Wind field cards.",
+    "Wind field SVG scaled to 100% of a 1232px card (height 1029px track) with rotor labels that could overflow edges; capped at 640px and clamped labels inside the plot.",
+    "Sticky nav/anchor offsets were inconsistent for hash navigation; added html scroll-padding-top:5rem and hero-lab scroll-margin-top:5rem."
+  ],
+  "layout_metrics_after": {
+    "viewport": "1280x800",
+    "nav_height_px": 65,
+    "hero_section_height_px": 2786,
+    "media_top_px": 3448,
+    "hero_bottom_px": 2905,
+    "overlap_hero_media": false,
+    "surface_bottom_px": 1698,
+    "panel_top_px": 1714,
+    "wind_top_px": 2017,
+    "wind_field_height_px": 701,
+    "wind_svg_width_px": 640,
+    "wind_svg_height_px": 443,
+    "horizontal_overflow_px": 0
+  },
+  "screenshots_after": [
+    "docs/evidence/screenshots/layout-cfd-fixed.png",
+    "docs/evidence/screenshots/layout-surface-fixed.png",
+    "docs/evidence/screenshots/layout-wind-fixed.png"
+  ],
+  "regression_test": "tests/e2e/foil-components.spec.ts :: lab sections do not overlap following media and wind field stays bounded",
+  "stall_telemetry": {
+    "scripts": [
+      "scripts/run-with-stall-telemetry.sh",
+      "scripts/run_with_stall_telemetry.py",
+      "scripts/gh-run-watch-telemetry.sh"
+    ],
+    "rule": "Any long-running command must emit diagnostic telemetry when no output arrives for >=2s; do not pipe through tail (buffers until EOF and hides stalls).",
+    "usage": "bash scripts/gh-run-watch-telemetry.sh 52844589092 --exit-status --interval 15",
+    "emits": [
+      "EVENT RUN with command, stall_seconds, log_path",
+      "STALL JSON with elapsed_s, silent_s, pid, state, rss_kb, cpu_ticks, load1, last_line, log_path every >=2s of silence",
+      "EVENT EXIT with rc/elapsed_s"
+    ],
+    "log_path_pattern": "logs/stall-telemetry-<utc>-<pid>.jsonl",
+    "verified_with": "bash scripts/run-with-stall-telemetry.sh --stall-seconds 2 -- bash -c 'printf \"start\\n\"; sleep 5; printf \"end\\n\"'",
+    "verified_result": "2 STALL rows at 2.03s and 4.03s, then end + EVENT EXIT rc=0; one stall row retained in JSONL log",
+    "fixed_bug": "initial reader loop did not stop on empty chunk after EOF and kept emitting STALL rows; empty chunk now breaks and waits for exit"
+  }
+}
