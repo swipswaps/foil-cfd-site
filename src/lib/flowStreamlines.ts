@@ -33,10 +33,15 @@ export function loadFlowField(url: string): Promise<FlowFieldData | null> {
   return pending;
 }
 
+export function isStepPreviewFilename(filename?: string | null): boolean {
+  return Boolean(filename && /\.(step|stp)$/i.test(filename));
+}
+
 export function isBenchyFlowModel(
   filename?: string | null,
   sphere?: FlowSphere,
 ): boolean {
+  if (isStepPreviewFilename(filename)) return false;
   if (filename && /benchy/i.test(filename)) return true;
   if (!sphere?.halfExtents) return false;
   const dims = [

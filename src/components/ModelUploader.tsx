@@ -3,7 +3,7 @@ import { NACA_PRESETS } from '../data/naca';
 import type { SceneContent } from '../data/scene';
 import { inspectGeometry, type GeometryManifest } from '../lib/geometryInspect';
 import { MODEL_ACCEPT, disposeObject, loadModelFile, type ModelLoadProgress } from '../lib/modelLoader';
-import { isBenchyFlowModel } from '../lib/flowStreamlines';
+import { isBenchyFlowModel, isStepPreviewFilename } from '../lib/flowStreamlines';
 import { backendFetch } from '../lib/backendFetch';
 
 type UploadLabel = 'EVENT' | 'SYSTEM' | 'ERROR';
@@ -93,6 +93,7 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
   const tokenRef = useRef(1);
   const validationRef = useRef(0);
   const uploadStartRef = useRef<number | null>(null);
+  const stepPreview = content.kind === 'model' && isStepPreviewFilename(content.filename);
   const benchyFlow = content.kind === 'model' && isBenchyFlowModel(content.filename, content.sphere);
   const solvedFlow = content.kind === 'model' && Boolean(content.flowUrl);
   const progress = loading
@@ -461,6 +462,8 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
         <div className="flow-source-note">
           {solvedFlow
             ? `Per-model solved OpenFOAM streamlines from job ${content.flowJobId ?? ''} (${content.flowSource ?? content.filename}); matched by STL/OBJ SHA-256.`
+            : stepPreview
+            ? 'STEP preview: OpenFOAM solves accept STL/OBJ only, so hero streamlines are potential-flow around the actual STEP preview bounds (no reference-STL mismatch). Use the STL/OBJ source for measured streamlines.'
             : benchyFlow
             ? '3DBenchy: actual OpenFOAM simpleFoam level-3 streamlines from the solved flow field.'
             : 'Potential-flow streamlines around the body bounds; illustrative, not measured CFD. Run a solved STL/OBJ job and re-upload to load per-model solved streamlines.'}

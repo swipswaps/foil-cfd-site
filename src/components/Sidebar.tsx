@@ -177,9 +177,10 @@ export function Sidebar({
         <div className="flow-approx">
           Streamlines and moving particles follow the body. Uploaded STL/OBJ
           models with a matching completed solve use per-model OpenFOAM
-          streamlines; 3DBenchy has a built-in solved reference, and unmatched
-          models use potential-flow streamlines. Rotate to change the wind
-          angle; for measured field slices, open the 3D Lab.
+          streamlines; 3DBenchy STL has a built-in solved reference, STEP
+          previews and unmatched models use potential-flow streamlines around
+          the actual bounds. Rotate to change the wind angle; for measured
+          field slices, open the 3D Lab.
         </div>
       </div>
 

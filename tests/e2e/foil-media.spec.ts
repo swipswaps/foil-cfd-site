@@ -160,7 +160,9 @@ test.describe('in-app media players and 3D file viewer', () => {
   test('matched solved job loads per-model hero streamlines', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto(HOME, { waitUntil: 'load' });
-    const badgeLabel = await page.locator('.backend-badge .solver-label').innerText().catch(() => '');
+    const badge = page.locator('.backend-badge .solver-label');
+    await expect(badge).not.toContainText(/Checking local solver/i, { timeout: 15_000 });
+    const badgeLabel = await badge.innerText().catch(() => '');
     if (!/Live solver/.test(badgeLabel)) {
       test.skip(true, 'local backend required for /api/flow-match');
     }
