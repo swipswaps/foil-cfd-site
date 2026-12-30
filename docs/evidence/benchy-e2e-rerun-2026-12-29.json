@@ -1,7 +1,7 @@
 {
   "schema_version": "foil-cfd.benchy-e2e.v1",
   "workflow": "3DBenchy arbitrary STL upload -> geometry validation -> 3-level snappyHexMesh + simpleFoam GCI -> result table in real Chrome",
-  "recorded_utc": "2026-12-29T15:50:27Z",
+  "recorded_utc": "2026-12-30T00:03:48Z",
   "backend": {
     "url": "http://127.0.0.1:8002",
     "image": "foil-cfd-site-backend:openfoam",
@@ -17,19 +17,19 @@
     "spec": "tests/e2e/foil-benchy-walkthrough.spec.ts",
     "command": "FOIL_API=http://127.0.0.1:8002 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4173/foil-cfd-site PLAYWRIGHT_CHROME_PATH=/home/owner/.local/opt/chrome-for-testing-159.0.8154.112/chrome-linux64/chrome bash scripts/record-benchy-e2e.sh",
     "status": "passed",
-    "line": "1 passed (20.7 m)",
-    "test_duration_min": 20.2,
+    "line": "1 passed (27.9m)",
+    "test_duration_min": 27.6,
     "non_benign_console_errors": 0,
     "axe_serious_critical_violations": 0
   },
   "job": {
-    "job_id": "76d1e621-9bae-44fd-b238-eb9bbe433d44",
+    "job_id": "20a4ac9b-e12c-438c-baad-a8283e62dc71",
     "status": "completed",
     "result_status": "inconclusive",
     "mesh_mode": "snappyStl3d",
     "iterations": 20,
     "openfoam_version": "v2312",
-    "started_utc": "2026-12-29T15:30:18.434002Z",
+    "started_utc": "2026-12-29T23:30:46.262445Z",
     "source": {
       "filename": "3dbenchy.stl",
       "format": "stl",
@@ -78,7 +78,7 @@
           "body_avg": 2.1070267
         },
         "mesh_ok": true,
-        "elapsed_s": 37.0
+        "elapsed_s": 43.0
       },
       {
         "level": 2,
@@ -92,7 +92,7 @@
           "body_avg": 1.4495648
         },
         "mesh_ok": true,
-        "elapsed_s": 76.5
+        "elapsed_s": 72.4
       },
       {
         "level": 3,
@@ -106,7 +106,7 @@
           "body_avg": 1.0493178
         },
         "mesh_ok": true,
-        "elapsed_s": 196.3
+        "elapsed_s": 191.3
       }
     ],
     "h_ratios": {
@@ -167,15 +167,15 @@
       },
       {
         "path": "docs/evidence/screenshots/benchy-e2e-04-3dbenchy-running.png",
-        "bytes": 179855
+        "bytes": 179844
       },
       {
         "path": "docs/evidence/screenshots/benchy-e2e-05-3dbenchy-result-top.png",
-        "bytes": 162995
+        "bytes": 162734
       },
       {
         "path": "docs/evidence/screenshots/benchy-e2e-06-3dbenchy-result-table.png",
-        "bytes": 153098
+        "bytes": 152843
       }
     ],
     "poster": {
@@ -184,16 +184,16 @@
     },
     "mp4": {
       "path": "public/media/foil-cfd-3dbenchy-e2e.mp4",
-      "bytes": 6673279,
+      "bytes": 1330399,
       "codec": "h264",
       "profile": "Baseline",
       "width": 1280,
       "height": 800,
       "fps": 5,
-      "frames": 3681,
-      "duration_s": 736.2,
-      "transcoded_from": "mpeg4",
-      "transcode_note": "Original mpeg4 encode failed Chromium playback with DEMUXER_ERROR_NO_SUPPORTED_STREAMS; re-encoded to H.264 Baseline and verified loadeddata in Chrome."
+      "frames": 3850,
+      "duration_s": 770.0,
+      "transcoded_from": "webm",
+      "transcode_note": "Fresh 2026-12-29 27.6 min walkthrough WebM; H.264 Baseline encode verified with ffprobe and a full ffmpeg decode (rc=0)."
     }
   },
   "verification": {
