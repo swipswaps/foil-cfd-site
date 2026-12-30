@@ -103,7 +103,7 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
     const elapsed = uploadStartRef.current != null
       ? (Date.now() - uploadStartRef.current) / 1000
       : 0;
-    setUploadLog((prev) => [...prev.slice(-11), { label, elapsed, message }]);
+    setUploadLog((prev) => [...prev.slice(-99), { label, elapsed, message }]);
   };
 
   useEffect(() => {

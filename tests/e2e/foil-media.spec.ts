@@ -160,7 +160,8 @@ test.describe('in-app media players and 3D file viewer', () => {
   test('matched solved job loads per-model hero streamlines', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto(HOME, { waitUntil: 'load' });
-    if (!(await page.getByText(/Live solver|Backend online/).count())) {
+    const badgeLabel = await page.locator('.backend-badge .solver-label').innerText().catch(() => '');
+    if (!/Live solver/.test(badgeLabel)) {
       test.skip(true, 'local backend required for /api/flow-match');
     }
     const jobId = '20a4ac9b-e12c-438c-baad-a8283e62dc71';
