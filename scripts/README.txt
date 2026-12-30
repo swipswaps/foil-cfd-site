@@ -105,10 +105,12 @@ render-flow-evidence.sh
     One-command flow-field evidence render. Checks backend health and container
     xvfb/ffmpeg deps, runs render-flow-frames.py under Xvfb, encodes the 120
     frames to public/media/foil-cfd-3dbenchy-flow.mp4 (H.264 Baseline, 12 fps,
-    10 s), copies stills to docs/evidence/screenshots/benchy-flow-*.png and
-    summary to docs/evidence/flow-field-3dbenchy.json, verifies decode rc=0,
-    and cleans its render directory. Usage: bash scripts/render-flow-evidence.sh
-    [JOB_ID]  (default: recorded 3DBenchy job 20a4ac9b...). Env: FLOW_FRAMES.
+    10 s), traces 49 OpenFOAM level-3 streamlines (1,626 points) with
+    vtkStreamTracer into public/demo/benchy-flow-streamlines.json, copies stills
+    to docs/evidence/screenshots/benchy-flow-*.png and summary to
+    docs/evidence/flow-field-3dbenchy.json, verifies decode rc=0, and cleans its
+    render directory. Usage: bash scripts/render-flow-evidence.sh [JOB_ID]
+    (default: recorded 3DBenchy job 20a4ac9b...). Env: FLOW_FRAMES.
 
 record-flow-viewer.sh
     Real-Chrome walkthrough of the solved GCI flow viewer using the local

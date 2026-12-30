@@ -120,4 +120,40 @@ test.describe('in-app media players and 3D file viewer', () => {
     await expect(page.locator('.media-3d-error')).toHaveCount(0);
     await expect(page.locator('.media-3d-stage')).toBeVisible();
   });
+
+  test('sidebar STEP upload streams diagnostics and 3DBenchy uses solved streamlines', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.goto(HOME, { waitUntil: 'load' });
+    await page.locator('.nav-burger').first().click();
+    const input = page.locator('.app-sidebar input[type=file]');
+    await input.setInputFiles({
+      name: 'cube.stp',
+      mimeType: 'model/step',
+      buffer: readFileSync('tests/fixtures/cube.stp'),
+    });
+
+    await expect(page.locator('.upload-live-status')).toContainText(/Loading cube\.stp/, { timeout: 15_000 });
+    await expect(page.locator('.upload-drop')).toContainText(/STEP|OpenCASCADE|reading/i, { timeout: 15_000 });
+    await expect(page.locator('.upload-diagnostics')).toContainText('[SYSTEM]', { timeout: 15_000 });
+    await expect(page.locator('.upload-diagnostics')).toContainText('SketchForge-3D CAD editor is optional', { timeout: 15_000 });
+    await expect(page.locator('.upload-diagnostics')).toContainText('[EVENT]', { timeout: 15_000 });
+
+    await expect(page.locator('.upload-status')).toContainText('cube.stp', { timeout: 90_000 });
+    const details = page.locator('.upload-diagnostics');
+    if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
+      await details.locator('summary').click();
+    }
+    await expect(details).toContainText('OpenCASCADE WebAssembly ready');
+    await expect(details).toContainText('watertightness check supports STL/OBJ');
+    await expect(page.locator('.upload-error')).toHaveCount(0);
+
+    await input.setInputFiles({
+      name: '3dbenchy.stl',
+      mimeType: 'model/stl',
+      buffer: Buffer.from(TINY_STL),
+    });
+    await expect(page.locator('.upload-status')).toContainText('3dbenchy.stl', { timeout: 30_000 });
+    await expect(page.locator('.flow-source-note')).toContainText(/actual OpenFOAM simpleFoam level-3 streamlines/i, { timeout: 15_000 });
+    await expect(page.locator('.app-sidebar .toggle-label')).toContainText(/OpenFOAM level-3 streamlines/i);
+  });
 });

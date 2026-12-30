@@ -65,10 +65,11 @@ export function FoilScene({
           <FlowParticles
             key={`flow-${content.token}`}
             mode={content.kind === 'model' ? 'volume' : 'planar'}
-            count={content.kind === 'model' ? 3500 : 2500}
+            count={content.kind === 'model' ? 700 : 420}
             flowSphere={content.kind === 'model' ? content.sphere : undefined}
             bodyQuaternion={quat}
             speed={speed}
+            filename={content.kind === 'model' ? content.filename : undefined}
           />
         )}
       </Suspense>

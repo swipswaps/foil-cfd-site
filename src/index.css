@@ -1058,7 +1058,84 @@ a { color: inherit; }
   background: rgba(91, 192, 235, 0.06);
 }
 .upload-drop.drag { transform: scale(1.02); }
-.upload-drop.loading { cursor: wait; opacity: 0.7; }
+.upload-drop.loading { cursor: wait; opacity: 0.86; }
+.upload-drop.loading .upload-drop-text {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.upload-drop-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid #1E4976;
+  border-top-color: #38BDF8;
+  border-radius: 50%;
+  animation: upload-spin 0.8s linear infinite;
+}
+@keyframes upload-spin {
+  to { transform: rotate(360deg); }
+}
+.upload-progress {
+  height: 4px;
+  margin-top: 0.4rem;
+  border-radius: 999px;
+  background: #0B2035;
+  overflow: hidden;
+}
+.upload-progress-bar {
+  display: block;
+  width: 36%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0EA5E9, #7DD3FC, #0EA5E9);
+  animation: upload-slide 1.15s ease-in-out infinite;
+}
+@keyframes upload-slide {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(300%); }
+}
+.upload-live-status {
+  margin-top: 0.35rem;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: #93C5FD;
+  word-break: break-word;
+}
+.upload-diagnostics {
+  margin-top: 0.45rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid #1E3A4A;
+  border-radius: 5px;
+  background: #06121A;
+  font-size: 0.64rem;
+  color: #9CC7DD;
+}
+.upload-diagnostics summary {
+  cursor: pointer;
+  color: #7DD3FC;
+  line-height: 1.35;
+}
+.upload-diagnostics ol {
+  display: grid;
+  gap: 0.25rem;
+  max-height: 190px;
+  margin: 0.35rem 0 0;
+  padding-left: 1rem;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 1.4;
+}
+.upload-diagnostics li { word-break: break-word; }
+.upload-log-label { color: #5BC0EB; }
+.upload-log-time { color: #5E8FA8; }
+.upload-log-system { color: #FCD34D; }
+.upload-log-error { color: #FCA5A5; }
+.flow-source-note {
+  margin-top: 0.35rem;
+  font-size: 0.64rem;
+  line-height: 1.4;
+  color: #5E8FA8;
+}
 
 .upload-drop-icon {
   font-size: 1.4rem;

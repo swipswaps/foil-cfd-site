@@ -31,6 +31,12 @@ export const MODEL_ACCEPT =
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
+export interface ModelLoadProgress {
+  stage: string;
+  message: string;
+  elapsed_ms: number;
+}
+
 export function disposeObject(obj: THREE.Object3D) {
   obj.traverse((child) => {
     const c = child as THREE.Mesh;
@@ -43,27 +49,44 @@ export function disposeObject(obj: THREE.Object3D) {
   });
 }
 
-export async function loadModelFile(file: File): Promise<{
+export async function loadModelFile(
+  file: File,
+  onProgress?: (progress: ModelLoadProgress) => void,
+): Promise<{
   object: THREE.Object3D;
   sphere: FlowSphere;
 }> {
+  const started = performance.now();
   const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const report = (stage: string, message: string, elapsedMs?: number) => {
+    onProgress?.({
+      stage,
+      message,
+      elapsed_ms: elapsedMs ?? Math.round(performance.now() - started),
+    });
+  };
   const isStep = STEP_EXTENSIONS.has(ext);
   const factory = LOADERS[ext];
+  report('file', `reading ${file.name} (${(file.size / 1024).toFixed(1)} KB, .${ext})`);
   if (!factory && !isStep) {
-    throw new Error(
-      `.${ext} not supported. Use: ${SUPPORTED_FORMATS.map((k) => '.' + k).join(', ')}`
-    );
+    const message = `.${ext} not supported. Use: ${SUPPORTED_FORMATS.map((k) => '.' + k).join(', ')}`;
+    report('error', message);
+    throw new Error(message);
   }
   if (file.size > MAX_BYTES) {
-    throw new Error(`File too large (${(file.size / 1024 / 1024).toFixed(1)} MB > 50 MB)`);
+    const message = `File too large (${(file.size / 1024 / 1024).toFixed(1)} MB > 50 MB)`;
+    report('error', message);
+    throw new Error(message);
   }
 
   let result: unknown;
   if (isStep) {
     const { loadStepObject } = await import('./stepLoader');
-    result = await loadStepObject(await file.arrayBuffer());
+    report('step', 'reading file bytes for local OpenCASCADE WebAssembly tessellation');
+    const buffer = await file.arrayBuffer();
+    result = await loadStepObject(buffer, onProgress);
   } else {
+    report('parse', `parsing .${ext} with Three.js loader in the browser`);
     const Loader = await factory!();
     const url = URL.createObjectURL(file);
     try {
@@ -78,8 +101,10 @@ export async function loadModelFile(file: File): Promise<{
     } finally {
       URL.revokeObjectURL(url);
     }
+    report('parse', `.${ext} loader returned geometry`);
   }
 
+  report('geometry', 'building Three.js object, bounding box and flow sphere');
   const group = new THREE.Group();
   let added: THREE.Object3D;
 
@@ -131,6 +156,10 @@ export async function loadModelFile(file: File): Promise<{
   const halfExtents = new THREE.Vector3();
   finalBox.getSize(halfExtents);
   halfExtents.multiplyScalar(0.5);
+  report(
+    'fit',
+    `normalized ${file.name}: max dimension ${maxDim.toFixed(4)} -> 2.5 scene units; radius ${sphere.radius.toFixed(3)}`,
+  );
 
   return {
     object: group,

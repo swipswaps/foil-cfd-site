@@ -79,9 +79,10 @@ main() {
         cp "$render_host/$still" "$shots/$still" || return 1
     done
     cp "$render_host/summary.json" "$repo_root/docs/evidence/flow-field-3dbenchy.json" || return 1
+    cp "$render_host/streamlines.json" "$repo_root/public/demo/benchy-flow-streamlines.json" || return 1
 
     printf '== output ==\n'
-    ls -l "$mp4" "$media/foil-cfd-3dbenchy-flow.png" "$shots"/benchy-flow-*.png "$repo_root/docs/evidence/flow-field-3dbenchy.json"
+    ls -l "$mp4" "$media/foil-cfd-3dbenchy-flow.png" "$shots"/benchy-flow-*.png "$repo_root/docs/evidence/flow-field-3dbenchy.json" "$repo_root/public/demo/benchy-flow-streamlines.json"
     ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,profile,width,height,r_frame_rate,nb_frames -of default=noprint_wrappers=1 "$mp4"
     ffmpeg -v error -i "$mp4" -f null -
     printf 'ffmpeg decode rc=%s\n' "$?"

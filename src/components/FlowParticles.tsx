@@ -1,7 +1,14 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { FlowSphere } from '../data/scene';
+import {
+  buildPotentialStreamlines,
+  isBenchyFlowModel,
+  loadBenchyFlowField,
+  type FlowFieldData,
+  type FlowStreamline,
+} from '../lib/flowStreamlines';
 
 interface Props {
   flowSphere?: FlowSphere;
@@ -10,13 +17,92 @@ interface Props {
   count?: number;
   speed?: number;
   windVector?: [number, number, number];
+  filename?: string;
 }
 
 const IDENTITY = new THREE.Quaternion();
 
+interface PathMeta {
+  points: Array<[number, number, number]>;
+  speeds: number[];
+  cumulative: number[];
+  total: number;
+}
+
 function pseudo(i: number, salt: number): number {
   const x = Math.sin(i * 12.9898 + salt) * 43758.5453;
   return x - Math.floor(x);
+}
+
+function makeDotTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(0.28, 'rgba(205,245,255,0.95)');
+  gradient.addColorStop(0.62, 'rgba(80,195,255,0.35)');
+  gradient.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function buildPathMeta(paths: FlowStreamline[]): PathMeta[] {
+  return paths.map((path) => {
+    const cumulative: number[] = [0];
+    for (let i = 1; i < path.points.length; i += 1) {
+      const a = path.points[i - 1];
+      const b = path.points[i];
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const dz = b[2] - a[2];
+      cumulative.push(cumulative[i - 1] + Math.sqrt(dx * dx + dy * dy + dz * dz));
+    }
+    return {
+      points: path.points,
+      speeds: path.speeds,
+      cumulative,
+      total: cumulative[cumulative.length - 1] || 1,
+    };
+  });
+}
+
+function samplePath(meta: PathMeta, u: number): [number, number, number, number] {
+  const target = u * meta.total;
+  let lo = 0;
+  let hi = meta.cumulative.length - 1;
+  while (lo < hi - 1) {
+    const mid = (lo + hi) >> 1;
+    if (meta.cumulative[mid] <= target) lo = mid;
+    else hi = mid;
+  }
+  const span = meta.cumulative[hi] - meta.cumulative[lo] || 1;
+  const t = clamp01((target - meta.cumulative[lo]) / span);
+  const a = meta.points[lo];
+  const b = meta.points[hi];
+  const sa = meta.speeds[lo] ?? 1;
+  const sb = meta.speeds[hi] ?? sa;
+  return [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+    sa + (sb - sa) * t,
+  ];
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+function speedColor(t: number, out: THREE.Color): void {
+  const n = clamp01(t);
+  out.setHSL(0.58 - 0.42 * Math.pow(n, 0.75), 0.86, 0.56 + 0.08 * n);
 }
 
 export function FlowParticles({
@@ -26,226 +112,158 @@ export function FlowParticles({
   count = 2500,
   speed = 2.0,
   windVector = [1, 0, 0],
+  filename,
 }: Props) {
-  const pointsRef = useRef<THREE.Points>(null);
+  const useActual = isBenchyFlowModel(filename, flowSphere);
+  const [actualFlow, setActualFlow] = useState<FlowFieldData | null | undefined>(undefined);
+  const dotTexture = useMemo(() => makeDotTexture(), []);
 
-  const initial = useMemo(() => {
-    const arr = new Float32Array(count * 3);
-    const zMin = mode === 'volume' ? -2 : 0.9;
-    const zSpan = mode === 'volume' ? 4 : 0.2;
-    for (let i = 0; i < count; i++) {
-      arr[i * 3] = (pseudo(i, 1.0) - 0.5) * 10;
-      arr[i * 3 + 1] = (pseudo(i, 2.0) - 0.5) * 4;
-      arr[i * 3 + 2] = zMin + pseudo(i, 3.0) * zSpan;
-    }
-    return arr;
-  }, [count, mode]);
-
-  // World-Y lane each particle started on.
-  const laneYRef = useRef<Float32Array | null>(null);
   useEffect(() => {
-    const lanes = new Float32Array(count);
-    for (let i = 0; i < count; i++) lanes[i] = initial[i * 3 + 1];
-    laneYRef.current = lanes;
-  }, [count, initial]);
+    if (!useActual) return;
+    let cancelled = false;
+    loadBenchyFlowField().then((data) => {
+      if (!cancelled) setActualFlow(data);
+    });
+    return () => { cancelled = true; };
+  }, [useActual]);
 
-  // World centre + half-extents of the body (from content.sphere, world coords).
-  const body = useMemo(() => {
-    if (!flowSphere) return null;
-    return {
-      cx: flowSphere.center.x,
-      cy: flowSphere.center.y,
-      cz: flowSphere.center.z,
-      R: Math.max(flowSphere.radius, 0.3),
-      hx: flowSphere.halfExtents?.x ?? 0,
-      hy: flowSphere.halfExtents?.y ?? 0,
-      hz: flowSphere.halfExtents?.z ?? 0,
-      hasOBB: !!flowSphere.halfExtents,
-      halfChordWorld: flowSphere.halfExtents
-        ? flowSphere.halfExtents.x
-        : flowSphere.radius,
-    };
-  }, [flowSphere]);
+  useEffect(() => () => {
+    dotTexture?.dispose();
+  }, [dotTexture]);
 
-  const tmpP = useRef(new THREE.Vector3());
-  const tmpV = useRef(new THREE.Vector3());
+  const windLocal = useMemo(() => {
+    const q = bodyQuaternion ?? IDENTITY;
+    return new THREE.Vector3(windVector[0], windVector[1], windVector[2]).applyQuaternion(q.clone().invert());
+  }, [bodyQuaternion, windVector]);
+
+  const paths = useMemo<FlowStreamline[]>(() => {
+    if (useActual) {
+      if (actualFlow === undefined) return [];
+      if (actualFlow?.streamlines?.length) return actualFlow.streamlines;
+    }
+    return buildPotentialStreamlines({ mode, flowSphere, wind: windLocal });
+  }, [useActual, actualFlow, mode, flowSphere, windLocal]);
+
+  const pathMetas = useMemo(() => buildPathMeta(paths), [paths]);
+
+  const maxSpeed = useMemo(() => {
+    let max = 0;
+    for (const path of paths) {
+      for (const s of path.speeds) if (s > max) max = s;
+    }
+    return max > 0 ? max : 1;
+  }, [paths]);
+
+  const lineGeometry = useMemo(() => {
+    const positions: number[] = [];
+    const colors: number[] = [];
+    const color = new THREE.Color();
+    for (const path of paths) {
+      const { points, speeds } = path;
+      for (let i = 0; i < points.length - 1; i += 1) {
+        const a = points[i];
+        const b = points[i + 1];
+        positions.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+        speedColor(((speeds[i] ?? 0) + (speeds[i + 1] ?? 0)) * 0.5 / maxSpeed, color);
+        colors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.computeBoundingSphere();
+    return geometry;
+  }, [paths, maxSpeed]);
+
+  useEffect(() => () => { lineGeometry.dispose(); }, [lineGeometry]);
+
+  const particleCount = Math.max(120, Math.min(count, 900));
+
+  const particleData = useMemo(() => {
+    const positions = new Float32Array(particleCount * 3);
+    const colors = new Float32Array(particleCount * 3);
+    const particles: Array<{ pathIndex: number; u: number; rate: number }> = [];
+    const color = new THREE.Color();
+    if (pathMetas.length > 0) {
+      for (let i = 0; i < particleCount; i += 1) {
+        const pathIndex = i % pathMetas.length;
+        const u = pseudo(i, 5.3);
+        const rate = 0.8 + pseudo(i, 6.7) * 1.15;
+        particles.push({ pathIndex, u, rate });
+        const sample = samplePath(pathMetas[pathIndex], u);
+        positions[i * 3] = sample[0];
+        positions[i * 3 + 1] = sample[1];
+        positions[i * 3 + 2] = sample[2];
+        speedColor(sample[3] / maxSpeed, color);
+        colors[i * 3] = color.r;
+        colors[i * 3 + 1] = color.g;
+        colors[i * 3 + 2] = color.b;
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geometry.computeBoundingSphere();
+    return { geometry, particles };
+  }, [pathMetas, particleCount, maxSpeed]);
+
+  useEffect(() => () => { particleData.geometry.dispose(); }, [particleData]);
+
+  const particleStateRef = useRef<Array<{ pathIndex: number; u: number; rate: number }>>([]);
+  useEffect(() => {
+    particleStateRef.current = particleData.particles.map((particle) => ({ ...particle }));
+  }, [particleData]);
 
   useFrame((_, delta) => {
-    const geom = pointsRef.current?.geometry;
-    if (!geom) return;
-    const pos = geom.attributes.position.array as Float32Array;
-    const lanes = laneYRef.current;
-    if (!lanes) return;
-
-    const subSteps = 3;
-    const dt = (Math.min(delta, 0.05) * speed) / subSteps;
-
-    const q = bodyQuaternion ?? IDENTITY;
-    const qInv = q.clone().invert();
-    const windWorld = new THREE.Vector3(...windVector);
-    const U = windWorld.length() || 1;
-
-    const chord = 2;
-    const windLocal = windWorld.clone().applyQuaternion(qInv);
-    const alphaLocal = Math.atan2(windLocal.y, windLocal.x);
-    const gamma = Math.PI * U * chord * Math.sin(alphaLocal);
-    const vMax = U * 2.5;
-    const vCap = U * 3.5;
-
-    const span = mode === 'volume' ? 4 : 0.2;
-    const zMin = mode === 'volume' ? -2 : 0.9;
-    const p = tmpP.current;
-    const v = tmpV.current;
-
-    for (let step = 0; step < subSteps; step++) {
-      for (let i = 0; i < pos.length; i += 3) {
-        const idx = i / 3;
-        const wx = pos[i], wy = pos[i + 1], wz = pos[i + 2];
-        let vx = 0, vy = 0, vz = 0;
-        // For restore: track how "past" the body the particle is in world-x
-        let pastWorldX = 0;
-
-        if (body) {
-          // Correct frame handling: subtract WORLD centre first, THEN rotate
-          const dxw = wx - body.cx;
-          const dyw = wy - body.cy;
-          const dzw = wz - body.cz;
-          p.set(dxw, dyw, dzw).applyQuaternion(qInv);
-          const lx = p.x, ly = p.y, lz = p.z;
-          const r2 = lx * lx + ly * ly + lz * lz;
-
-          if (body.hasOBB) {
-            const oX = Math.max(Math.abs(lx) - body.hx, 0);
-            const oY = Math.max(Math.abs(ly) - body.hy, 0);
-            const oZ = Math.max(Math.abs(lz) - body.hz, 0);
-            const od = Math.sqrt(oX * oX + oY * oY + oZ * oZ);
-            if (od < 1e-6) {
-              const pX = body.hx - Math.abs(lx);
-              const pY = body.hy - Math.abs(ly);
-              const pZ = body.hz - Math.abs(lz);
-              const minP = Math.min(pX, pY, pZ);
-              let nx = 0, ny = 0, nz = 0;
-              if (minP === pX) nx = Math.sign(lx) || 1;
-              else if (minP === pY) ny = Math.sign(ly) || 1;
-              else nz = Math.sign(lz) || 1;
-              vx = windLocal.x + nx * U * 2;
-              vy = windLocal.y + ny * U * 2;
-              vz = windLocal.z + nz * U * 2;
-            } else if (od < 0.4) {
-              const push = U * 2.2 * (1 - od / 0.4);
-              const r = Math.sqrt(r2) + 1e-6;
-              vx = windLocal.x + (lx / r) * push;
-              vy = windLocal.y + (ly / r) * push;
-              vz = windLocal.z + (lz / r) * push;
-            } else {
-              vx = windLocal.x; vy = windLocal.y; vz = windLocal.z;
-            }
-          } else {
-            if (r2 > body.R * body.R) {
-              const r = Math.sqrt(r2);
-              const nx = lx / r, ny = ly / r, nz = lz / r;
-              const uDotN = windLocal.x * nx + windLocal.y * ny + windLocal.z * nz;
-              const s = Math.pow(body.R / r, 3) / 2;
-              vx = windLocal.x + s * (windLocal.x - 3 * nx * uDotN);
-              vy = windLocal.y + s * (windLocal.y - 3 * ny * uDotN);
-              vz = windLocal.z + s * (windLocal.z - 3 * nz * uDotN);
-            } else {
-              const r = Math.sqrt(r2) + 1e-6;
-              vx = windLocal.x + (lx / r) * U * 0.5;
-              vy = windLocal.y + (ly / r) * U * 0.5;
-              vz = windLocal.z + (lz / r) * U * 0.5;
-            }
-          }
-
-          pastWorldX = (wx - body.cx) - body.halfChordWorld;
-
-          // Rotate local velocity to world
-          v.set(vx, vy, vz).applyQuaternion(q);
-          vx = v.x; vy = v.y; vz = v.z;
-        } else {
-          // Airfoil (object at origin)
-          p.set(wx, wy, wz).applyQuaternion(qInv);
-          const lx = p.x, ly = p.y;
-
-          let ux = windLocal.x, uy = windLocal.y, uz = windLocal.z;
-
-          if (lx > -1.1 && lx < 1.1 && Math.abs(ly) < 0.3) {
-            const env = Math.max(0, 1 - (lx * lx) / 1.21);
-            uy += Math.sign(ly || 1) * U * 0.6 * env;
-          }
-
-          const dxV = lx + 0.5;
-          const dyV = ly;
-          const rV2 = dxV * dxV + dyV * dyV + 0.15;
-          const decay = lx > 0.5 ? Math.exp(-(lx - 0.5) / 0.6) : 1;
-          let uV = (-gamma / (2 * Math.PI)) * dyV / rV2 * decay;
-          let vV = (gamma / (2 * Math.PI)) * dxV / rV2 * decay;
-          const magV = uV * uV + vV * vV;
-          if (magV > vMax * vMax) {
-            const s = vMax / Math.sqrt(magV);
-            uV *= s; vV *= s;
-          }
-          ux += uV; uy += vV;
-
-          pastWorldX = lx - 0.5;
-
-          v.set(ux, uy, uz).applyQuaternion(q);
-          vx = v.x; vy = v.y; vz = v.z;
-        }
-
-        // ------------------------- WORLD-SPACE RESTORE -------------------------
-        // pos[i+1] is world-Y. lanes[idx] is the particle's world-Y lane.
-        // The restoring force is applied in world-Y AFTER the quaternion rotate,
-        // so a yawed/pitched body no longer sends particles the wrong way.
-        if (pastWorldX > 0) {
-          const ramp = Math.min(pastWorldX / 1.2, 3.0);
-          const err = lanes[idx] - wy;
-          // Dead-band to avoid micro-jitter near the lane
-          if (Math.abs(err) > 0.02) {
-            vy += err * ramp * U;
-          }
-        }
-
-        // ---- Clamp total velocity so restoring never overshoots ----
-        const vm2 = vx * vx + vy * vy + vz * vz;
-        if (vm2 > vCap * vCap) {
-          const s = vCap / Math.sqrt(vm2);
-          vx *= s; vy *= s; vz *= s;
-        }
-
-        pos[i] += vx * dt;
-        pos[i + 1] += vy * dt;
-        pos[i + 2] += vz * dt;
-      }
+    const particleStates = particleStateRef.current;
+    if (pathMetas.length === 0 || particleStates.length === 0) return;
+    const posAttr = particleData.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const colAttr = particleData.geometry.getAttribute('color') as THREE.BufferAttribute;
+    const positions = posAttr.array as Float32Array;
+    const colors = colAttr.array as Float32Array;
+    const dt = Math.min(delta, 0.05) * Math.max(0.35, speed);
+    const color = new THREE.Color();
+    for (let i = 0; i < particleStates.length; i += 1) {
+      const particle = particleStates[i];
+      const meta = pathMetas[particle.pathIndex];
+      particle.u = (particle.u + dt * particle.rate * 0.17) % 1;
+      const sample = samplePath(meta, particle.u);
+      positions[i * 3] = sample[0];
+      positions[i * 3 + 1] = sample[1];
+      positions[i * 3 + 2] = sample[2];
+      speedColor(sample[3] / maxSpeed, color);
+      colors[i * 3] = color.r;
+      colors[i * 3 + 1] = color.g;
+      colors[i * 3 + 2] = color.b;
     }
-
-    // Reset out-of-bounds (once per frame)
-    for (let i = 0; i < pos.length; i += 3) {
-      const idx = i / 3;
-      const outX = pos[i] > 5 || pos[i] < -5;
-      const outY = pos[i + 1] > 2 || pos[i + 1] < -2;
-      const outZ = pos[i + 2] > zMin + span || pos[i + 2] < zMin;
-      if (outX || outY || outZ) {
-        const newY = (Math.random() - 0.5) * 4;
-        pos[i] = -5;
-        pos[i + 1] = newY;
-        pos[i + 2] = zMin + Math.random() * span;
-        lanes[idx] = newY;
-      }
-    }
-
-    geom.attributes.position.needsUpdate = true;
+    posAttr.needsUpdate = true;
+    colAttr.needsUpdate = true;
   });
 
+  if (paths.length === 0) return null;
+
   return (
-    <points ref={pointsRef}>
-      <bufferGeometry>
-        <bufferAttribute
-          attach="attributes-position"
-          args={[initial, 3]}
+    <group quaternion={bodyQuaternion ?? IDENTITY}>
+      <lineSegments geometry={lineGeometry} frustumCulled={false}>
+        <lineBasicMaterial
+          vertexColors
+          transparent
+          opacity={0.28}
+          depthWrite={false}
         />
-      </bufferGeometry>
-      <pointsMaterial size={0.035} color="#FFFFFF" transparent opacity={0.85} />
-    </points>
+      </lineSegments>
+      <points geometry={particleData.geometry} frustumCulled={false}>
+        <pointsMaterial
+          map={dotTexture ?? undefined}
+          size={0.075}
+          sizeAttenuation
+          vertexColors
+          transparent
+          opacity={0.95}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </points>
+    </group>
   );
 }
