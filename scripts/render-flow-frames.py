@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 import pyvista as pv
+import vtk
 
 
 def pick_level(job_dir: Path) -> Path:
@@ -135,6 +136,65 @@ def add_common(
     plotter.add_text(title, position="upper_left", font_size=12, color=title_color)
 
 
+def trace_streamlines(mesh, body, max_normalized_x: float = 4.5):
+    """Trace 3-D streamlines from the solved level-3 U field and normalize them."""
+    if body is None or int(getattr(body, "n_points", 0)) == 0:
+        return [], [0.0] * 6, 1.0
+    b = [float(v) for v in body.bounds]
+    xmin, xmax, ymin, ymax, zmin, zmax = b
+    dx = max(xmax - xmin, 1e-6)
+    dy = max(ymax - ymin, 1e-6)
+    dz = max(zmax - zmin, 1e-6)
+    seed_x = xmin - 0.45 * dx
+    seed_pts = []
+    for y in np.linspace(ymin - 0.25 * dy, ymax + 0.25 * dy, 7):
+        for z in np.linspace(zmin - 0.1 * dz, zmax + 0.15 * dz, 7):
+            seed_pts.append([seed_x, float(y), float(z)])
+    seed_poly = pv.PolyData(np.asarray(seed_pts, dtype=np.float32))
+    tracer = vtk.vtkStreamTracer()
+    tracer.SetInputData(mesh)
+    tracer.SetInputArrayToProcess(0, 0, 0, vtk.vtkDataObject.FIELD_ASSOCIATION_POINTS, "U")
+    tracer.SetSourceData(seed_poly)
+    tracer.SetMaximumPropagation(1000.0)
+    tracer.SetIntegrationStepUnit(vtk.vtkStreamTracer.LENGTH_UNIT)
+    tracer.SetInitialIntegrationStep(0.0003)
+    tracer.SetMinimumIntegrationStep(0.00005)
+    tracer.SetMaximumIntegrationStep(0.005)
+    tracer.SetIntegratorTypeToRungeKutta45()
+    tracer.SetIntegrationDirectionToForward()
+    tracer.Update()
+    out = pv.wrap(tracer.GetOutput())
+    if out is None or int(out.n_points) == 0:
+        return [], b, 1.0
+    speeds = np.linalg.norm(np.asarray(out.point_data["U"]), axis=1)
+    center = np.array([(xmin + xmax) / 2.0, (ymin + ymax) / 2.0, (zmin + zmax) / 2.0])
+    max_dim = max(dx, dy, dz)
+    scale = 2.5 / max_dim
+    raw_lines = np.asarray(out.lines)
+    paths = []
+    idx = 0
+    while idx < len(raw_lines):
+        n = int(raw_lines[idx])
+        if n < 2:
+            idx += 1
+            continue
+        ids = raw_lines[idx + 1: idx + 1 + n]
+        if len(ids) != n:
+            break
+        pts = (np.asarray(out.points[ids]) - center) * scale
+        sp = np.asarray(speeds[ids])
+        keep = pts[:, 0] <= max_normalized_x
+        if int(keep.sum()) >= 3:
+            pts = pts[keep]
+            sp = sp[keep]
+            paths.append({
+                "points": [[round(float(c), 4) for c in p] for p in pts],
+                "speeds": [round(float(s), 6) for s in sp],
+            })
+        idx += 1 + n
+    return paths, b, scale
+
+
 def camera_on_orbit(plotter: pv.Plotter, center, radius: float, theta: float, elevation: float = 0.35):
     cx, cy, cz = center
     pos = (
@@ -213,6 +273,23 @@ def main() -> int:
         plotter.screenshot(str(out_dir / f"frame_{i:04d}.png"))
 
     plotter.close()
+    streamlines, body_bounds, normalized_scale = trace_streamlines(mesh, body)
+    (out_dir / "streamlines.json").write_text(
+        json.dumps(
+            {
+                "source": f"OpenFOAM simpleFoam {level_dir.name}",
+                "job_id": job_id,
+                "active_time_s": active_time,
+                "u_max_m_s": u_max,
+                "bounds_m": body_bounds,
+                "normalized_scale": normalized_scale,
+                "streamlines": streamlines,
+            },
+            separators=(",", ":"),
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     elapsed = round(time.time() - started, 2)
     summary = {
         "job_id": job_id,
@@ -228,6 +305,8 @@ def main() -> int:
         "U_max_m_s": u_max,
         "p_min_Pa": p_min,
         "p_max_Pa": p_max,
+        "streamlines": len(streamlines),
+        "streamline_points": sum(len(line["points"]) for line in streamlines),
         "frames": frames,
         "elapsed_s": elapsed,
         "output_dir": str(out_dir),

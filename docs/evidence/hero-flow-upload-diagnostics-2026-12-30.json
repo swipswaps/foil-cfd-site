@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-30",
+  "trigger": {
+    "screenshot_loading": "../notes/Screenshot_2026-12-30_11-55-18.png",
+    "screenshot_flow": "../notes/Screenshot_2026-12-30_11-58-05.png",
+    "finding_loading": "Sidebar 3D model upload showed only 'Loading...' with no stage, elapsed time, telemetry, or timeout diagnostics.",
+    "finding_flow": "Hero particle overlay used random square white points instead of coherent streamlines."
+  },
+  "upload_diagnostics": {
+    "files": [
+      "src/components/ModelUploader.tsx",
+      "src/lib/modelLoader.ts",
+      "src/lib/stepLoader.ts",
+      "src/lib/stepWorker.ts",
+      "src/sections/MediaSection.tsx"
+    ],
+    "features": [
+      "drop zone shows current stage, elapsed seconds and filename",
+      "animated progress bar plus aria-live loading status",
+      "collapsible Upload diagnostics list logging [EVENT], [SYSTEM], [ERROR] lines with elapsed time",
+      "STEP worker posts stage messages: worker start, OpenCASCADE WASM load, tessellation, mesh count/triangles",
+      "120 s browser-side timeout with explicit error message",
+      "SketchForge-3D CAD editor noted as optional and not required for STEP preview",
+      "raw error name/message logged verbatim"
+    ],
+    "measured_cube_stp": {
+      "fixture": "tests/fixtures/cube.stp",
+      "bytes": 8247,
+      "stage_times_s": {
+        "file_bytes_read": 0.1,
+        "worker_started": 0.4,
+        "worker_received_and_wasm_load_started": 0.6,
+        "opencascade_ready_and_tessellation_started": 2.5,
+        "tessellation_complete_one_mesh_12_triangles": 6.1,
+        "threejs_geometry_built": 6.4,
+        "normalized_model_ready": 6.4
+      },
+      "final_diagnostic": ".stp loaded for preview; watertightness check supports STL/OBJ exports"
+    },
+    "screenshots": [
+      "docs/evidence/screenshots/step-upload-diagnostics-loading.png",
+      "docs/evidence/screenshots/step-upload-diagnostics.png"
+    ]
+  },
+  "hero_streamlines": {
+    "files": [
+      "src/components/FlowParticles.tsx",
+      "src/lib/flowStreamlines.ts",
+      "src/components/FoilScene.tsx",
+      "public/demo/benchy-flow-streamlines.json"
+    ],
+    "benchy_path": {
+      "source": "OpenFOAM simpleFoam level-3 solved U field",
+      "job_id": "20a4ac9b-e12c-438c-baad-a8283e62dc71",
+      "lines": 49,
+      "points": 1626,
+      "generator": "scripts/render-flow-frames.py via vtkStreamTracer",
+      "render": "line segments coloured by |U| plus soft circular particles advected along the solved streamlines"
+    },
+    "other_models": "Coherent potential-flow streamlines traced around body bounds; documented as illustrative, not measured CFD.",
+    "screenshot": "docs/evidence/screenshots/hero-benchy-openfoam-streamlines.png"
+  },
+  "verification": {
+    "command": "PLAYWRIGHT_BASE_URL=http://127.0.0.1:4482/foil-cfd-site npx playwright test tests/e2e/foil-media.spec.ts --project=desktop-chrome --retries=0 --workers=1",
+    "result": "3 passed (3.0m)",
+    "new_test": "sidebar STEP upload streams diagnostics and 3DBenchy uses solved streamlines",
+    "checks": [
+      "upload-live-status shows Loading cube.stp and stage",
+      "upload-drop shows STEP/OpenCASCADE stage",
+      "upload-diagnostics contains [SYSTEM], [EVENT], SketchForge optional note, OpenCASCADE ready, watertightness note",
+      "3dbenchy.stl switches flow label to OpenFOAM level-3 streamlines",
+      "no upload-error",
+      "all seven media players still loadeddata; STEP media viewer still passes"
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CanvasBoundary } from '../components/CanvasBoundary';
 import { FoilScene } from '../components/FoilScene';
 import type { SceneContent } from '../data/scene';
@@ -119,11 +119,24 @@ function Model3DPlayer() {
   const [content, setContent] = useState<SceneContent>({ kind: 'default', token: 0 });
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState(false);
+  const [loadingDetail, setLoadingDetail] = useState('');
+  const [loadingElapsed, setLoadingElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const contentRef = useRef<SceneContent>(content);
   const loadRef = useRef(0);
   const tokenRef = useRef(1);
   const fileRef = useRef<HTMLInputElement>(null);
+  const loadStartRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!loading) return;
+    const id = window.setInterval(() => {
+      if (loadStartRef.current != null) {
+        setLoadingElapsed((Date.now() - loadStartRef.current) / 1000);
+      }
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [loading]);
 
   const applyContent = (next: SceneContent) => {
     if (contentRef.current.kind === 'model') disposeObject(contentRef.current.object);
@@ -133,11 +146,18 @@ function Model3DPlayer() {
 
   const handleFile = async (file: File) => {
     setError(null);
+    loadStartRef.current = Date.now();
+    setLoadingElapsed(0);
+    setLoadingDetail('reading file');
     setLoading(true);
     setLoadingStep(/\.(step|stp)$/i.test(file.name));
     const loadToken = ++loadRef.current;
     try {
-      const { object, sphere } = await loadModelFile(file);
+      const { object, sphere } = await loadModelFile(file, (progress) => {
+        if (loadToken !== loadRef.current) return;
+        setLoadingDetail(progress.message);
+        setLoadingElapsed(progress.elapsed_ms / 1000);
+      });
       if (loadToken !== loadRef.current) {
         disposeObject(object);
         return;
@@ -158,22 +178,25 @@ function Model3DPlayer() {
       if (loadToken === loadRef.current) {
         setLoading(false);
         setLoadingStep(false);
+        setLoadingDetail('');
+        loadStartRef.current = null;
       }
     }
   };
 
   const reset = () => {
     loadRef.current += 1;
+    loadStartRef.current = null;
     setLoading(false);
     setLoadingStep(false);
+    setLoadingDetail('');
+    setLoadingElapsed(0);
     setError(null);
     applyContent({ kind: 'default', token: ++tokenRef.current });
   };
 
   const status = loading
-    ? loadingStep
-      ? 'Tessellating STEP/STP locally with OpenCASCADE…'
-      : 'Loading 3D file…'
+    ? `${loadingDetail || (loadingStep ? 'Tessellating STEP/STP locally with OpenCASCADE…' : 'Loading 3D file…')} · ${loadingElapsed.toFixed(1)} s`
     : content.kind === 'model'
       ? `${content.filename} · ${formatFileSize(content.filesize)}`
       : 'Sample NACA 16-series airfoil';

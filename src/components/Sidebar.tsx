@@ -175,9 +175,10 @@ export function Sidebar({
           <span className="speed-value">{speed.toFixed(1)}×</span>
         </div>
         <div className="flow-approx">
-          Illustrative potential-flow particles. Rotate the object to change
-          its angle to the wind. For real CFD, run a live solve from
-          Scientific tools.
+          Streamlines and moving particles follow the body. 3DBenchy uses the
+          actual OpenFOAM level-3 solved streamlines; other models use
+          potential-flow streamlines. Rotate the object to change its angle to
+          the wind; for measured field slices, open the 3D Lab.
         </div>
       </div>
 

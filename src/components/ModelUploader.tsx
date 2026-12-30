@@ -1,8 +1,17 @@
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { NACA_PRESETS } from '../data/naca';
 import type { SceneContent } from '../data/scene';
 import { inspectGeometry, type GeometryManifest } from '../lib/geometryInspect';
-import { MODEL_ACCEPT, disposeObject, loadModelFile } from '../lib/modelLoader';
+import { MODEL_ACCEPT, disposeObject, loadModelFile, type ModelLoadProgress } from '../lib/modelLoader';
+import { isBenchyFlowModel } from '../lib/flowStreamlines';
+
+type UploadLabel = 'EVENT' | 'SYSTEM' | 'ERROR';
+
+interface UploadLogLine {
+  label: UploadLabel;
+  elapsed: number;
+  message: string;
+}
 
 interface Props {
   content: SceneContent;
@@ -41,9 +50,32 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
   const [manifest, setManifest] = useState<GeometryManifest | null>(null);
   const [validation, setValidation] = useState<'idle' | 'checking' | 'offline' | 'unsupported' | 'error'>('idle');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [uploadStage, setUploadStage] = useState('');
+  const [uploadFileName, setUploadFileName] = useState('');
+  const [uploadElapsed, setUploadElapsed] = useState(0);
+  const [uploadLog, setUploadLog] = useState<UploadLogLine[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const tokenRef = useRef(1);
   const validationRef = useRef(0);
+  const uploadStartRef = useRef<number | null>(null);
+  const benchyFlow = content.kind === 'model' && isBenchyFlowModel(content.filename, content.sphere);
+
+  const pushLog = (label: UploadLabel, message: string) => {
+    const elapsed = uploadStartRef.current != null
+      ? (Date.now() - uploadStartRef.current) / 1000
+      : 0;
+    setUploadLog((prev) => [...prev.slice(-11), { label, elapsed, message }]);
+  };
+
+  useEffect(() => {
+    if (!loading) return;
+    const id = window.setInterval(() => {
+      if (uploadStartRef.current != null) {
+        setUploadElapsed((Date.now() - uploadStartRef.current) / 1000);
+      }
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [loading]);
 
   const nextToken = () => ++tokenRef.current;
 
@@ -58,6 +90,9 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
     setManifest(null);
     setValidation('idle');
     setValidationError(null);
+    setUploadLog([]);
+    setUploadStage('');
+    setUploadFileName('');
     if (content.kind === 'model') disposeObject(content.object);
     onChange({ kind: 'naca', code: c, token: nextToken() });
   };
@@ -67,10 +102,30 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
     setManifest(null);
     setValidation('idle');
     setValidationError(null);
+    setUploadLog([]);
+    setUploadFileName(file.name);
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    uploadStartRef.current = Date.now();
+    setUploadElapsed(0);
+    setUploadStage('reading file');
     setLoading(true);
     const validationToken = ++validationRef.current;
+    pushLog('EVENT', `selected ${file.name} (${formatFileSize(file.size)}, .${ext || 'unknown'}); starting browser preview`);
+    pushLog(
+      'SYSTEM',
+      `STEP preview uses local OpenCASCADE WebAssembly; SketchForge-3D CAD editor is optional and not required`,
+    );
+    pushLog(
+      'SYSTEM',
+      `backend=${backendOrigin ? backendOrigin : 'offline (STL/OBJ watertight check will be skipped)'} · Worker=${typeof Worker !== 'undefined' ? 'available' : 'unavailable'}`,
+    );
+    const onProgress = (progress: ModelLoadProgress) => {
+      if (validationToken !== validationRef.current) return;
+      setUploadStage(progress.message);
+      pushLog('EVENT', `${progress.message} (${progress.elapsed_ms} ms)`);
+    };
     try {
-      const { object, sphere } = await loadModelFile(file);
+      const { object, sphere } = await loadModelFile(file, onProgress);
       if (validationToken !== validationRef.current) {
         disposeObject(object);
         return;
@@ -84,44 +139,67 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
         sphere,
         token: nextToken(),
       });
+      pushLog('EVENT', `model ready: radius ${sphere.radius.toFixed(3)} scene units`);
       setLoading(false);
+      setUploadStage('');
 
-      const ext = (file.name.split('.').pop() || '').toLowerCase();
       if (!VALIDATABLE.has(ext)) {
         setValidation('unsupported');
+        pushLog('EVENT', `.${ext} loaded for preview; watertightness check supports STL/OBJ exports`);
       } else if (!backendOrigin) {
         setValidation('offline');
+        pushLog('SYSTEM', 'backend offline; skipped STL/OBJ watertightness inspection');
       } else {
         setValidation('checking');
+        setUploadStage('checking watertightness with backend');
+        pushLog('EVENT', `requesting /api/geometry/inspect for ${file.name}`);
         try {
           const result = await inspectGeometry(file, backendOrigin);
           if (validationToken === validationRef.current) {
             setManifest(result);
             setValidation('idle');
+            pushLog(
+              'EVENT',
+              `watertight=${result.watertight} triangles=${result.triangles} components=${result.components ?? 1} orientation=${result.orientation ?? 'unknown'}`,
+            );
           }
         } catch (e) {
           if (validationToken === validationRef.current) {
-            setValidationError(e instanceof Error ? e.message : 'Geometry check failed');
+            const checkMsg = e instanceof Error ? e.message : 'Geometry check failed';
+            setValidationError(checkMsg);
             setValidation('error');
+            pushLog('ERROR', `geometry check: ${checkMsg}`);
           }
+        } finally {
+          if (validationToken === validationRef.current) setUploadStage('');
         }
       }
     } catch (e) {
+      const msg = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+      pushLog('ERROR', msg);
       if (validationToken === validationRef.current) {
-        const msg = e instanceof Error ? e.message : 'Failed to load file';
-        setError(msg);
+        setError(e instanceof Error ? e.message : 'Failed to load file');
       }
     } finally {
-      if (validationToken === validationRef.current) setLoading(false);
+      if (validationToken === validationRef.current) {
+        setLoading(false);
+        setUploadStage('');
+        uploadStartRef.current = null;
+      }
     }
   };
 
   const reset = () => {
     validationRef.current += 1;
+    uploadStartRef.current = null;
     setError(null);
     setManifest(null);
     setValidation('idle');
     setValidationError(null);
+    setUploadLog([]);
+    setUploadStage('');
+    setUploadFileName('');
+    setUploadElapsed(0);
     if (content.kind === 'model') disposeObject(content.object);
     onChange({ kind: 'default', token: nextToken() });
   };
@@ -207,12 +285,19 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
           onClick={() => !loading && fileRef.current?.click()}
           role="button"
           tabIndex={0}
+          aria-busy={loading}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') fileRef.current?.click();
           }}
         >
           {loading ? (
-            <span className="upload-drop-text">Loading…</span>
+            <>
+              <span className="upload-drop-spinner" aria-hidden="true" />
+              <span className="upload-drop-text">{uploadStage || 'Loading…'}</span>
+              <span className="upload-drop-hint">
+                {uploadElapsed.toFixed(1)} s elapsed{uploadFileName ? ` · ${uploadFileName}` : ''}
+              </span>
+            </>
           ) : (
             <>
               <span className="upload-drop-icon" aria-hidden="true">⬆</span>
@@ -225,12 +310,27 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
             </>
           )}
         </div>
+        {loading && (
+          <>
+            <div
+              className="upload-progress"
+              role="progressbar"
+              aria-label="3D model import progress"
+              aria-valuetext={`${uploadStage} after ${uploadElapsed.toFixed(1)} seconds`}
+            >
+              <span className="upload-progress-bar" />
+            </div>
+            <div className="upload-live-status" role="status" aria-live="polite">
+              Loading {uploadFileName}: {uploadStage || 'starting…'} · {uploadElapsed.toFixed(1)} s
+            </div>
+          </>
+        )}
       </div>
 
       {/* Flow toggle */}
       <div className="sidebar-section">
         <div className="sidebar-section-label">
-          Potential-flow particles
+          Flow streamlines
         </div>
         <label className="toggle-row">
           <input
@@ -239,9 +339,18 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
             onChange={(e) => onFlowChange(e.target.checked)}
           />
           <span className="toggle-label">
-            {flow ? 'On — illustrative particles' : 'Off — model only'}
+            {flow
+              ? benchyFlow
+                ? 'On — OpenFOAM level-3 streamlines'
+                : 'On — potential-flow streamlines'
+              : 'Off — model only'}
           </span>
         </label>
+        <div className="flow-source-note">
+          {benchyFlow
+            ? '3DBenchy: actual OpenFOAM simpleFoam level-3 streamlines from the solved flow field.'
+            : 'Potential-flow streamlines around the body bounds; illustrative, not measured CFD.'}
+        </div>
       </div>
 
       {/* Status */}
@@ -283,6 +392,27 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
       )}
 
       {error && <div className="upload-error">{error}</div>}
+
+      {uploadLog.length > 0 && (
+        <details
+          className="upload-diagnostics"
+          open={loading || !!error || validation === 'checking'}
+        >
+          <summary>
+            Upload diagnostics · {uploadLog.length} message{uploadLog.length === 1 ? '' : 's'}
+            {loading ? ` · ${uploadElapsed.toFixed(1)} s` : ''}
+          </summary>
+          <ol aria-live="polite">
+            {uploadLog.map((line, index) => (
+              <li key={`${index}-${line.label}-${line.message}`} className={`upload-log-${line.label.toLowerCase()}`}>
+                <span className="upload-log-label">[{line.label}]</span>{' '}
+                <span className="upload-log-time">{line.elapsed.toFixed(1)}s</span>{' '}
+                {line.message}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
     </>
   );
 }

@@ -12,7 +12,9 @@
   "U_max_m_s": 0.01148791890591383,
   "p_min_Pa": -5.0067101255990565e-05,
   "p_max_Pa": 5.003662590752356e-05,
+  "streamlines": 49,
+  "streamline_points": 1626,
   "frames": 120,
-  "elapsed_s": 104.28,
+  "elapsed_s": 100.12,
   "output_dir": "/app/jobs/_flow_render/20a4ac9b-e12c-438c-baad-a8283e62dc71"
 }

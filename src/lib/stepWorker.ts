@@ -18,6 +18,11 @@ interface StepWorkerResponse {
   meshes: StepMeshPayload[];
 }
 
+interface StepWorkerProgress {
+  stage: string;
+  message: string;
+}
+
 const STEP_PARAMS = {
   linearUnit: 'millimeter',
   linearDeflectionType: 'bounding_box_ratio',
@@ -27,19 +32,34 @@ const STEP_PARAMS = {
 
 const ctx = globalThis as unknown as {
   onmessage: ((event: MessageEvent<StepRequest>) => void) | null;
-  postMessage: (message: StepWorkerResponse | { error: string }, transfer?: Transferable[]) => void;
+  postMessage: (message: StepWorkerResponse | { error: string } | StepWorkerProgress, transfer?: Transferable[]) => void;
 };
 
 ctx.onmessage = async (event) => {
+  let byteLength = 0;
   try {
+    byteLength = event.data.buffer.byteLength;
+    ctx.postMessage({
+      stage: 'worker',
+      message: `STEP worker received ${(byteLength / 1024).toFixed(1)} KB; loading OpenCASCADE WebAssembly`,
+    });
     const occt = await occtimportjs({
       locateFile: (path: string) => (path.endsWith('.wasm') ? occtWasmUrl : path),
     });
+    ctx.postMessage({
+      stage: 'read',
+      message: `OpenCASCADE WebAssembly ready; tessellating ${(byteLength / 1024).toFixed(1)} KB STEP`,
+    });
     const result = occt.ReadStepFile(new Uint8Array(event.data.buffer), STEP_PARAMS);
     if (!result.success) throw new Error('STEP importer reported failure');
+    ctx.postMessage({
+      stage: 'mesh',
+      message: `OpenCASCADE returned ${result.meshes.length} mesh(es); normalising buffers`,
+    });
 
     const meshes: StepMeshPayload[] = [];
     const transfer: Transferable[] = [];
+    let triangles = 0;
     for (const mesh of result.meshes) {
       const rawPositions = mesh.attributes?.position?.array;
       const rawIndices = mesh.index?.array;
@@ -58,10 +78,16 @@ ctx.onmessage = async (event) => {
         indices,
       });
       transfer.push(positions.buffer, normals.buffer, indices.buffer);
+      triangles += indices.length / 3;
     }
     if (meshes.length === 0) throw new Error('STEP file contains no renderable mesh');
+    ctx.postMessage({
+      stage: 'mesh',
+      message: `STEP tessellation complete: ${meshes.length} mesh(es), ${Math.round(triangles)} triangles`,
+    });
     ctx.postMessage({ success: true, meshes }, transfer);
   } catch (error) {
-    ctx.postMessage({ error: error instanceof Error ? error.message : 'STEP import failed' });
+    const message = error instanceof Error ? error.message : 'STEP import failed';
+    ctx.postMessage({ error: `STEP worker (${(byteLength / 1024).toFixed(1)} KB): ${message}` });
   }
 };
