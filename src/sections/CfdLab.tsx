@@ -41,6 +41,7 @@ interface Props {
   provenance: string;
   datasetUrl: string;
   jobId: string | null;
+  jobKind?: string | null;
   jobStatus: string;
   analysis?: JobAnalysis | null;
   speed: number;
@@ -60,17 +61,29 @@ const FieldSkeleton = ({ label }: { label: string }) => (
 
 export function CfdLab({
   backendOnline, solverAvailable, field, onFieldChange,
-  sceneLabel, cp, cpFromJob, previewJob = false, chartNote, rotationX, rotationY, rotationZ, provenance, datasetUrl, jobId, jobStatus, analysis, speed, onProbe, lastProbe, focusRequest, studyBrief, studyFromUrl = false, studyDismissed = false, onDismissStudy, solverRun = null,
+  sceneLabel, cp, cpFromJob, previewJob = false, chartNote, rotationX, rotationY, rotationZ, provenance, datasetUrl, jobId, jobKind = null, jobStatus, analysis, speed, onProbe, lastProbe, focusRequest, studyBrief, studyFromUrl = false, studyDismissed = false, onDismissStudy, solverRun = null,
 }: Props) {
   const [fields, setFields] = useState<FieldInfo[]>(fallbackFields);
   const [datasetCp, setDatasetCp] = useState<DerivedCp | null>(null);
+  const [datasetMode, setDatasetMode] = useState<'surface' | 'flow'>('surface');
+  const flowUrl = jobId && jobKind === 'geometry-gci' && /\/surface\.vtp$/.test(datasetUrl)
+    ? datasetUrl.replace(/\/surface\.vtp$/, '/flow.vtp')
+    : null;
+  const activeDatasetUrl = datasetMode === 'flow' && flowUrl ? flowUrl : datasetUrl;
   const activeField = resolveField(fields, field);
+  const flowMode = datasetMode === 'flow' && Boolean(flowUrl);
+  const chooseDatasetMode = (mode: 'surface' | 'flow') => {
+    setDatasetMode(mode);
+    if (mode === 'flow' && field !== 'U') onFieldChange('U');
+  };
 
-  const usingSolverCp = Boolean(cpFromJob && datasetCp);
+  const usingSolverCp = Boolean(cpFromJob && datasetCp && !flowMode);
   const effectiveCp = usingSolverCp ? datasetCp : cpFromJob ? undefined : cp;
   const cpData = effectiveCp ?? { upper: SAMPLE_UPPER, lower: SAMPLE_LOWER };
   const summary = summarizeCp(cpData.upper, cpData.lower);
-  const sectionCn = effectiveCp
+  const sectionCn = flowMode
+    ? undefined
+    : effectiveCp
     ? sectionNormalForce(effectiveCp.upper, effectiveCp.lower)
     : chartNote || cpFromJob
     ? undefined
@@ -223,6 +236,32 @@ export function CfdLab({
       {jobId && (
         <div className="cfd-job-status">
           Job {jobId.slice(0, 8)} · {jobStatus}{previewJob ? ' · preview' : ''}
+          {jobKind === 'geometry-gci' ? ' · geometry GCI' : ''}
+        </div>
+      )}
+      {flowUrl && (
+        <div className="cfd-dataset-toggle" role="group" aria-label="3D dataset">
+          <button
+            type="button"
+            className="upload-btn cfd-share-btn"
+            aria-pressed={datasetMode === 'surface'}
+            onClick={() => chooseDatasetMode('surface')}
+          >
+            Solved surface
+          </button>
+          <button
+            type="button"
+            className="upload-btn cfd-share-btn"
+            aria-pressed={datasetMode === 'flow'}
+            onClick={() => chooseDatasetMode('flow')}
+          >
+            Flow field slice
+          </button>
+          <span className="cfd-dataset-note">
+            {datasetMode === 'flow'
+              ? 'Level-3 mid-plane slice · colour = |U| · rotate/zoom and probe U, p, y+'
+              : 'Level-3 body surface · colour by p, |U| or y+'}
+          </span>
         </div>
       )}
       {analysis && (
@@ -249,7 +288,7 @@ export function CfdLab({
         <CfdVtkBoundary>
           <Suspense fallback={<FieldSkeleton label="VTK viewer" />}>
             <CfdVtkViewer
-              datasetUrl={datasetUrl}
+              datasetUrl={activeDatasetUrl}
               field={activeField}
               rotationX={rotationX}
               rotationY={rotationY}
@@ -266,7 +305,13 @@ export function CfdLab({
           </Suspense>
         </CfdVtkBoundary>
         <div className="cfd-chart-cell">
-          {chartNote ? (
+          {flowMode ? (
+            <div className="cfd-chart-note">
+              Flow-field slice: colour by |U|, y+ or p, toggle Velocity vectors, drag to rotate,
+              use +/− to zoom, and click the slice to probe. The chordwise Cp chart applies to the
+              solved surface — switch back to Solved surface to inspect it.
+            </div>
+          ) : chartNote ? (
             <div className="cfd-chart-note">{chartNote}</div>
           ) : effectiveCp ? (
             <Suspense fallback={<FieldSkeleton label="Cp chart" />}>
@@ -287,7 +332,7 @@ export function CfdLab({
               />
             </Suspense>
           )}
-          {!chartNote && (
+          {!flowMode && !chartNote && (
             <>
               <p className="cfd-chart-source">{sourceText[cpSource]}</p>
               <p className="cfd-chart-summary">

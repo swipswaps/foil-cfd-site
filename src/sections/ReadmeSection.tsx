@@ -354,6 +354,33 @@ function renderList(
   return { node, next: index };
 }
 
+function renderVideoTag(line: string, ctx: RenderContext, key: string): ReactNode | null {
+  if (!/^\s*<video\b/i.test(line)) return null;
+  const srcMatch = line.match(/\bsrc=["']([^"']+)["']/i);
+  if (!srcMatch) return null;
+  const posterMatch = line.match(/\bposter=["']([^"']+)["']/i);
+  const titleMatch = line.match(/\b(?:title|aria-label)=["']([^"']+)["']/i);
+  const src = resolveUrl(srcMatch[1], ctx, 'image');
+  const poster = posterMatch ? resolveUrl(posterMatch[1], ctx, 'image') : undefined;
+  const title = titleMatch?.[1];
+  return (
+    <figure key={key} className="readme-video-figure">
+      <video
+        controls
+        muted={/\bmuted\b/i.test(line)}
+        playsInline
+        loop={/\bloop\b/i.test(line)}
+        preload="metadata"
+        poster={poster}
+        aria-label={title || 'README video'}
+      >
+        <source src={src} type="video/mp4" />
+      </video>
+      {title && <figcaption className="readme-video-caption">{title}</figcaption>}
+    </figure>
+  );
+}
+
 function isBlockStart(lines: string[], index: number): boolean {
   const line = lines[index];
   return (
@@ -362,6 +389,7 @@ function isBlockStart(lines: string[], index: number): boolean {
     /^\s*([-*_])\s*(\1\s*){2,}$/.test(line) ||
     isTableStart(lines, index) ||
     /^\s*>\s?/.test(line) ||
+    /^\s*<video\b/i.test(line) ||
     LIST_ITEM_RE.test(line) ||
     /^( {4}|\t)/.test(line)
   );
@@ -389,6 +417,13 @@ function renderBlocks(lines: string[], ctx: RenderContext, keyPrefix = 'readme')
       }
       if (index < lines.length) index += 1;
       out.push(<CodeBlock key={`${keyPrefix}-code-${key++}`} code={code.join('\n')} language={language} />);
+      continue;
+    }
+
+    const video = renderVideoTag(line, ctx, `${keyPrefix}-video-${key++}`);
+    if (video) {
+      out.push(video);
+      index += 1;
       continue;
     }
 

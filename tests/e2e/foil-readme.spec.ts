@@ -38,6 +38,9 @@ test.describe('synced README and one-command quick start', () => {
     await expect(page.locator('#readme .readme-toc a[href="#readme-how-we-got-here"]')).toBeVisible();
 
     await expect(body.locator('a[href*="/media/foil-cfd-3dbenchy-e2e.mp4"]').first()).toBeVisible();
+    await expect(body.locator('a[href*="/media/foil-cfd-3dbenchy-flow.mp4"]').first()).toBeVisible();
+    await expect(body).toContainText('Solved flow-field visualisation (3DBenchy level 3)');
+    expect(await body.locator('figure.readme-video-figure video').count()).toBeGreaterThanOrEqual(2);
     expect(await body.locator('img.readme-img').count()).toBeGreaterThan(20);
     expect(await body.locator('table.readme-table').count()).toBeGreaterThan(5);
     expect(await body.locator('button.copy-btn').count()).toBeGreaterThan(10);

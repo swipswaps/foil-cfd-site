@@ -8,12 +8,31 @@ const MEDIA = `${import.meta.env.BASE_URL}media/`;
 
 const VIDEOS = [
   {
+    id: 'benchy-flow',
+    title: '3DBenchy solved flow field (level 3)',
+    meta: 'OpenFOAM level-3 · y=0 slice · rotating view · H.264 MP4',
+    note: 'Actual solver output: velocity magnitude |U| on the mid-plane and 3DBenchy body, rendered from /api/jobs/<id>/flow.vtp with PyVista under Xvfb.',
+    src: `${MEDIA}foil-cfd-3dbenchy-flow.mp4`,
+    poster: `${MEDIA}foil-cfd-3dbenchy-flow.png`,
+    muted: true,
+  },
+  {
+    id: 'benchy-flow-viewer',
+    title: 'In-browser flow lab · 3DBenchy level 3',
+    meta: 'Chrome walkthrough · rotate/zoom/probe · H.264 MP4',
+    note: 'Loads the completed GCI job in the 3D Lab, switches to Flow field slice, toggles velocity vectors, rotates, zooms and probes the solved fields.',
+    src: `${MEDIA}foil-cfd-3dbenchy-flow-viewer.mp4`,
+    poster: `${MEDIA}foil-cfd-3dbenchy-flow-viewer.png`,
+    muted: true,
+  },
+  {
     id: 'benchy',
-    title: '3DBenchy arbitrary STL → 3D GCI',
+    title: '3DBenchy arbitrary STL → 3D GCI (process)',
     meta: '27.6 min OpenFOAM GCI run · 6 screenshots · MP4',
-    note: 'Upload, watertight validation, three nested snappyHexMesh levels, simpleFoam, and result gates.',
+    note: 'Process recording: upload, watertight validation, three nested snappyHexMesh levels, simpleFoam, and result gates. See the flow-field clips above for the solved velocity field.',
     src: `${MEDIA}foil-cfd-3dbenchy-e2e.mp4`,
     poster: `${MEDIA}foil-cfd-3dbenchy-e2e.png`,
+    muted: true,
   },
   {
     id: 'ux-audit',
@@ -48,6 +67,47 @@ const VIDEOS = [
     poster: `${MEDIA}foil-cfd-demo-guide.png`,
   },
 ];
+
+function MediaVideo({ video }: { video: (typeof VIDEOS)[number] }) {
+  const [playing, setPlaying] = useState(false);
+  const ref = useRef<HTMLVideoElement>(null);
+  const play = () => {
+    const el = ref.current;
+    if (!el) return;
+    void el.play().catch(() => {});
+  };
+  return (
+    <div className="media-video-wrap">
+      <video
+        ref={ref}
+        className="media-video"
+        controls
+        muted={video.muted}
+        playsInline
+        preload="metadata"
+        poster={video.poster}
+        aria-label={video.title}
+        data-video-id={video.id}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+      >
+        <source src={video.src} type="video/mp4" />
+        Your browser cannot play this MP4 inline. Use the download link below.
+      </video>
+      {!playing && (
+        <button
+          type="button"
+          className="media-video-play"
+          onClick={play}
+          aria-label={`Play ${video.title}`}
+        >
+          ▶ Play
+        </button>
+      )}
+    </div>
+  );
+}
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -188,24 +248,15 @@ export function MediaSection() {
         <h2 id="media-title" className="media-title">Demos &amp; 3D files</h2>
         <p className="media-intro">
           Native in-page video players for every recorded walkthrough, plus a local 3D file viewer.
-          The 3DBenchy clip is the full upload → validation → 3-level GCI → result run.
+          The 3DBenchy set covers the full upload → validation → 3-level GCI workflow, the actual
+          level-3 velocity-field slice, and the in-browser 3D Lab flow viewer.
         </p>
       </header>
 
       <div className="media-grid">
         {VIDEOS.map((video) => (
           <article key={video.id} className="media-card">
-            <video
-              className="media-video"
-              controls
-              playsInline
-              preload="none"
-              poster={video.poster}
-              aria-label={video.title}
-            >
-              <source src={video.src} type="video/mp4" />
-              Your browser cannot play this MP4 inline. Use the download link below.
-            </video>
+            <MediaVideo video={video} />
             <div className="media-card-body">
               <h3>{video.title}</h3>
               <p className="media-meta">{video.meta}</p>

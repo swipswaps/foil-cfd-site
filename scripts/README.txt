@@ -92,8 +92,32 @@ record-benchy-e2e.sh
     public/media/foil-cfd-3dbenchy-e2e.mp4 (H.264 Baseline, 5 fps) plus poster,
     and always stops its preview (existing evidence kept on failure). Env:
     FOIL_API, PLAYWRIGHT_BASE_URL, BENCHY_E2E_PORT, PLAYWRIGHT_CHROME_PATH.
-    Verified 2026-12-29: 1 passed (20.7 m), 6 screenshots, 736.2 s MP4;
+    Verified 2026-12-29: 1 passed (27.9 m), 6 screenshots, 770.0 s MP4;
     auto-preview + cleanup smoke-tested with a forced browser launch failure.
+
+render-flow-frames.py
+    PyVista offscreen renderer run inside the OpenFOAM backend container under
+    xvfb-run. Reads the completed job's finest level(-3) OpenFOAM case, extracts
+    the mid-plane y=0 velocity/pressure slice and body patch, writes rotated
+    frames plus 3D/side/pressure stills, and emits summary.json.
+
+render-flow-evidence.sh
+    One-command flow-field evidence render. Checks backend health and container
+    xvfb/ffmpeg deps, runs render-flow-frames.py under Xvfb, encodes the 120
+    frames to public/media/foil-cfd-3dbenchy-flow.mp4 (H.264 Baseline, 12 fps,
+    10 s), copies stills to docs/evidence/screenshots/benchy-flow-*.png and
+    summary to docs/evidence/flow-field-3dbenchy.json, verifies decode rc=0,
+    and cleans its render directory. Usage: bash scripts/render-flow-evidence.sh
+    [JOB_ID]  (default: recorded 3DBenchy job 20a4ac9b...). Env: FLOW_FRAMES.
+
+record-flow-viewer.sh
+    Real-Chrome walkthrough of the solved GCI flow viewer using the local
+    backend: loads /?job=<id>#cfd, switches Solved surface -> Flow field slice,
+    toggles velocity vectors, rotates/zooms, probes, switches to pressure, saves
+    screenshots and encodes the WebM to
+    public/media/foil-cfd-3dbenchy-flow-viewer.mp4 (H.264 Baseline) plus poster.
+    Usage: bash scripts/record-flow-viewer.sh [JOB_ID]. Env: FOIL_API,
+    PLAYWRIGHT_BASE_URL, FLOW_VIEWER_PORT, FLOW_JOB_ID.
 
 gci-finite-wing-e2e.sh
     Thin wrapper for finite_wing_gci_e2e.py: deterministic graded half-wing

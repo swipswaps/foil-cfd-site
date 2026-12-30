@@ -189,6 +189,18 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
     }
     const n = data.getNumberOfPoints();
     const pts = data.getPoints().getData();
+    let minX = Infinity; let maxX = -Infinity;
+    let minY = Infinity; let maxY = -Infinity;
+    let minZ = Infinity; let maxZ = -Infinity;
+    for (let i = 0; i < n; i += 1) {
+      const x = Number(pts[i * 3]);
+      const y = Number(pts[i * 3 + 1]);
+      const z = Number(pts[i * 3 + 2]);
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    const extent = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1e-6);
     const stride = Math.max(1, Math.floor(n / 120));
     const sampled: number[] = [];
     let maxU = 0;
@@ -204,7 +216,7 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
       render();
       return;
     }
-    const len = 0.16;
+    const len = Math.max(extent * 0.045, 1e-4);
     const back = len * 0.35;
     const wing = len * 0.18;
     const verts = new Float32Array(sampled.length * 12);
@@ -890,9 +902,9 @@ export function CfdVtkViewer({ datasetUrl, field, rotationX, rotationY, rotation
         </div>
         {legend && (
           <div className="cfd-vtk-legend">
-            <span>{legend.lo.toFixed(2)}</span>
+            <span>{Math.abs(legend.lo) > 0 && Math.abs(legend.lo) < 0.01 ? legend.lo.toExponential(2) : legend.lo.toFixed(3)}</span>
             <span className="cfd-vtk-legend-bar" aria-hidden="true" />
-            <span>{legend.hi.toFixed(2)}</span>
+            <span>{Math.abs(legend.hi) > 0 && Math.abs(legend.hi) < 0.01 ? legend.hi.toExponential(2) : legend.hi.toFixed(3)}</span>
             <span className="cfd-vtk-legend-name">
               {legend.name === 'Umag' ? '|U|' : legend.name.toUpperCase()}
             </span>

@@ -16,7 +16,7 @@ endsolid cube
 `;
 
 test.describe('in-app media players and 3D file viewer', () => {
-  test('five video players are exposed and a local STL renders in the 3D player', async ({ page, request }) => {
+  test('seven video players are exposed and a local STL renders in the 3D player', async ({ page, request }) => {
     test.setTimeout(180_000);
     await page.goto(HOME, { waitUntil: 'load' });
 
@@ -24,10 +24,10 @@ test.describe('in-app media players and 3D file viewer', () => {
     await expect(page.getByRole('heading', { name: 'Demos & 3D files', exact: true })).toBeVisible();
 
     const videos = page.locator('#media video');
-    await expect(videos).toHaveCount(5);
+    await expect(videos).toHaveCount(7);
 
     const srcs: string[] = [];
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 7; i += 1) {
       const video = videos.nth(i);
       await expect(video).toHaveAttribute('controls', '');
       const src = await video.locator('source').getAttribute('src');
@@ -36,8 +36,26 @@ test.describe('in-app media players and 3D file viewer', () => {
     }
 
     expect(srcs.some((src) => src.endsWith('/media/foil-cfd-3dbenchy-e2e.mp4'))).toBeTruthy();
+    expect(srcs.some((src) => src.endsWith('/media/foil-cfd-3dbenchy-flow.mp4'))).toBeTruthy();
+    expect(srcs.some((src) => src.endsWith('/media/foil-cfd-3dbenchy-flow-viewer.mp4'))).toBeTruthy();
     expect(srcs.some((src) => src.endsWith('/media/foil-cfd-ux-audit.mp4'))).toBeTruthy();
     expect(srcs.some((src) => src.endsWith('/media/foil-cfd-study-walkthrough.mp4'))).toBeTruthy();
+
+    const benchy = page.locator('#media video[data-video-id="benchy"]');
+    expect(await benchy.evaluate((video: HTMLVideoElement) => video.muted)).toBe(true);
+    await benchy.scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: /Play 3DBenchy arbitrary STL/ }).click();
+    await expect.poll(
+      () => benchy.evaluate((video: HTMLVideoElement) => !video.paused),
+      { timeout: 15_000 },
+    ).toBe(true);
+    await benchy.focus();
+    await page.keyboard.press('Space');
+    await expect.poll(
+      () => benchy.evaluate((video: HTMLVideoElement) => video.paused),
+      { timeout: 15_000 },
+    ).toBe(true);
+    await expect(page.getByRole('button', { name: /Play 3DBenchy arbitrary STL/ })).toBeVisible();
 
     for (const src of srcs) {
       const response = await request.get(new URL(src, BASE + '/').toString());
