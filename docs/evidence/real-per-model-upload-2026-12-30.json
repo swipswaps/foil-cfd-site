@@ -1,0 +1,61 @@
+{
+  "recorded": "2026-12-30",
+  "repo_base_commit": "e94223767a94415d5a07bd2de2c40b690013b2fa",
+  "purpose": "Real-backend per-model solved-streamline upload proof (no Playwright route mocks).",
+  "fixture": {
+    "path": "/tmp/foil-backend-host-exh/fixtures/3dbenchy.stl",
+    "bytes": 11255384,
+    "sha256": "3cde89693c5a12734646fcac77edfe5c68f866ae1ae4ba73bab846b4cc218a16"
+  },
+  "system_under_test": {
+    "base_url": "http://127.0.0.1:4482/foil-cfd-site",
+    "same_origin_proxy": "scripts/serve_local.py --api http://127.0.0.1:8002",
+    "backend": "OpenFOAM/PyVista, solver_available=true"
+  },
+  "commands": {
+    "script": "FOIL_BENCHY_STL=/tmp/foil-backend-host-exh/fixtures/3dbenchy.stl node scripts/verify-real-upload.mjs",
+    "playwright": "FOIL_BENCHY_STL=/tmp/foil-backend-host-exh/fixtures/3dbenchy.stl PLAYWRIGHT_BASE_URL=http://127.0.0.1:4482/foil-cfd-site npx playwright test tests/e2e/foil-real-upload.spec.ts --project=desktop-chrome --retries=0 --workers=1"
+  },
+  "measured": {
+    "script_elapsed_s": 111.95,
+    "script_exit": 0,
+    "playwright_result": "1 passed (1.8m)",
+    "backend_badge": "Live solver ready",
+    "flow_match": {
+      "url": "/api/flow-match?sha256=3cde89693c5a12734646fcac77edfe5c68f866ae1ae4ba73bab846b4cc218a16",
+      "status": 200,
+      "matched": true,
+      "job_id": "20a4ac9b-e12c-438c-baad-a8283e62dc71"
+    },
+    "streamlines": {
+      "url": "/api/jobs/20a4ac9b-e12c-438c-baad-a8283e62dc71/streamlines.json",
+      "status": 200,
+      "bytes": 54504
+    },
+    "ui": {
+      "flow_source_note": "Per-model solved OpenFOAM streamlines from job 20a4ac9b-e12c-438c-baad-a8283e62dc71 (3dbenchy.stl); matched by STL/OBJ SHA-256.",
+      "flow_toggle_label": "On — solved streamlines · job 20a4ac9b",
+      "transcript_matched": true
+    },
+    "stage_timings_s": {
+      "goto": 2.79,
+      "backend_badge": 11.59,
+      "flow_match_response": 26.80,
+      "upload_status": 42.54,
+      "flow_source_note": 57.86,
+      "streamlines_response": 63.48,
+      "toggle_label": 85.18,
+      "transcript": 90.80,
+      "done": 111.95
+    }
+  },
+  "artifacts": {
+    "screenshot": "docs/evidence/screenshots/real-upload-3dbenchy.png",
+    "script": "scripts/verify-real-upload.mjs",
+    "playwright_spec": "tests/e2e/foil-real-upload.spec.ts"
+  },
+  "notes": [
+    "The 11.25 MB 3DBenchy STL takes ~1-2 minutes in headless Chrome with software WebGL; stage logs prevent the run looking silent while Playwright waits.",
+    "The durable e2e test tests/e2e/foil-real-upload.spec.ts skips unless FOIL_BENCHY_STL is set, so CI remains offline-deterministic."
+  ]
+}
