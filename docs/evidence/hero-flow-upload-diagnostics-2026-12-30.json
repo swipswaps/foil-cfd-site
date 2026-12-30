@@ -15,9 +15,11 @@
       "src/sections/MediaSection.tsx"
     ],
     "features": [
-      "drop zone shows current stage, elapsed seconds and filename",
-      "animated progress bar plus aria-live loading status",
-      "collapsible Upload diagnostics list logging [EVENT], [SYSTEM], [ERROR] lines with elapsed time",
+      "drop zone shows Loading <filename>, percent, elapsed seconds and ETA only (no duplicated stage line)",
+      "single visible 'What's really happening' panel directly under the drop zone with current stage + percent + elapsed + ETA",
+      "visible scrollable verbatim [EVENT] / [SYSTEM] / [ERROR] transcript with elapsed times",
+      "size/stage-based ETA estimate (for STEP: 4 + max(2, KB * 0.02) s; for other formats: 2 + max(1, KB * 0.002) s)",
+      "determinate progress bar with aria-valuenow/valuetext tied to stage and ETA estimate",
       "STEP worker posts stage messages: worker start, OpenCASCADE WASM load, tessellation, mesh count/triangles",
       "120 s browser-side timeout with explicit error message",
       "SketchForge-3D CAD editor noted as optional and not required for STEP preview",
@@ -47,6 +49,7 @@
       "src/components/FlowParticles.tsx",
       "src/lib/flowStreamlines.ts",
       "src/components/FoilScene.tsx",
+      "src/data/scene.ts",
       "public/demo/benchy-flow-streamlines.json"
     ],
     "benchy_path": {
@@ -54,21 +57,41 @@
       "job_id": "20a4ac9b-e12c-438c-baad-a8283e62dc71",
       "lines": 49,
       "points": 1626,
-      "generator": "scripts/render-flow-frames.py via vtkStreamTracer",
+      "generator": "scripts/render-flow-frames.py / backend cfd_analysis.export_streamlines via vtkStreamTracer",
       "render": "line segments coloured by |U| plus soft circular particles advected along the solved streamlines"
     },
-    "other_models": "Coherent potential-flow streamlines traced around body bounds; documented as illustrative, not measured CFD.",
+    "per_model_solved_streamlines": {
+      "backend_endpoints": [
+        "GET /api/jobs/{job_id}/streamlines.json",
+        "GET /api/flow-match?sha256=<sha256>"
+      ],
+      "match_key": "SHA-256 of uploaded STL/OBJ plus latest completed solved job with matching source.sha256",
+      "browser_flow": "ModelUploader hashes STL/OBJ with SubtleCrypto, queries /api/flow-match (no-match returns HTTP 200 matched=false, never a console-error 404), and stores flowUrl/flowJobId/flowSource on the SceneContent model when matched; FlowParticles loads the per-model streamlines JSON.",
+      "matched_label": "On — solved streamlines · job <first 8>",
+      "unmatched_fallback": "Potential-flow streamlines around body bounds, labelled illustrative; NACA/default use the same labelled potential-flow path.",
+      "verified_match": {
+        "source_sha256": "3cde89693c5a12734646fcac77edfe5c68f866ae1ae4ba73bab846b4cc218a16",
+        "job_id": "20a4ac9b-e12c-438c-baad-a8283e62dc71",
+        "streamlines_bytes": 54533,
+        "api_test": "GET /api/flow-match returned 200 with job_id + streamlines_url; GET /streamlines.json returned 200"
+      }
+    },
     "screenshot": "docs/evidence/screenshots/hero-benchy-openfoam-streamlines.png"
   },
   "verification": {
-    "command": "PLAYWRIGHT_BASE_URL=http://127.0.0.1:4482/foil-cfd-site npx playwright test tests/e2e/foil-media.spec.ts --project=desktop-chrome --retries=0 --workers=1",
-    "result": "3 passed (3.0m)",
-    "new_test": "sidebar STEP upload streams diagnostics and 3DBenchy uses solved streamlines",
+    "command": "PLAYWRIGHT_BASE_URL=http://127.0.0.1:4482/foil-cfd-site npx playwright test tests/e2e/foil-media.spec.ts tests/e2e/foil-readme.spec.ts --project=desktop-chrome --retries=0 --workers=1",
+    "result": "foil-media 4 passed (3.5m); media + README 5 passed (5.2m)",
+    "new_tests": [
+      "sidebar STEP upload streams diagnostics and 3DBenchy uses solved streamlines",
+      "matched solved job loads per-model hero streamlines"
+    ],
     "checks": [
-      "upload-live-status shows Loading cube.stp and stage",
-      "upload-drop shows STEP/OpenCASCADE stage",
+      "upload-drop shows Loading cube.stp with ETA and determinate progress aria-valuenow",
+      "What's really happening panel visible directly under drop zone with stage, percent/elapsed/ETA and verbatim [SYSTEM]/[EVENT] lines",
+      "duplicate upload-live-status element absent",
       "upload-diagnostics contains [SYSTEM], [EVENT], SketchForge optional note, OpenCASCADE ready, watertightness note",
       "3dbenchy.stl switches flow label to OpenFOAM level-3 streamlines",
+      "matched STL triggers /api/flow-match and streamlines.json, label switches to solved streamlines · job 20a4ac9b",
       "no upload-error",
       "all seven media players still loadeddata; STEP media viewer still passes"
     ]

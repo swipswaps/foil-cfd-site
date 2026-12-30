@@ -1082,24 +1082,54 @@ a { color: inherit; }
   background: #0B2035;
   overflow: hidden;
 }
-.upload-progress-bar {
+.upload-progress-fill {
   display: block;
-  width: 36%;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #0EA5E9, #7DD3FC, #0EA5E9);
-  animation: upload-slide 1.15s ease-in-out infinite;
+  background: linear-gradient(90deg, #0EA5E9, #7DD3FC);
+  transition: width 0.25s ease;
 }
-@keyframes upload-slide {
-  0% { transform: translateX(-120%); }
-  100% { transform: translateX(300%); }
+.upload-what {
+  margin-top: 0.45rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #1E4A63;
+  border-radius: 6px;
+  background: #06121A;
+  font-size: 0.64rem;
+  color: #9CC7DD;
 }
-.upload-live-status {
-  margin-top: 0.35rem;
-  font-size: 0.68rem;
-  line-height: 1.35;
+.upload-what-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.upload-what-title {
+  color: #7DD3FC;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.upload-what-timing {
   color: #93C5FD;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+}
+.upload-what-stage {
+  margin-top: 0.25rem;
+  color: #E2F4FF;
+  line-height: 1.4;
   word-break: break-word;
+}
+.upload-what-log {
+  display: grid;
+  gap: 0.22rem;
+  max-height: 150px;
+  margin: 0.35rem 0 0;
+  padding-left: 1rem;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 1.4;
 }
 .upload-diagnostics {
   margin-top: 0.45rem;

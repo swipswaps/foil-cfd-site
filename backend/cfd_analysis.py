@@ -4,6 +4,7 @@ from pathlib import Path
 import math
 import numpy as np
 import pyvista as pv
+import vtk
 
 from forces_reader import summarize_force_coefficients, summarize_forces
 
@@ -288,3 +289,90 @@ def export_flow_field(case_dir: Path, output_vtp: Path) -> Path:
         plane = plane.extract_surface()
     plane.save(str(output_vtp), binary=False)
     return output_vtp
+
+
+def export_streamlines(case_dir: Path, max_normalized_x: float = 4.5) -> dict:
+    """Trace 3-D streamlines from the solved U field and normalise to model space."""
+    dataset = _read_case_data(case_dir)
+    mesh = _internal_block(dataset)
+    if mesh is None or int(getattr(mesh, "n_points", 0)) == 0:
+        raise ValueError("no solved mesh available for streamline extraction")
+    if "U" not in mesh.point_data and "U" in mesh.cell_data:
+        mesh = mesh.cell_data_to_point_data()
+    if "U" not in mesh.point_data:
+        raise ValueError("solved mesh has no U field")
+    body = _preferred_patch(dataset)
+    bounds = [float(v) for v in (body.bounds if body is not None else mesh.bounds)]
+    xmin, xmax, ymin, ymax, zmin, zmax = bounds
+    dx = max(xmax - xmin, 1e-6)
+    dy = max(ymax - ymin, 1e-6)
+    dz = max(zmax - zmin, 1e-6)
+    seed_x = xmin - 0.45 * dx
+    seed_pts = []
+    for y in np.linspace(ymin - 0.25 * dy, ymax + 0.25 * dy, 7):
+        for z in np.linspace(zmin - 0.1 * dz, zmax + 0.15 * dz, 7):
+            seed_pts.append([seed_x, float(y), float(z)])
+    seed_poly = pv.PolyData(np.asarray(seed_pts, dtype=np.float32))
+    tracer = vtk.vtkStreamTracer()
+    tracer.SetInputData(mesh)
+    tracer.SetInputArrayToProcess(0, 0, 0, vtk.vtkDataObject.FIELD_ASSOCIATION_POINTS, "U")
+    tracer.SetSourceData(seed_poly)
+    tracer.SetMaximumPropagation(1000.0)
+    tracer.SetIntegrationStepUnit(vtk.vtkStreamTracer.LENGTH_UNIT)
+    tracer.SetInitialIntegrationStep(0.0003)
+    tracer.SetMinimumIntegrationStep(0.00005)
+    tracer.SetMaximumIntegrationStep(0.005)
+    tracer.SetIntegratorTypeToRungeKutta45()
+    tracer.SetIntegrationDirectionToForward()
+    tracer.Update()
+    out = pv.wrap(tracer.GetOutput())
+    if out is None or int(getattr(out, "n_points", 0)) == 0:
+        raise ValueError("streamline tracer returned no points")
+    speeds = np.linalg.norm(np.asarray(out.point_data["U"]), axis=1)
+    center = np.array([(xmin + xmax) / 2.0, (ymin + ymax) / 2.0, (zmin + zmax) / 2.0])
+    max_dim = max(dx, dy, dz)
+    scale = 2.5 / max_dim
+    raw_lines = np.asarray(out.lines)
+    streamlines = []
+    idx = 0
+    while idx < len(raw_lines):
+        n = int(raw_lines[idx])
+        if n < 2:
+            idx += 1
+            continue
+        ids = raw_lines[idx + 1: idx + 1 + n]
+        if len(ids) != n:
+            break
+        pts = (np.asarray(out.points[ids]) - center) * scale
+        sp = np.asarray(speeds[ids])
+        keep = pts[:, 0] <= max_normalized_x
+        if int(keep.sum()) >= 3:
+            pts = pts[keep]
+            sp = sp[keep]
+            streamlines.append({
+                "points": [[round(float(c), 4) for c in p] for p in pts],
+                "speeds": [round(float(s), 6) for s in sp],
+            })
+        idx += 1 + n
+    if not streamlines:
+        raise ValueError("no streamlines survived extraction")
+    target = _resolve_case_dir(case_dir)
+    return {
+        "source": f"OpenFOAM solved {target.name}",
+        "active_time_s": _latest_numeric_time(target),
+        "u_max_m_s": float(speeds.max()) if speeds.size else 0.0,
+        "bounds_m": bounds,
+        "normalized_scale": scale,
+        "streamlines": streamlines,
+    }
+
+
+def _latest_numeric_time(case_dir: Path) -> float | None:
+    values: list[float] = []
+    for child in case_dir.iterdir():
+        if child.is_dir():
+            try:
+                values.append(float(child.name))
+            except ValueError:
+                continue
+    return max(values) if values else None

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { FlowSphere } from '../data/scene';
+import { backendFetch } from './backendFetch';
 
 export interface FlowStreamline {
   points: Array<[number, number, number]>;
@@ -9,24 +10,27 @@ export interface FlowStreamline {
 export interface FlowFieldData {
   source?: string;
   job_id?: string;
-  active_time_s?: number;
+  active_time_s?: number | null;
   u_max_m_s?: number;
+  source_filename?: string | null;
+  source_sha256?: string | null;
   streamlines: FlowStreamline[];
 }
 
-const BENCHY_FLOW_URL = `${import.meta.env.BASE_URL}demo/benchy-flow-streamlines.json`;
-let benchyFlowPromise: Promise<FlowFieldData | null> | null = null;
+export const BENCHY_FLOW_URL = `${import.meta.env.BASE_URL}demo/benchy-flow-streamlines.json`;
+const flowCache = new Map<string, Promise<FlowFieldData | null>>();
 
-export function loadBenchyFlowField(): Promise<FlowFieldData | null> {
-  if (!benchyFlowPromise) {
-    benchyFlowPromise = fetch(BENCHY_FLOW_URL, { cache: 'force-cache' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: FlowFieldData | null) =>
-        data && Array.isArray(data.streamlines) && data.streamlines.length > 0 ? data : null,
-      )
-      .catch(() => null);
-  }
-  return benchyFlowPromise;
+export function loadFlowField(url: string): Promise<FlowFieldData | null> {
+  const existing = flowCache.get(url);
+  if (existing) return existing;
+  const pending = backendFetch(url, { cache: 'force-cache' })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data: FlowFieldData | null) =>
+      data && Array.isArray(data.streamlines) && data.streamlines.length > 0 ? data : null,
+    )
+    .catch(() => null);
+  flowCache.set(url, pending);
+  return pending;
 }
 
 export function isBenchyFlowModel(
@@ -182,10 +186,12 @@ export function buildPotentialStreamlines(opts: PotentialOptions): FlowStreamlin
 
   const paths: FlowStreamline[] = [];
   if (opts.mode === 'planar') {
-    for (let i = 0; i < 21; i += 1) {
-      const y = -1.9 + (3.8 * i) / 20;
-      const path = tracePotentialLine([-4.7, y, 0.9], 'planar', wind, U, gamma, obb);
-      if (path) paths.push(path);
+    for (const z of [-0.45, 0, 0.45]) {
+      for (let i = 0; i < 10; i += 1) {
+        const y = -1.7 + (3.4 * (i + 0.5)) / 10;
+        const path = tracePotentialLine([-4.7, y, z], 'planar', wind, U, gamma, obb);
+        if (path) paths.push(path);
+      }
     }
     return paths;
   }

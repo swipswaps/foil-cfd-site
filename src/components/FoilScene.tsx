@@ -70,6 +70,7 @@ export function FoilScene({
             bodyQuaternion={quat}
             speed={speed}
             filename={content.kind === 'model' ? content.filename : undefined}
+            flowUrl={content.kind === 'model' ? content.flowUrl : undefined}
           />
         )}
       </Suspense>

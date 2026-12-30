@@ -4,6 +4,7 @@ import type { SceneContent } from '../data/scene';
 import { inspectGeometry, type GeometryManifest } from '../lib/geometryInspect';
 import { MODEL_ACCEPT, disposeObject, loadModelFile, type ModelLoadProgress } from '../lib/modelLoader';
 import { isBenchyFlowModel } from '../lib/flowStreamlines';
+import { backendFetch } from '../lib/backendFetch';
 
 type UploadLabel = 'EVENT' | 'SYSTEM' | 'ERROR';
 
@@ -38,6 +39,39 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
+function estimateUploadProgress(fileName: string, bytes: number, elapsed: number, stage: string) {
+  const isStep = /\.(step|stp)$/i.test(fileName);
+  const sizeKb = Math.max(bytes / 1024, 1);
+  const totalEstimate = isStep ? 4 + Math.max(2, sizeKb * 0.02) : 2 + Math.max(1, sizeKb * 0.002);
+  const s = stage.toLowerCase();
+  let fraction = 0.06;
+  if (s.includes('reading file') || s.includes('selected')) {
+    fraction = 0.05;
+  } else if (s.includes('worker received') || s.includes('starting browser step worker')) {
+    fraction = 0.1;
+  } else if (s.includes('loading opencascade')) {
+    fraction = 0.16;
+  } else if (s.includes('opencascade') && s.includes('ready')) {
+    fraction = 0.2 + 0.7 * Math.min(1, elapsed / totalEstimate);
+  } else if (s.includes('tessellat')) {
+    fraction = 0.2 + 0.7 * Math.min(1, elapsed / totalEstimate);
+  } else if (s.includes('tessellation complete') || s.includes('returned')) {
+    fraction = 0.92;
+  } else if (s.includes('building') || s.includes('normalized')) {
+    fraction = 0.95 + 0.03 * Math.min(1, elapsed / totalEstimate);
+  } else if (s.includes('hash')) {
+    fraction = 0.97;
+  } else if (s.includes('checking') || s.includes('requesting')) {
+    fraction = 0.985;
+  } else {
+    fraction = Math.min(0.9, 0.15 + 0.65 * Math.min(1, elapsed / totalEstimate));
+  }
+  const percent = Math.max(3, Math.min(96, Math.round(fraction * 100)));
+  const remaining = Math.max(0, totalEstimate - elapsed);
+  const etaLabel = remaining > 0.8 ? `~${Math.round(remaining)} s` : 'finishing…';
+  return { percent, etaLabel, totalEstimate: Math.round(totalEstimate) };
+}
+
 export function ModelUploader({ content, onChange, flow, onFlowChange, backendOrigin }: Props) {
   const restoredNaca = content.kind === 'naca' ? content.code : null;
   const [selectedNaca, setSelectedNaca] = useState<string>(() =>
@@ -52,6 +86,7 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
   const [validationError, setValidationError] = useState<string | null>(null);
   const [uploadStage, setUploadStage] = useState('');
   const [uploadFileName, setUploadFileName] = useState('');
+  const [uploadBytes, setUploadBytes] = useState(0);
   const [uploadElapsed, setUploadElapsed] = useState(0);
   const [uploadLog, setUploadLog] = useState<UploadLogLine[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -59,6 +94,10 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
   const validationRef = useRef(0);
   const uploadStartRef = useRef<number | null>(null);
   const benchyFlow = content.kind === 'model' && isBenchyFlowModel(content.filename, content.sphere);
+  const solvedFlow = content.kind === 'model' && Boolean(content.flowUrl);
+  const progress = loading
+    ? estimateUploadProgress(uploadFileName, uploadBytes, uploadElapsed, uploadStage)
+    : null;
 
   const pushLog = (label: UploadLabel, message: string) => {
     const elapsed = uploadStartRef.current != null
@@ -93,6 +132,7 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
     setUploadLog([]);
     setUploadStage('');
     setUploadFileName('');
+    setUploadBytes(0);
     if (content.kind === 'model') disposeObject(content.object);
     onChange({ kind: 'naca', code: c, token: nextToken() });
   };
@@ -104,6 +144,7 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
     setValidationError(null);
     setUploadLog([]);
     setUploadFileName(file.name);
+    setUploadBytes(file.size);
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     uploadStartRef.current = Date.now();
     setUploadElapsed(0);
@@ -130,6 +171,46 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
         disposeObject(object);
         return;
       }
+      let flowUrl: string | undefined;
+      let flowJobId: string | undefined;
+      let flowSource: string | undefined;
+      if (VALIDATABLE.has(ext) && backendOrigin && typeof crypto !== 'undefined' && crypto.subtle) {
+        try {
+          setUploadStage('hashing geometry for solved-flow match');
+          pushLog('EVENT', `hashing ${file.name} (SHA-256) and querying /api/flow-match`);
+          const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+          const sha = Array.from(new Uint8Array(digest))
+            .map((byte) => byte.toString(16).padStart(2, '0'))
+            .join('');
+          pushLog('EVENT', `sha256=${sha.slice(0, 16)}…`);
+          const origin = backendOrigin.replace(/\/+$/, '');
+          const matchRes = await backendFetch(`${origin}/api/flow-match?sha256=${sha}`);
+          if (matchRes.ok) {
+            const match = await matchRes.json() as {
+              matched?: boolean;
+              job_id?: string;
+              kind?: string;
+              streamlines_url?: string;
+              source?: { filename?: string };
+              detail?: string;
+            };
+            if (match.matched !== false && match.job_id && match.streamlines_url) {
+              flowJobId = match.job_id;
+              flowUrl = `${origin}${match.streamlines_url}`;
+              flowSource = match.source?.filename ?? file.name;
+              pushLog('EVENT', `matched solved ${match.kind ?? 'CFD'} job ${match.job_id.slice(0, 8)}; hero uses per-model solved streamlines`);
+            } else {
+              pushLog('SYSTEM', `no completed solved job matches ${file.name} (${match.detail ?? 'no matching geometry'}); hero uses potential-flow streamlines until a solve runs`);
+            }
+          } else {
+            pushLog('SYSTEM', `flow-match returned HTTP ${matchRes.status} for ${file.name}; hero uses potential-flow streamlines`);
+          }
+        } catch (e) {
+          pushLog('SYSTEM', `solved-flow match skipped: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      } else if (VALIDATABLE.has(ext)) {
+        pushLog('SYSTEM', 'backend offline or SubtleCrypto unavailable; skipped per-model solved-flow match');
+      }
       if (content.kind === 'model') disposeObject(content.object);
       onChange({
         kind: 'model',
@@ -137,9 +218,15 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
         filename: file.name,
         filesize: file.size,
         sphere,
+        flowUrl,
+        flowJobId,
+        flowSource,
         token: nextToken(),
       });
-      pushLog('EVENT', `model ready: radius ${sphere.radius.toFixed(3)} scene units`);
+      pushLog(
+        'EVENT',
+        `model ready: radius ${sphere.radius.toFixed(3)} scene units${flowJobId ? ` · solved flow from job ${flowJobId.slice(0, 8)}` : ''}`,
+      );
       setLoading(false);
       setUploadStage('');
 
@@ -199,6 +286,7 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
     setUploadLog([]);
     setUploadStage('');
     setUploadFileName('');
+    setUploadBytes(0);
     setUploadElapsed(0);
     if (content.kind === 'model') disposeObject(content.object);
     onChange({ kind: 'default', token: nextToken() });
@@ -293,9 +381,9 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
           {loading ? (
             <>
               <span className="upload-drop-spinner" aria-hidden="true" />
-              <span className="upload-drop-text">{uploadStage || 'Loading…'}</span>
+              <span className="upload-drop-text">Loading {uploadFileName || 'file'}…</span>
               <span className="upload-drop-hint">
-                {uploadElapsed.toFixed(1)} s elapsed{uploadFileName ? ` · ${uploadFileName}` : ''}
+                {progress?.percent ?? 0}% · {uploadElapsed.toFixed(1)} s elapsed · ETA {progress?.etaLabel ?? '…'}
               </span>
             </>
           ) : (
@@ -310,20 +398,42 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
             </>
           )}
         </div>
-        {loading && (
-          <>
-            <div
-              className="upload-progress"
-              role="progressbar"
-              aria-label="3D model import progress"
-              aria-valuetext={`${uploadStage} after ${uploadElapsed.toFixed(1)} seconds`}
-            >
-              <span className="upload-progress-bar" />
+        {loading && progress && (
+          <div
+            className="upload-progress"
+            role="progressbar"
+            aria-label="3D model import progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress.percent}
+            aria-valuetext={`${uploadStage} · ${progress.percent}% · ${uploadElapsed.toFixed(1)} s elapsed · ETA ${progress.etaLabel}`}
+          >
+            <span className="upload-progress-fill" style={{ width: `${progress.percent}%` }} />
+          </div>
+        )}
+        {(loading || uploadLog.length > 0) && (
+          <div className="upload-what upload-diagnostics" role="status" aria-live="polite">
+            <div className="upload-what-head">
+              <span className="upload-what-title">What's really happening</span>
+              {loading && progress && (
+                <span className="upload-what-timing">
+                  {progress.percent}% · {uploadElapsed.toFixed(1)} s · ETA {progress.etaLabel}
+                </span>
+              )}
             </div>
-            <div className="upload-live-status" role="status" aria-live="polite">
-              Loading {uploadFileName}: {uploadStage || 'starting…'} · {uploadElapsed.toFixed(1)} s
+            <div className="upload-what-stage">
+              {loading ? (uploadStage || 'starting…') : 'Upload finished — transcript below'}
             </div>
-          </>
+            <ol className="upload-what-log">
+              {uploadLog.map((line, index) => (
+                <li key={`${index}-${line.label}-${line.message}`} className={`upload-log-${line.label.toLowerCase()}`}>
+                  <span className="upload-log-label">[{line.label}]</span>{' '}
+                  <span className="upload-log-time">{line.elapsed.toFixed(1)}s</span>{' '}
+                  {line.message}
+                </li>
+              ))}
+            </ol>
+          </div>
         )}
       </div>
 
@@ -340,16 +450,20 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
           />
           <span className="toggle-label">
             {flow
-              ? benchyFlow
+              ? solvedFlow
+                ? `On — solved streamlines · job ${content.flowJobId?.slice(0, 8) ?? ''}`
+                : benchyFlow
                 ? 'On — OpenFOAM level-3 streamlines'
                 : 'On — potential-flow streamlines'
               : 'Off — model only'}
           </span>
         </label>
         <div className="flow-source-note">
-          {benchyFlow
+          {solvedFlow
+            ? `Per-model solved OpenFOAM streamlines from job ${content.flowJobId ?? ''} (${content.flowSource ?? content.filename}); matched by STL/OBJ SHA-256.`
+            : benchyFlow
             ? '3DBenchy: actual OpenFOAM simpleFoam level-3 streamlines from the solved flow field.'
-            : 'Potential-flow streamlines around the body bounds; illustrative, not measured CFD.'}
+            : 'Potential-flow streamlines around the body bounds; illustrative, not measured CFD. Run a solved STL/OBJ job and re-upload to load per-model solved streamlines.'}
         </div>
       </div>
 
@@ -392,27 +506,6 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
       )}
 
       {error && <div className="upload-error">{error}</div>}
-
-      {uploadLog.length > 0 && (
-        <details
-          className="upload-diagnostics"
-          open={loading || !!error || validation === 'checking'}
-        >
-          <summary>
-            Upload diagnostics · {uploadLog.length} message{uploadLog.length === 1 ? '' : 's'}
-            {loading ? ` · ${uploadElapsed.toFixed(1)} s` : ''}
-          </summary>
-          <ol aria-live="polite">
-            {uploadLog.map((line, index) => (
-              <li key={`${index}-${line.label}-${line.message}`} className={`upload-log-${line.label.toLowerCase()}`}>
-                <span className="upload-log-label">[{line.label}]</span>{' '}
-                <span className="upload-log-time">{line.elapsed.toFixed(1)}s</span>{' '}
-                {line.message}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
     </>
   );
 }
