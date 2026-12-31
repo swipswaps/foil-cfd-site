@@ -7,26 +7,69 @@
 // real solved STL, and asserts the real flow-match + streamlines responses.
 //
 // Usage:
+//   node scripts/verify-real-upload.mjs
 //   FOIL_BENCHY_STL=/path/to/3dbenchy.stl node scripts/verify-real-upload.mjs
 //
 // Env:
 //   FOIL_BASE_URL     default http://127.0.0.1:4482/foil-cfd-site
-//   FOIL_BENCHY_STL   required (or tests/fixtures/3dbenchy.stl if present)
+//   FOIL_BENCHY_STL   optional override; default auto-discovers a completed
+//                     local backend job's source/body.stl (3DBenchy) or
+//                     tests/fixtures/3dbenchy.stl
 //   FOIL_SCREENSHOT   default /tmp/foil-real-upload.png
+//   FOIL_CHROME_PATH  optional real Chrome executable (default Playwright bundled)
 //   FOIL_TIMEOUT_MS   default 180000 (11 MB STL parse + browser hash + software WebGL)
 //
 // Exits 0 only when the live flow-match returns matched=true, the real
 // streamlines.json returns 200, and the sidebar shows the solved-job labels.
 
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const base = (process.env.FOIL_BASE_URL || 'http://127.0.0.1:4482/foil-cfd-site').replace(/\/$/, '');
-const stlPath = process.env.FOIL_BENCHY_STL || 'tests/fixtures/3dbenchy.stl';
 const screenshotPath = process.env.FOIL_SCREENSHOT || '/tmp/foil-real-upload.png';
 const timeoutMs = Number(process.env.FOIL_TIMEOUT_MS || '180000');
 const started = Date.now();
+
+function discoverSolvedStl() {
+  if (process.env.FOIL_BENCHY_STL) {
+    return { path: process.env.FOIL_BENCHY_STL, source: 'FOIL_BENCHY_STL' };
+  }
+  const candidates = ['tests/fixtures/3dbenchy.stl', '/tmp/foil-backend-host-exh/fixtures/3dbenchy.stl'];
+  const jobsDir = 'backend/jobs';
+  if (existsSync(jobsDir)) {
+    for (const entry of readdirSync(jobsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const jobPath = `backend/jobs/${entry.name}/job.json`;
+      const sourcePath = `backend/jobs/${entry.name}/source/body.stl`;
+      if (!existsSync(jobPath) || !existsSync(sourcePath)) continue;
+      try {
+        const meta = JSON.parse(readFileSync(jobPath, 'utf8'));
+        const filename = String(meta.source?.filename || '').toLowerCase();
+        if (meta.status === 'completed' && filename.includes('benchy')) {
+          candidates.unshift(sourcePath);
+        }
+      } catch {
+        continue;
+      }
+    }
+  }
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return { path: candidate, source: 'auto-discovery' };
+    }
+  }
+  return null;
+}
+
+const discovered = discoverSolvedStl();
+const stlPath = discovered?.path || '';
+if (!stlPath) {
+  console.error('FAIL: no solved 3DBenchy STL found.');
+  console.error('Searched: FOIL_BENCHY_STL, tests/fixtures/3dbenchy.stl, backend/jobs/*/source/body.stl, /tmp/foil-backend-host-exh/fixtures/3dbenchy.stl');
+  console.error('Run a solved 3DBenchy STL job, or pass FOIL_BENCHY_STL=/path/to/3dbenchy.stl.');
+  process.exit(2);
+}
 
 function log(kind, message) {
   const elapsed = ((Date.now() - started) / 1000).toFixed(2);
@@ -39,9 +82,13 @@ if (!existsSync(stlPath)) {
   process.exit(2);
 }
 const stlStat = await stat(stlPath);
-log('EVENT', `base=${base} stl=${stlPath} bytes=${stlStat.size}`);
+log('EVENT', `base=${base} stl=${stlPath} (${discovered.source}) bytes=${stlStat.size}`);
 
-const browser = await chromium.launch({ headless: true });
+const chromePath = process.env.FOIL_CHROME_PATH || process.env.PLAYWRIGHT_CHROME_PATH || '';
+const browser = await chromium.launch({
+  headless: true,
+  ...(chromePath ? { executablePath: chromePath } : {}),
+});
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.setDefaultTimeout(timeoutMs);
 
@@ -84,7 +131,13 @@ try {
     (res) => res.url().includes('/api/jobs/') && res.url().includes('/streamlines.json') && res.status() === 200,
     { timeout: timeoutMs },
   );
-  await sidebar.locator('input[type=file]').setInputFiles(stlPath);
+  // Backend job sources on disk are named body.stl; upload under the solved
+  // job's display filename so the sidebar status/transcript match the job.
+  await sidebar.locator('input[type=file]').setInputFiles({
+    name: '3dbenchy.stl',
+    mimeType: 'model/stl',
+    buffer: readFileSync(stlPath),
+  });
 
   await sidebar.locator('.upload-status').filter({ hasText: '3dbenchy.stl' }).waitFor({
     state: 'visible',
@@ -115,6 +168,12 @@ try {
   }
   log('STATE', `streamlines status=${streamlines.status()} bytes=${(await streamlines.body()).byteLength}`);
 
+  // A solved STL must not show the STEP/OpenCASCADE preview transcript line.
+  const transcriptAfterUpload = await sidebar.locator('.upload-what').innerText().catch(() => '');
+  if (!/STL\/OBJ preview parses locally/.test(transcriptAfterUpload) || /STEP preview uses local OpenCASCADE/.test(transcriptAfterUpload)) {
+    throw new Error(`STL transcript wording is wrong: ${JSON.stringify(transcriptAfterUpload)}`);
+  }
+
   const toggle = sidebar.locator('.toggle-label');
   await toggle.first().waitFor({ state: 'visible' });
   let toggleText = (await toggle.first().innerText()).trim();
@@ -132,7 +191,10 @@ try {
 
   const whatText = await sidebar.locator('.upload-what').innerText().catch(() => '');
   const whatMatched = new RegExp(`matched solved geometry-gci job ${shortJob}`, 'i').test(whatText);
-  log('STATE', `transcript matched line present: ${whatMatched}`);
+  const transcriptStlOk = /STL\/OBJ preview parses locally/.test(whatText) && !/STEP preview uses local OpenCASCADE/.test(whatText);
+  log('STATE', `transcript matched line present: ${whatMatched}; STL wording ok: ${transcriptStlOk}`);
+  if (!whatMatched) throw new Error('transcript missing matched solved geometry-gci line');
+  if (!transcriptStlOk) throw new Error('STL upload transcript incorrectly claims STEP/OpenCASCADE preview');
 
   await page.screenshot({ path: screenshotPath });
   const summary = {
@@ -140,12 +202,14 @@ try {
     timestamp_utc: new Date().toISOString(),
     base,
     stl_path: stlPath,
+    stl_source: discovered.source,
     stl_bytes: stlStat.size,
     badge: badgeLabel,
     job_id: matchBody.job_id,
     note: noteText,
     toggle: toggleText,
     transcript_matched: whatMatched,
+    transcript_stl_ok: transcriptStlOk,
     api: api.filter((entry) => entry.status === 200),
     screenshot: screenshotPath,
   };

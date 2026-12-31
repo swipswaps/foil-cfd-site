@@ -153,6 +153,8 @@ test.describe('in-app media players and 3D file viewer', () => {
       buffer: Buffer.from(TINY_STL),
     });
     await expect(page.locator('.upload-status')).toContainText('3dbenchy.stl', { timeout: 30_000 });
+    await expect(what).toContainText('STL/OBJ preview parses locally');
+    await expect(what).not.toContainText('STEP preview uses local OpenCASCADE');
     await expect(page.locator('.flow-source-note')).toContainText(/actual OpenFOAM simpleFoam level-3 streamlines/i, { timeout: 15_000 });
     await expect(page.locator('.app-sidebar .toggle-label')).toContainText(/OpenFOAM level-3 streamlines/i);
   });

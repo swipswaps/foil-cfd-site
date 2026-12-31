@@ -137,8 +137,13 @@ verify-real-upload.mjs
     and asserts the solved-job note/toggle/transcript labels. Emits stage logs
     with elapsed seconds and a JSON summary; on failure prints diagnostics and
     takes a screenshot. Usage:
+      node scripts/verify-real-upload.mjs
       FOIL_BENCHY_STL=/path/to/3dbenchy.stl node scripts/verify-real-upload.mjs
-    Env: FOIL_BASE_URL, FOIL_BENCHY_STL, FOIL_SCREENSHOT, FOIL_TIMEOUT_MS.
+    Without FOIL_BENCHY_STL it auto-discovers a completed local backend job
+    (backend/jobs/*/source/body.stl matching a 3DBenchy job), then
+    tests/fixtures/3dbenchy.stl.
+    Env: FOIL_BASE_URL, FOIL_BENCHY_STL, FOIL_SCREENSHOT, FOIL_CHROME_PATH,
+    FOIL_TIMEOUT_MS.
     The companion env-gated Playwright case is
     tests/e2e/foil-real-upload.spec.ts (skipped unless FOIL_BENCHY_STL is set).
 

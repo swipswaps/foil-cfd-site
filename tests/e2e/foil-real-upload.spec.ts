@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const BASE = (process.env.PLAYWRIGHT_BASE_URL || 'https://swipswaps.github.io/foil-cfd-site').replace(/\/$/, '');
 const HOME = BASE + '/';
@@ -29,8 +29,16 @@ test.describe('real backend per-model streamline upload', () => {
 
     await page.locator('.nav-burger').first().click();
     const sidebar = page.locator('.app-sidebar');
-    await sidebar.locator('input[type=file]').setInputFiles(REAL_STL!);
+    // Backend job sources are stored as source/body.stl; upload under the
+    // solved job's display name so the UI status/transcript show 3dbenchy.stl.
+    await sidebar.locator('input[type=file]').setInputFiles({
+      name: '3dbenchy.stl',
+      mimeType: 'model/stl',
+      buffer: readFileSync(REAL_STL!),
+    });
     await expect(sidebar.locator('.upload-status')).toContainText('3dbenchy.stl', { timeout: 180_000 });
+    await expect(sidebar.locator('.upload-what')).toContainText('STL/OBJ preview parses locally');
+    await expect(sidebar.locator('.upload-what')).not.toContainText('STEP preview uses local OpenCASCADE');
 
     const note = sidebar.locator('.flow-source-note');
     await expect(note).toContainText(/Per-model solved OpenFOAM streamlines from job /i, { timeout: 180_000 });
