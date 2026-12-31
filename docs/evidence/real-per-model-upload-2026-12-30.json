@@ -1,25 +1,31 @@
 {
   "recorded": "2026-12-30",
-  "repo_base_commit": "e94223767a94415d5a07bd2de2c40b690013b2fa",
-  "purpose": "Real-backend per-model solved-streamline upload proof (no Playwright route mocks).",
+  "latest_run_timestamp_utc": "2026-12-31T00:25:18.065Z",
+  "repo_base_commit": "e590665087545e8a26342eb984872201ddc4f234",
+  "purpose": "Real-backend per-model solved-streamline upload proof (no Playwright route mocks), now runnable with no required env var.",
   "fixture": {
-    "path": "/tmp/foil-backend-host-exh/fixtures/3dbenchy.stl",
+    "path": "backend/jobs/76d1e621-9bae-44fd-b238-eb9bbe433d44/source/body.stl",
+    "source": "auto-discovery from local completed geometry-gci job (uploaded to UI as 3dbenchy.stl)",
     "bytes": 11255384,
     "sha256": "3cde89693c5a12734646fcac77edfe5c68f866ae1ae4ba73bab846b4cc218a16"
   },
   "system_under_test": {
     "base_url": "http://127.0.0.1:4482/foil-cfd-site",
     "same_origin_proxy": "scripts/serve_local.py --api http://127.0.0.1:8002",
-    "backend": "OpenFOAM/PyVista, solver_available=true"
+    "backend": "OpenFOAM/PyVista, solver_available=true",
+    "browser": "Google Chrome for Testing 159.0.8154.112 via FOIL_CHROME_PATH"
   },
   "commands": {
-    "script": "FOIL_BENCHY_STL=/tmp/foil-backend-host-exh/fixtures/3dbenchy.stl node scripts/verify-real-upload.mjs",
-    "playwright": "FOIL_BENCHY_STL=/tmp/foil-backend-host-exh/fixtures/3dbenchy.stl PLAYWRIGHT_BASE_URL=http://127.0.0.1:4482/foil-cfd-site npx playwright test tests/e2e/foil-real-upload.spec.ts --project=desktop-chrome --retries=0 --workers=1"
+    "script_default": "node scripts/verify-real-upload.mjs",
+    "script_override": "FOIL_BENCHY_STL=/path/to/3dbenchy.stl FOIL_CHROME_PATH=/home/owner/.local/bin/google-chrome FOIL_SCREENSHOT=docs/evidence/screenshots/real-upload-3dbenchy.png node scripts/verify-real-upload.mjs",
+    "playwright": "FOIL_BENCHY_STL=backend/jobs/76d1e621-9bae-44fd-b238-eb9bbe433d44/source/body.stl PLAYWRIGHT_BASE_URL=http://127.0.0.1:4482/foil-cfd-site npx playwright test tests/e2e/foil-real-upload.spec.ts --project=desktop-chrome --retries=0 --workers=1"
   },
   "measured": {
-    "script_elapsed_s": 111.95,
+    "script_default_elapsed_s": 95.65,
+    "script_real_chrome_elapsed_s": 107.77,
     "script_exit": 0,
-    "playwright_result": "1 passed (1.8m)",
+    "playwright_result": "1 passed (1.6m)",
+    "sidebar_media_test": "1 passed (47.6s), includes STL transcript wording assertions",
     "backend_badge": "Live solver ready",
     "flow_match": {
       "url": "/api/flow-match?sha256=3cde89693c5a12734646fcac77edfe5c68f866ae1ae4ba73bab846b4cc218a16",
@@ -35,18 +41,20 @@
     "ui": {
       "flow_source_note": "Per-model solved OpenFOAM streamlines from job 20a4ac9b-e12c-438c-baad-a8283e62dc71 (3dbenchy.stl); matched by STL/OBJ SHA-256.",
       "flow_toggle_label": "On — solved streamlines · job 20a4ac9b",
-      "transcript_matched": true
+      "transcript_matched": true,
+      "transcript_stl_ok": true,
+      "transcript_stl_line": "STL/OBJ preview parses locally; backend watertightness check is optional and runs when connected"
     },
-    "stage_timings_s": {
-      "goto": 2.79,
-      "backend_badge": 11.59,
-      "flow_match_response": 26.80,
-      "upload_status": 42.54,
-      "flow_source_note": 57.86,
-      "streamlines_response": 63.48,
-      "toggle_label": 85.18,
-      "transcript": 90.80,
-      "done": 111.95
+    "real_chrome_stage_timings_s": {
+      "goto": 3.07,
+      "backend_badge": 9.30,
+      "flow_match_response": 26.09,
+      "upload_status": 42.72,
+      "streamlines_response": 62.47,
+      "flow_source_note": 62.64,
+      "toggle_label": 88.64,
+      "transcript": 90.68,
+      "done": 107.77
     }
   },
   "artifacts": {
@@ -55,7 +63,8 @@
     "playwright_spec": "tests/e2e/foil-real-upload.spec.ts"
   },
   "notes": [
-    "The 11.25 MB 3DBenchy STL takes ~1-2 minutes in headless Chrome with software WebGL; stage logs prevent the run looking silent while Playwright waits.",
+    "Auto-discovery prefers a completed 3DBenchy backend job's source/body.stl, then tests/fixtures/3dbenchy.stl. Job sources are named body.stl on disk; the script uploads them as 3dbenchy.stl so the sidebar status/transcript match the matched job.",
+    "Real 3DBenchy STL takes ~1.5-2 minutes in headless Chrome with software WebGL; stage logs print elapsed seconds so the run does not look stalled.",
     "The durable e2e test tests/e2e/foil-real-upload.spec.ts skips unless FOIL_BENCHY_STL is set, so CI remains offline-deterministic."
   ]
 }

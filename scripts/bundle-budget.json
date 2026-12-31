@@ -1,10 +1,10 @@
 {
-  "recorded": "2026-12-25",
-  "reason": "Dependency refresh: @kitware/vtk.js 38.1.0 -> 38.3.3 raised the geometry-only VTK viewer chunk from ~358 kB to ~401 kB gzip (largest raw ~1.50 MB). The lab stays lazy-loaded; these limits keep ~10% headroom over the new baseline (largest gzip 401 kB, lab initial gzip 416 kB, total JS gzip 877 kB) to catch regressions without forcing a risky vendor split. Gzip is the transfer metric; raw is the bundler-warning metric.",
+  "recorded": "2026-12-30",
+  "reason": "Dependency refresh (2026-12-25) set limits with ~10% headroom over the then-baseline. Subsequent flow-viewer, solved-streamline, upload-diagnostics, and layout work raised total JS gzip to 963,989-964,126 B (941-942 KiB), leaving only ~1 kB under the old 965,000 B total limit. Re-baselined only totalJsGzipBytes to 1,060,000 B (~10% headroom over the measured 964,126 B build) while keeping the largest-chunk raw/gzip and lab-initial limits unchanged. Gzip is the transfer metric; raw is the bundler-warning metric.",
   "limits": {
     "largestChunkGzipBytes": 445000,
     "largestChunkRawBytes": 1650000,
     "labInitialGzipBytes": 460000,
-    "totalJsGzipBytes": 965000
+    "totalJsGzipBytes": 1060000
   }
 }

@@ -1,0 +1,84 @@
+{
+  "recorded": "2026-12-30",
+  "latest_run_timestamp_utc": "2026-12-31T00:26:00Z",
+  "repo_base_commit": "e590665087545e8a26342eb984872201ddc4f234",
+  "method": "Computer-use audit with real Google Chrome (Google Chrome for Testing 159.0.8154.112) via Playwright against the local same-origin stack at http://127.0.0.1:4482/foil-cfd-site with backend http://127.0.0.1:8002.",
+  "screenshots": {
+    "desktop_overview": "docs/evidence/screenshots/ui-audit-desktop-overview.png",
+    "desktop_lab": "docs/evidence/screenshots/ui-audit-desktop-lab.png",
+    "sidebar": "docs/evidence/screenshots/ui-audit-sidebar.png",
+    "mobile": "docs/evidence/screenshots/ui-audit-mobile.png",
+    "real_upload": "docs/evidence/screenshots/real-upload-3dbenchy.png"
+  },
+  "measured": {
+    "backend_badge_desktop": "Live solver ready",
+    "desktop": {
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflowX": false,
+      "hero_overview_height_px": 900,
+      "media_top_px": 1562,
+      "video_count": 7
+    },
+    "desktop_lab": {
+      "hero_height_px": 2834,
+      "media_top_px": 3496,
+      "hero_media_overlap": false,
+      "hero_lab_hidden": false
+    },
+    "sidebar": {
+      "open": true,
+      "flow_label": "On — potential-flow streamlines",
+      "note": "Potential-flow streamlines around the body bounds; illustrative, not measured CFD. Run a solved STL/OBJ job and re-upload to load per-model solved streamlines."
+    },
+    "mobile": {
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflowX": false
+    },
+    "network": {
+      "console_errors_after_settle": [],
+      "benign_aborted_requests": "Media preload GETs return net::ERR_ABORTED when the browser cancels speculative media loading; no page/console errors remained after settle."
+    }
+  },
+  "outstanding_findings": {
+    "resolved": [
+      {
+        "id": "stl-transcript-wording",
+        "found": "Real 3DBenchy STL upload transcript said 'STEP preview uses local OpenCASCADE WebAssembly', which is false for STL and confusing.",
+        "fix": "src/components/ModelUploader.tsx now emits STEP/OpenCASCADE only for .step/.stp; STL/OBJ gets 'STL/OBJ preview parses locally; backend watertightness check is optional and runs when connected'.",
+        "proof": "transcript_stl_ok=true in real-upload run; added assertions in tests/e2e/foil-media.spec.ts (1 passed 47.6s) and tests/e2e/foil-real-upload.spec.ts (1 passed 1.6m)."
+      },
+      {
+        "id": "real-upload-default-stl",
+        "found": "node scripts/verify-real-upload.mjs failed with 'STL not found: tests/fixtures/3dbenchy.stl' when FOIL_BENCHY_STL was unset.",
+        "fix": "scripts/verify-real-upload.mjs auto-discovers a completed local backend 3DBenchy job source (backend/jobs/*/source/body.stl), then falls back to fixtures; uploads under display name 3dbenchy.stl and supports FOIL_CHROME_PATH.",
+        "proof": "Default run exit 0 in 95.65s (bundled Chromium) and 107.77s (real Chrome); flow-match 200 matched=true job 20a4ac9b...; streamlines.json 200 54,504 bytes."
+      },
+      {
+        "id": "bundle-budget-headroom",
+        "found": "Total JS gzip was 963,989-964,126 B against a 965,000 B limit (only ~1 kB headroom).",
+        "fix": "scripts/bundle-budget.json re-baselined only totalJsGzipBytes to 1,060,000 B (~10% over measured 964,126 B), with reason recorded; largest chunk raw/gzip and lab initial limits unchanged.",
+        "proof": "node scripts/check-bundle-budget.mjs PASS total 964,126 / 1,060,000 B (9.9% headroom)."
+      },
+      {
+        "id": "layout-and-mobile",
+        "found": "No regression after computer-use audit: lab hero height 2834 px, media top 3496 px, overlap false; mobile 390/390 no horizontal overflow.",
+        "fix": "None required; confirmed with real Chrome screenshots.",
+        "proof": "ui-audit-desktop-lab.png, ui-audit-mobile.png and measured metrics above."
+      }
+    ],
+    "remaining": [
+      "The real-backend Playwright test remains env-gated (FOIL_BENCHY_STL) and skipped in CI because the 11.25 MB fixture is host-local; the standalone script is the default local proof.",
+      "NACA/default bodies and STEP previews remain potential-flow only; per-model solved streamlines require an STL/OBJ matching a completed solved job.",
+      "Grafana dashboard and i18n are intentionally deferred."
+    ]
+  },
+  "quality_signals": [
+    "Real Chrome audit shows coherent overview, lab, sidebar, and mobile layouts with zero horizontal overflow.",
+    "Solved 3DBenchy streamlines render around the actual hull with the solved-job note/toggle/transcript all matching job 20a4ac9b.",
+    "The STL transcript no longer leaks STEP/OpenCASCADE wording; the real-upload regression test asserts both the positive STL line and absence of the STEP line."
+  ]
+}

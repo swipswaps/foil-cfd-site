@@ -153,10 +153,17 @@ export function ModelUploader({ content, onChange, flow, onFlowChange, backendOr
     setLoading(true);
     const validationToken = ++validationRef.current;
     pushLog('EVENT', `selected ${file.name} (${formatFileSize(file.size)}, .${ext || 'unknown'}); starting browser preview`);
-    pushLog(
-      'SYSTEM',
-      `STEP preview uses local OpenCASCADE WebAssembly; SketchForge-3D CAD editor is optional and not required`,
-    );
+    if (ext === 'step' || ext === 'stp') {
+      pushLog(
+        'SYSTEM',
+        `STEP preview uses local OpenCASCADE WebAssembly; SketchForge-3D CAD editor is optional and not required`,
+      );
+    } else if (VALIDATABLE.has(ext)) {
+      pushLog(
+        'SYSTEM',
+        `STL/OBJ preview parses locally; backend watertightness check is optional and runs when connected`,
+      );
+    }
     pushLog(
       'SYSTEM',
       `backend=${backendOrigin ? backendOrigin : 'offline (STL/OBJ watertight check will be skipped)'} · Worker=${typeof Worker !== 'undefined' ? 'available' : 'unavailable'}`,
